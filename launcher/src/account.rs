@@ -2508,13 +2508,13 @@ pub struct Accounts {
     /// The UUID of the account the game starts with; none: the first one.
     pub selected: Option<String>,
     /// Offline player names saved alongside Microsoft accounts.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub offline: Vec<String>,
     /// Runtime-selected player (Microsoft UUID or Offline name).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selected_player: Option<Player>,
     /// Per-offline-name skin/cape preferences.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
     pub looks: std::collections::HashMap<String, serde_json::Value>,
 }
 
