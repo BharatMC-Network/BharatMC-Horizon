@@ -1,0 +1,89 @@
+name: offline
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [offline]
+    paths:
+      - "launcher/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/offline.yml"
+
+concurrency:
+  group: offline-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  HORIZON_TELEMETRY_URL: "off"
+
+jobs:
+  check:
+    name: check ${{ matrix.os }} [${{ matrix.features || 'default' }}]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+        features: ["", "offline", "offline,bundle"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux build deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev \
+            libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.features || 'default' }}
+          workspaces: |
+            .
+            launcher
+
+      - name: check
+        shell: bash
+        run: |
+          if [ -z "${{ matrix.features }}" ]; then
+            cargo check --workspace --all-targets
+            cargo check --manifest-path launcher/Cargo.toml --all-targets
+          else
+            cargo check --manifest-path launcher/Cargo.toml --all-targets --features "${{ matrix.features }}"
+            cargo check -p horizon-client -p horizon-game --all-targets --features offline
+          fi
+
+  test:
+    name: test offline
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev \
+            libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test
+          workspaces: launcher
+      - run: cargo test --manifest-path launcher/Cargo.toml --features offline
+
+  fmt:
+    name: fmt
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: |
+          cargo fmt --all -- --check
+          cargo fmt --manifest-path launcher/Cargo.toml -- --check
