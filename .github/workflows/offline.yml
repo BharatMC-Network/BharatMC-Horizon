@@ -456,6 +456,8 @@ jobs:
           tasks = []
           client = vjson["downloads"]["client"]
           tasks.append((client["url"], mc / "versions/26.4.1/26.4.1.jar", client["sha1"]))
+          server = vjson["downloads"]["server"]
+          tasks.append((server["url"], mc / "versions/26.4.1/server.jar", server["sha1"]))
 
           def rules_allow(rules):
               if not rules:
@@ -496,7 +498,7 @@ jobs:
 
           cargo build --release -p horizon-prepare
           mkdir -p out res_26_4_1
-          ./target/release/horizon-prepare --prepare --minecraft-dir "$PWD/mc_dir" --root "$PWD" --output "$PWD/res_26_4_1" --complete
+          ./target/release/horizon-prepare --prepare --minecraft-dir "$PWD/mc_dir" --server-jar "$PWD/mc_dir/versions/26.4.1/server.jar" --root "$PWD" --output "$PWD/res_26_4_1" --complete
           ./target/release/horizon-prepare --check --root "$PWD" --output "$PWD/res_26_4_1"
           tar --zstd -cf out/26.4.1.tar.zst -C "$PWD/res_26_4_1" .
           sha=$(sha256sum out/26.4.1.tar.zst | awk '{print $1}')
