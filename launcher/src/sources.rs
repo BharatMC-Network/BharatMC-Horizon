@@ -991,7 +991,10 @@ pub mod mojang_source {
             let mut entry = archive
                 .by_index(i)
                 .map_err(|e| format!("Failed reading zip entry in {}: {e}", jar_path.display()))?;
-            let name = entry.name().to_owned();
+            let name = entry
+                .name()
+                .map_err(|e| format!("Invalid zip entry name in {}: {e}", jar_path.display()))?
+                .into_owned();
             if entry.is_dir() || name.starts_with("META-INF/") || !relative_path_ok(&name) {
                 continue;
             }

@@ -419,7 +419,11 @@ fn download_adoptium_java25(cache_dir: &Path, log: &dyn Fn(String)) -> Result<Pa
             let mut entry = archive
                 .by_index(i)
                 .map_err(|e| format!("Failed reading Java 25 zip entry: {e}"))?;
-            let rel = Path::new(entry.name());
+            let name = entry
+                .name()
+                .map_err(|e| format!("Invalid Java 25 zip entry name: {e}"))?
+                .into_owned();
+            let rel = Path::new(&name);
             if !rel
                 .components()
                 .all(|c| matches!(c, std::path::Component::Normal(_)))

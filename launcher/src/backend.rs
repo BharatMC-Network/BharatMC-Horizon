@@ -1462,9 +1462,9 @@ fn listed_asset<'a>(
 }
 
 mod developer_play;
-pub use developer_play::{
-    client_as, client_as_with_recheck, client_leaving_unsaved, client_with_refusal,
-};
+pub use developer_play::{client_as, client_as_with_recheck, client_leaving_unsaved};
+#[cfg(not(feature = "offline"))]
+pub use developer_play::client_with_refusal;
 
 /// Downloads `release`'s archive for this platform, checks it against `sha256` (its signed
 /// checksum), and unpacks it as the installed version `tag`.
@@ -2801,7 +2801,7 @@ fn download_for(
     log: &dyn Fn(String),
 ) -> Result<(), String> {
     let v = &pins.version;
-    sources::Source::Mojang::provision(v, dir, cancel, log)
+    sources::Source::provision(v, dir, cancel, log)
         .map_err(|e| format!("\n  • Horizon tried to download {v} from Mojang, but: {e}"))
 }
 
@@ -6522,6 +6522,7 @@ mod tests {
     /// The launcher downloads Mojang's game files (client jar, libraries, assets) only for an
     /// account the services said owns the game: never without one, and never past the gate by
     /// the developer option (`Settings::dev_offline`), whose pass has no owner.
+    #[cfg(not(feature = "offline"))]
     #[test]
     fn mojang_downloads_only_for_an_owner() {
         let dir = std::env::temp_dir().join(format!("horizon-owner-only-{}", std::process::id()));

@@ -178,6 +178,10 @@ mod offline {
 
     pub fn discard_unread_sessions() {}
 
+    pub fn write_sessions(_cmd: &mut std::process::Command) -> Result<(), String> {
+        Ok(())
+    }
+
     pub fn java_player() -> Result<crate::java_launch::Player, String> {
         let accounts = Accounts::load();
         let name = accounts.selected_name().unwrap_or("Player").to_owned();
@@ -238,9 +242,9 @@ pub use offline::*;
 
 #[cfg(not(feature = "offline"))]
 mod online {
-    #[path = "account/session.rs"]
+    #[path = "session.rs"]
     pub mod session;
-    #[path = "account/storage.rs"]
+    #[path = "storage.rs"]
     mod storage;
 
 use serde_json::{json, Value};
@@ -3690,7 +3694,7 @@ fn java_player_with(
 }
 
 #[cfg(test)]
-#[path = "account/tests.rs"]
+#[path = "tests.rs"]
 mod tests;
 }
 

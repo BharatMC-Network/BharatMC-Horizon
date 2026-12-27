@@ -91,6 +91,7 @@ fn profile_pixels(png: &[u8]) -> Option<Vec<[u8; 4]>> {
 /// `url` as an https Minecraft texture address, when it is one: the session server answers with
 /// plain http (`http://textures.minecraft.net/texture/<hash>`), and fetched as-is a network
 /// attacker could substitute the skin (and poison its cache entry). Anything else is None.
+#[cfg(not(feature = "offline"))]
 fn https_texture(url: &str) -> Option<String> {
     let hash = url
         .strip_prefix("https://textures.minecraft.net/texture/")
@@ -111,6 +112,17 @@ pub fn cached_skin(url: &str, cache: &Path) -> Option<Vec<u8>> {
 /// A signed-in profile's public skin, cached independently of its authentication tokens.
 /// This may do disk/network I/O and must run on a worker. Missing skins use the UUID default;
 /// the `bool` says the download failed, so the real skin is worth asking for again later.
+#[cfg(feature = "offline")]
+pub fn profile_face(
+    account: &crate::account::Account,
+    _cache: &Path,
+    resources: &Path,
+) -> (Option<Vec<[u8; 4]>>, bool) {
+    let uuid = crate::account::offline_uuid_undashed(&account.name);
+    (default_face(resources, &uuid), false)
+}
+
+#[cfg(not(feature = "offline"))]
 pub fn profile_face(
     account: &crate::account::Account,
     cache: &Path,
@@ -149,6 +161,7 @@ const SESSION_SKIN_FOR: std::time::Duration = std::time::Duration::from_secs(24 
 /// The skin URL Mojang's public session server lists for the profile `uuid` (32 hex digits), kept
 /// beside the cached skins for [`SESSION_SKIN_FOR`]. None when it has none (the default skin) or
 /// can't be reached.
+#[cfg(not(feature = "offline"))]
 fn session_skin(
     uuid: &str,
     cache: &Path,
@@ -193,6 +206,7 @@ fn session_skin(
     (!url.is_empty()).then_some(url)
 }
 
+#[cfg(not(feature = "offline"))]
 fn profile_face_with(
     account: &crate::account::Account,
     cache: &Path,
@@ -295,6 +309,7 @@ mod tests {
         assert_eq!(face(&png(&opaque_hat(64))).unwrap()[0], [9, 9, 9, 255]);
     }
 
+    #[cfg(not(feature = "offline"))]
     #[test]
     fn profile_heads_are_cached_by_skin_and_work_offline() {
         let dir = std::env::temp_dir().join(format!(
@@ -347,6 +362,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    #[cfg(not(feature = "offline"))]
     #[test]
     fn an_account_saved_without_its_skin_asks_the_session_server() {
         use base64::Engine;
@@ -413,6 +429,7 @@ mod tests {
     /// An account whose saved skin address is plain http (the spelling the session server
     /// answers with): the skin is fetched over https and cached under the https address, so
     /// either spelling finds it afterwards and no http fetch is ever made.
+    #[cfg(not(feature = "offline"))]
     #[test]
     fn an_http_texture_url_is_fetched_over_https() {
         let dir = std::env::temp_dir().join(format!(
@@ -458,6 +475,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    #[cfg(not(feature = "offline"))]
     #[test]
     fn unavailable_profile_skin_uses_the_uuid_default() {
         let dir = std::env::temp_dir().join(format!("hz-profile-default-{}", std::process::id()));

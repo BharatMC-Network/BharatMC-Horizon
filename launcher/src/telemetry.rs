@@ -474,6 +474,11 @@ pub fn scrubber() -> Scrubber {
 
 pub fn scrubber_for_home(game_home: &Path) -> Scrubber {
     let mut s = Scrubber::new();
+    #[cfg(feature = "offline")]
+    for name in Accounts::load().names {
+        s = s.term(name);
+    }
+    #[cfg(not(feature = "offline"))]
     for account in Accounts::load().accounts {
         s = s.term(account.name).term(account.uuid);
     }
