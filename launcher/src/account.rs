@@ -241,12 +241,13 @@ mod offline {
 pub use offline::*;
 
 #[cfg(not(feature = "offline"))]
+pub mod session;
+#[cfg(not(feature = "offline"))]
+mod storage;
+
+#[cfg(not(feature = "offline"))]
 #[rustfmt::skip]
 mod online {
-    #[path = "session.rs"]
-    pub mod session;
-    #[path = "storage.rs"]
-    mod storage;
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -3694,10 +3695,10 @@ fn java_player_with(
     })
 }
 
-#[cfg(test)]
-#[path = "tests.rs"]
-mod tests;
 }
 
 #[cfg(not(feature = "offline"))]
 pub use online::*;
+
+#[cfg(all(test, not(feature = "offline")))]
+mod tests;
