@@ -61,6 +61,8 @@ jobs:
       - run: |
           cargo test --manifest-path launcher/Cargo.toml --features offline,bundle
           cargo test -p horizon-release-sign
+          cargo test -p horizon-protocol --lib offline_uuid
+          cargo test -p horizon-client --lib --features offline offline_name
 
   build:
     name: build ${{ matrix.os }}
@@ -197,8 +199,7 @@ jobs:
       - name: Linux build deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev \
-            libx11-xcb-dev libfontconfig-dev libvulkan-dev pkg-config zstd
+          sudo apt-get install -y pkg-config zstd
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -207,11 +208,9 @@ jobs:
           workspaces: |
             .
             launcher
-      - name: Build server & run offline UUID/name tests
+      - name: Build server
         run: |
           cargo build -p horizon-game --no-default-features --features offline
-          cargo test -p horizon-protocol --lib offline_uuid
-          cargo test -p horizon-client --lib --features offline offline_name
       - name: Fetch 26.4.1 resources & run dedicated server status ping gate
         run: |
           mkdir -p scratch_res scratch_srv

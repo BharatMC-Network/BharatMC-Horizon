@@ -58,9 +58,8 @@ fn safe_rel_path(path: &Path) -> bool {
 }
 
 fn long_path_base(dir: &Path) -> std::path::PathBuf {
-    let resolved = fs::canonicalize(dir).unwrap_or_else(|_| {
-        std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf())
-    });
+    let resolved = fs::canonicalize(dir)
+        .unwrap_or_else(|_| std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf()));
     #[cfg(windows)]
     {
         let s = resolved.to_string_lossy();
@@ -341,8 +340,8 @@ mod tests {
             size: Some(18),
         };
         let actual = sha256_hex(&part).unwrap();
-        let err = verify_and_unpack(&part, &archive, tmp.path(), &manifest, 18, &actual)
-            .unwrap_err();
+        let err =
+            verify_and_unpack(&part, &archive, tmp.path(), &manifest, 18, &actual).unwrap_err();
         assert!(err.contains("SHA-256 mismatch"), "unexpected error: {err}");
         assert!(!part.exists(), "partial file should be deleted on mismatch");
         assert!(!archive.exists(), "archive should not exist on mismatch");
