@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    tags: [resources]
+    tags: [resources, resources-v2]
     paths:
       - "launcher/**"
       - "crates/**"
@@ -28,7 +28,7 @@ env:
 jobs:
   fmt:
     name: fmt
-    if: github.ref != 'refs/tags/resources'
+    if: github.ref != 'refs/tags/resources' && github.ref != 'refs/tags/resources-v2'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +41,7 @@ jobs:
 
   test:
     name: test offline
-    if: github.ref != 'refs/tags/resources'
+    if: github.ref != 'refs/tags/resources' && github.ref != 'refs/tags/resources-v2'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -66,7 +66,7 @@ jobs:
 
   build:
     name: build ${{ matrix.os }}
-    if: github.ref != 'refs/tags/resources'
+    if: github.ref != 'refs/tags/resources' && github.ref != 'refs/tags/resources-v2'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -157,7 +157,7 @@ jobs:
   smoke:
     name: smoke windows-latest
     needs: [build]
-    if: github.ref != 'refs/tags/resources'
+    if: github.ref != 'refs/tags/resources' && github.ref != 'refs/tags/resources-v2'
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -191,7 +191,7 @@ jobs:
 
   server-gate:
     name: server gate
-    if: github.ref != 'refs/tags/resources'
+    if: github.ref != 'refs/tags/resources' && github.ref != 'refs/tags/resources-v2'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -215,7 +215,7 @@ jobs:
         run: |
           mkdir -p scratch_res scratch_srv
           res="$PWD/scratch_res"
-          bundle_url="https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst"
+          bundle_url="https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources-v2/26.4.1.tar.zst"
           if curl -fsSL -o 26.4.1.tar.zst "$bundle_url"; then
             tar --zstd -xf 26.4.1.tar.zst -C "$res"
           else
@@ -318,7 +318,7 @@ jobs:
           cargo build --profile fast -p horizon-game --features offline
           mkdir -p scratch_res scratch_srv scratch_c1
           res="$PWD/scratch_res"
-          curl -fsSL -o 26.4.1.tar.zst "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst"
+          curl -fsSL -o 26.4.1.tar.zst "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources-v2/26.4.1.tar.zst"
           tar --zstd -xf 26.4.1.tar.zst -C "$res"
           printf "eula=true\n" > scratch_srv/eula.txt
           printf "online-mode=false\nserver-port=25566\n" > scratch_srv/server.properties
@@ -376,6 +376,52 @@ jobs:
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/horizon-offline-windows-x64.zip")
           test "$code" = "200" || { echo "build release exe zip is not publicly reachable: $code"; exit 1; }
 
+  verify:
+    name: verify published offline-v0.1.0
+    needs: [draft-release]
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.draft-release.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify zip/tar.zst hygiene, SHA256SUMS, and Ed25519 signature against release-keys.txt
+        run: |
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/offline-v0.1.0"
+          curl -sSLo horizon-offline-windows-x64.zip -H 'Authorization:' "$base/horizon-offline-windows-x64.zip"
+          curl -sSLo horizon-offline-linux-x64.tar.zst -H 'Authorization:' "$base/horizon-offline-linux-x64.tar.zst"
+          curl -sSLo SHA256SUMS -H 'Authorization:' "$base/SHA256SUMS"
+          curl -sSLo SHA256SUMS.sig -H 'Authorization:' "$base/SHA256SUMS.sig"
+
+          unzip -l horizon-offline-windows-x64.zip
+          if unzip -l horizon-offline-windows-x64.zip | grep -E '\.(pdb|obj|exp|lib)$|target/'; then
+            echo "::error::Build debris found in horizon-offline-windows-x64.zip"
+            exit 1
+          fi
+          tar --zstd -tf horizon-offline-linux-x64.tar.zst
+          if tar --zstd -tf horizon-offline-linux-x64.tar.zst | grep -E '\.(pdb|obj|exp|lib)$|target/'; then
+            echo "::error::Build debris found in horizon-offline-linux-x64.tar.zst"
+            exit 1
+          fi
+
+          sha256sum -c SHA256SUMS
+
+          python3 - <<'PY'
+          import base64, pathlib
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+          pub_lines = [
+              l.strip()
+              for l in pathlib.Path("release-keys.txt").read_text().splitlines()
+              if l.strip() and not l.strip().startswith("#")
+          ]
+          assert pub_lines, "No public key in release-keys.txt"
+          pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(pub_lines[0]))
+          msg = b"horizon release offline-v0.1.0\n" + pathlib.Path("SHA256SUMS").read_bytes()
+          sig = base64.b64decode(pathlib.Path("SHA256SUMS.sig").read_text().strip().splitlines()[0])
+          pub.verify(sig, msg)
+          print("Verified offline-v0.1.0 SHA256SUMS.sig against release-keys.txt!")
+          PY
+
   matrix:
     name: matrix ${{ matrix.os }} [${{ matrix.features || 'default' }}]
     if: github.event_name == 'workflow_dispatch'
@@ -414,7 +460,7 @@ jobs:
 
   provision:
     name: provision 26.4.1 resources
-    if: github.event_name == 'push' && github.ref == 'refs/tags/resources'
+    if: github.event_name == 'push' && (github.ref == 'refs/tags/resources' || github.ref == 'refs/tags/resources-v2')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -512,28 +558,30 @@ jobs:
           mkdir -p out res_26_4_1
           ./target/release/horizon-prepare --prepare --minecraft-dir "$PWD/mc_dir" --server-jar "$PWD/mc_dir/versions/26.4.1/server.jar" --root "$PWD" --output "$PWD/res_26_4_1" --complete
           ./target/release/horizon-prepare --check --root "$PWD" --output "$PWD/res_26_4_1"
+          cp -a "$PWD/mc_dir/libraries" "$PWD/res_26_4_1/libraries"
           tar --zstd -cf out/26.4.1.tar.zst -C "$PWD/res_26_4_1" .
           python3 tools/bundle_index.py \
             --version 26.4.1 \
             --archive out/26.4.1.tar.zst \
             --index out/26.4.1.json \
-            --url "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst"
+            --url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/26.4.1.tar.zst"
           python3 tools/bundle_index.py \
             --check \
             --version 26.4.1 \
             --archive out/26.4.1.tar.zst \
             --index out/26.4.1.json \
-            --url "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst"
+            --url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/26.4.1.tar.zst"
       - name: Upload to resources release & assert anonymous reachability
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view resources >/dev/null 2>&1; then
-            gh release upload resources out/26.4.1.tar.zst out/26.4.1.json --clobber
-            gh release edit resources --draft=false --prerelease
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" out/26.4.1.tar.zst out/26.4.1.json --clobber
+            gh release edit "$tag" --draft=false --prerelease
           else
-            gh release create resources out/26.4.1.tar.zst out/26.4.1.json --prerelease --title "26.4.1 Resources" --notes "Prebuilt 26.4.1 resource bundle."
+            gh release create "$tag" out/26.4.1.tar.zst out/26.4.1.json --prerelease --title "26.4.1 Resources ($tag)" --notes "Prebuilt 26.4.1 resource bundle."
           fi
           code=$(curl -sL -o /dev/null -w '%{http_code}' -H 'Authorization:' \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/resources/26.4.1.json")
-          test "$code" = "200" || { echo "resources release is not publicly reachable: $code"; exit 1; }
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/26.4.1.json")
+          test "$code" = "200" || { echo "$tag release is not publicly reachable: $code"; exit 1; }

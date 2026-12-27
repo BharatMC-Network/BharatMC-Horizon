@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 const DEFAULT_BUNDLE_BASE: &str =
-    "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources";
+    "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources-v2";
 
 #[derive(Debug, Deserialize)]
 pub struct BundleManifest {

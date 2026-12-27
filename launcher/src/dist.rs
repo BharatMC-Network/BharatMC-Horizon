@@ -25,6 +25,12 @@ pub fn built_in_bases() -> Result<Vec<String>, String> {
 
 fn bases_from(value: Option<&OsStr>) -> Result<Vec<String>, String> {
     let Some(value) = value else {
+        #[cfg(feature = "offline")]
+        return Ok(vec![
+            "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/{tag}/{file}"
+                .to_owned(),
+        ]);
+        #[cfg(not(feature = "offline"))]
         return Ok(horizon_addresses::DIST_BASES
             .iter()
             .map(|b| (*b).to_owned())

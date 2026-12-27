@@ -67,7 +67,7 @@ Known limitations of the `offline` build:
 
 Release signing for offline builds:
 - Public verification keys are committed in [`release-keys.txt`](release-keys.txt) (and embedded in `horizon-release-sign` for `BharatMC-Network/BharatMC-Horizon`).
-- The private Ed25519 signing key is never committed; CI reads it from the `RELEASE_SIGNING_KEY` repository secret to sign `SHA256SUMS` (`SHA256SUMS.sig`).
+- The private Ed25519 signing key is never committed; it lives only in the `RELEASE_SIGNING_KEY` repository secret to sign `SHA256SUMS` (`SHA256SUMS.sig`). **Losing this private key breaks all future updates** because installed launchers only trust signatures from the matching public key.
 
 <h2 align="center">Made by the Horizon Team</h2>
 
