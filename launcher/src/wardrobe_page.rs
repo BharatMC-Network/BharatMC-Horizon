@@ -426,6 +426,16 @@ impl Launcher {
             .p(px(20.))
             .child(tr("Wardrobe is unavailable in offline builds."))
     }
+
+    pub(super) fn wardrobe_account(&self) -> Option<account::Account> {
+        None
+    }
+
+    pub(super) fn wardrobe_sign_in(&self, _cx: &mut Context<Self>) -> Div {
+        div()
+    }
+
+    pub(super) fn wardrobe_claim(&mut self, _cx: &mut Context<Self>) {}
 }
 
 #[cfg(not(feature = "offline"))]

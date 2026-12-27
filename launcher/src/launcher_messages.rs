@@ -302,6 +302,7 @@ impl Launcher {
                     if let Some(uuid) = recheck.filter(|_| self.client.is_some()) {
                         self.recheck_ownership(uuid);
                     }
+                    #[cfg(not(feature = "offline"))]
                     self.load_auth_statuses(false);
                 }
                 Msg::Progress(tag, p) => {
@@ -914,6 +915,7 @@ impl Launcher {
                     self.sign_in_target = None;
                     self.accounts = Accounts::load();
                     self.load_profile_heads();
+                    #[cfg(not(feature = "offline"))]
                     self.load_auth_statuses(false);
                     // Sign-in refuses accounts that don't own the game.
                     self.owner = Some(true);

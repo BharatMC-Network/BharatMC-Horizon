@@ -554,6 +554,7 @@ mod tests {
         let mut session = Session {
             server: None,
             client: None,
+            #[cfg(not(feature = "offline"))]
             sign_in: None,
             game: None,
         };
@@ -580,6 +581,7 @@ mod tests {
         let mut session = Session {
             server: None,
             client: None,
+            #[cfg(not(feature = "offline"))]
             sign_in: None,
             game: None,
         };

@@ -1800,6 +1800,9 @@ fn execute(command: Cmd, as_json: bool) -> Result<i32, String> {
                 return played.map_err(explain);
             }
             // Who plays this launch only.
+            #[cfg(feature = "offline")]
+            let who = account;
+            #[cfg(not(feature = "offline"))]
             let who = match account {
                 Some(who) => Some(
                     Accounts::load()

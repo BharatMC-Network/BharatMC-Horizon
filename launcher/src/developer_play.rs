@@ -184,6 +184,7 @@ mod tests {
     /// A refused sign-in makes no command, so the caller never prepares one: preparation is
     /// what announces the game starting, and on refusal the failed sign-in stays the last step
     /// in both the log and the window.
+    #[cfg(not(feature = "offline"))]
     #[test]
     fn a_refused_session_never_prepares_a_command() {
         let mut found = PlayFound::default();

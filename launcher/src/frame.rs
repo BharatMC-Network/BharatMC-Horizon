@@ -994,6 +994,12 @@ impl Launcher {
         let strip = self.nav_strip.render(tabs, &t, performance, window);
 
         let (name, how) = self.who_plays();
+        #[cfg(feature = "offline")]
+        let face = self
+            .accounts
+            .selected()
+            .map(|a| account::offline_uuid_undashed(&a.name));
+        #[cfg(not(feature = "offline"))]
         let face = self.accounts.selected().map(|a| a.uuid.clone());
         let open = self.account_menu;
         // Signed out, the chip is only the face: the Sign in with Microsoft button beside it
@@ -1082,6 +1088,7 @@ impl Launcher {
                     })
                     .when(tight, |d| d.tooltip(ui::tip(tr("Sign in with Microsoft"))))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        #[cfg(not(feature = "offline"))]
                         this.start_sign_in();
                         cx.notify();
                     })),
@@ -1217,6 +1224,9 @@ impl Launcher {
         }
         let t = self.theme;
         let soft = self.look.accent_soft;
+        #[cfg(feature = "offline")]
+        let now = self.accounts.selected_name().map(str::to_owned);
+        #[cfg(not(feature = "offline"))]
         let now = self.accounts.selected().map(|a| a.uuid.clone());
         let mut menu = ui::drop_in("account-menu", ui::popover(250.))
             .id("account-menu")

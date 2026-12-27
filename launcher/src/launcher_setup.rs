@@ -430,6 +430,7 @@ impl Launcher {
                 }
             });
             this.load_profile_heads();
+            #[cfg(not(feature = "offline"))]
             this.load_auth_statuses(true);
             this.held_preview_from_env();
             this.check_held();

@@ -841,8 +841,8 @@ impl Launcher {
         {
             let _ = cx;
             let name = self.accounts.selected_name().unwrap_or("Player").to_owned();
-            let row = account_row(
-                None,
+            let row = index_row(
+                1,
                 name,
                 Some(div().child(tr("Offline account")).into_any_element()),
                 None,
