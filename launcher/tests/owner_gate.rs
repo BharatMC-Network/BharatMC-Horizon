@@ -1,3 +1,4 @@
+#![cfg(not(feature = "offline"))]
 //! The owner gate from the outside: with no account that owns Minecraft: Java Edition in the
 //! launcher, neither `horizon-launcher play` nor the MCP server's play starts the game.
 use std::io::Write;
