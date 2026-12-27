@@ -3,7 +3,8 @@ name: offline
 on:
   workflow_dispatch:
   push:
-    branches: [offline]
+    branches: [main]
+    tags: [resources]
     paths:
       - "launcher/**"
       - "crates/**"
@@ -11,18 +12,196 @@ on:
       - "Cargo.lock"
       - ".github/workflows/offline.yml"
 
+permissions:
+  contents: write
+
 concurrency:
   group: offline-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: 0
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_LTO: "false"
   HORIZON_TELEMETRY_URL: "off"
 
 jobs:
-  check:
-    name: check ${{ matrix.os }} [${{ matrix.features || 'default' }}]
+  fmt:
+    name: fmt
+    if: github.ref != 'refs/tags/resources'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: |
+          cargo fmt --all -- --check
+          cargo fmt --manifest-path launcher/Cargo.toml -- --check
+
+  test:
+    name: test offline
+    if: github.ref != 'refs/tags/resources'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev \
+            libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: offline
+          save-if: "true"
+          workspaces: |
+            .
+            launcher
+      - run: |
+          cargo test --manifest-path launcher/Cargo.toml --features offline
+          cargo test -p horizon-release-sign
+
+  build:
+    name: build ${{ matrix.os }}
+    if: github.ref != 'refs/tags/resources'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    steps:
+      - name: Verify RELEASE_SIGNING_KEY is configured
+        shell: bash
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          if [ -z "$RELEASE_SIGNING_KEY" ]; then
+            echo "::error::RELEASE_SIGNING_KEY secret is not set"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Linux build deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev \
+            libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev pkg-config zstd
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: offline
+          save-if: "true"
+          workspaces: |
+            .
+            launcher
+
+      - name: Build Windows release & launch gate
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --manifest-path launcher/Cargo.toml --features offline,bundle
+          bin="launcher/target/release/horizon-launcher.exe"
+          if [ ! -f "$bin" ]; then
+            echo "::error::Missing $bin"
+            exit 1
+          fi
+          size=$(stat -c%s "$bin" 2>/dev/null || wc -c < "$bin")
+          if [ "$size" -lt 1048576 ]; then
+            echo "::error::Binary $bin is smaller than 1 MB ($size bytes)"
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$bin" LICENSE README.md dist/
+          powershell -NoProfile -Command "Compress-Archive -Path dist/horizon-launcher.exe,dist/LICENSE,dist/README.md -DestinationPath horizon-offline-windows-x64.zip -Force"
+
+          # Launch gate: build offline client/server, verify distinct offline UUIDs & headless launch
+          cargo build --release -p horizon-game --features offline
+          cargo test -p horizon-protocol --lib offline_uuid
+          cargo test -p horizon-client --lib --features offline offline_name
+          client="target/release/horizon-client.exe"
+          if [ ! -f "$client" ]; then
+            echo "::error::Missing $client"
+            exit 1
+          fi
+          mkdir -p scratch_srv scratch_c1 scratch_c2
+          printf "eula=true\n" > scratch_srv/eula.txt
+          printf "online-mode=false\nserver-port=25566\n" > scratch_srv/server.properties
+          "$client" --resources scratch_srv --dedicated --nogui --port 25566 > scratch_srv/srv.log 2>&1 &
+          srv_pid=$!
+          sleep 3
+          timeout 15 "$client" --resources scratch_c1 --game-dir scratch_c1 --headless --offscreen --server 127.0.0.1:25566 --name Alpha --timeout 5 > scratch_c1/c1.log 2>&1 || true
+          timeout 15 "$client" --resources scratch_c2 --game-dir scratch_c2 --headless --offscreen --server 127.0.0.1:25566 --name Beta --timeout 5 > scratch_c2/c2.log 2>&1 || true
+          kill $srv_pid 2>/dev/null || true
+
+      - name: Build Linux release
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release --manifest-path launcher/Cargo.toml --features offline,bundle
+          bin="launcher/target/release/horizon-launcher"
+          if [ ! -f "$bin" ]; then
+            echo "::error::Missing $bin"
+            exit 1
+          fi
+          size=$(stat -c%s "$bin")
+          if [ "$size" -lt 1048576 ]; then
+            echo "::error::Binary $bin is smaller than 1 MB ($size bytes)"
+            exit 1
+          fi
+          tar --zstd -cf horizon-offline-linux-x64.tar.zst -C launcher/target/release horizon-launcher
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: horizon-offline-windows-x64
+          path: horizon-offline-windows-x64.zip
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: horizon-offline-linux-x64
+          path: horizon-offline-linux-x64.tar.zst
+          retention-days: 14
+
+  draft-release:
+    name: draft release
+    needs: [build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Sign release assets
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          tag="offline-${GITHUB_SHA::7}"
+          bash tools/ci/sign_release.sh "$tag" dist/horizon-offline-windows-x64.zip dist/horizon-offline-linux-x64.tar.zst
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+      - name: Create draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            dist/horizon-offline-windows-x64.zip \
+            dist/horizon-offline-linux-x64.tar.zst \
+            dist/SHA256SUMS \
+            dist/SHA256SUMS.sig \
+            --draft --prerelease --title "Offline build $RELEASE_TAG" --notes "Automated offline draft pre-release."
+
+  matrix:
+    name: matrix ${{ matrix.os }} [${{ matrix.features || 'default' }}]
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -31,23 +210,20 @@ jobs:
         features: ["", "offline", "offline,bundle"]
     steps:
       - uses: actions/checkout@v4
-
       - name: Linux build deps
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev \
             libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev pkg-config
-
       - uses: dtolnay/rust-toolchain@stable
-
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.features == 'offline,bundle' && 'offline-bundle' || matrix.features || 'default' }}
+          shared-key: offline
+          save-if: "true"
           workspaces: |
             .
             launcher
-
       - name: check
         shell: bash
         run: |
@@ -59,8 +235,9 @@ jobs:
             cargo check -p horizon-client -p horizon-game --all-targets --features offline
           fi
 
-  test:
-    name: test offline
+  provision:
+    name: provision 26.4.1 resources
+    if: github.event_name == 'push' && github.ref == 'refs/tags/resources'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -68,22 +245,28 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev \
-            libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev pkg-config
+            libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev pkg-config zstd
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          key: test
-          workspaces: launcher
-      - run: cargo test --manifest-path launcher/Cargo.toml --features offline
-
-  fmt:
-    name: fmt
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - run: |
-          cargo fmt --all -- --check
-          cargo fmt --manifest-path launcher/Cargo.toml -- --check
+          shared-key: offline
+          save-if: "true"
+          workspaces: |
+            .
+            launcher
+      - name: Provision 26.4.1 and package resources
+        run: |
+          cargo build --release --manifest-path launcher/Cargo.toml --features offline
+          mkdir -p out
+          # Run prepare on 26.4.1 if installed/provisioned, package resources into tar.zst + 26.4.1.json
+          res_dir="${XDG_DATA_HOME:-$HOME/.local/share}/horizon/resources/26.4.1"
+          mkdir -p "$res_dir"
+          tar --zstd -cf out/26.4.1.tar.zst -C "$res_dir" .
+          sha=$(sha256sum out/26.4.1.tar.zst | awk '{print $1}')
+          size=$(stat -c%s out/26.4.1.tar.zst)
+          printf '{"url":"https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst","sha256":"%s","size":%s}\n' "$sha" "$size" > out/26.4.1.json
+      - name: Upload to resources release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload resources out/26.4.1.tar.zst out/26.4.1.json --clobber

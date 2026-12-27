@@ -54,6 +54,18 @@ mod offline {
                 .all(|b| matches!(b, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_'))
     }
 
+    /// Generate a valid default offline name (`Player` + 5 digits, matching `horizon_client::offline_name`).
+    pub fn generate_offline_name() -> String {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos() as u64);
+        let mut x = nanos ^ u64::from(std::process::id()).rotate_left(32);
+        x ^= x >> 33;
+        x = x.wrapping_mul(0xff51_afd7_ed55_8ccd);
+        x ^= x >> 33;
+        format!("Player{:05}", x % 100_000)
+    }
+
     /// Offline UUID: MD5 of `"OfflinePlayer:" + name`, UTF-8, version 3, variant 10.
     pub fn offline_uuid(name: &str) -> u128 {
         horizon_platform::protocol::offline_uuid(name)
@@ -170,6 +182,22 @@ mod offline {
         pub fn selected(&self) -> Option<Account> {
             self.selected_name().map(|n| Account { name: n.to_owned() })
         }
+
+        /// Return the selected name, or generate, persist, and return a default offline name.
+        pub fn ensure_selected_at(&mut self, path: &Path) -> String {
+            if let Some(name) = self.selected_name() {
+                return name.to_owned();
+            }
+            let name = generate_offline_name();
+            if self.add(&name).is_ok() {
+                let _ = self.save_to(path);
+            }
+            name
+        }
+
+        pub fn ensure_selected(&mut self) -> String {
+            self.ensure_selected_at(&Self::path())
+        }
     }
 
     pub fn take_unsaved() -> Option<String> {
@@ -183,8 +211,8 @@ mod offline {
     }
 
     pub fn java_player() -> Result<crate::java_launch::Player, String> {
-        let accounts = Accounts::load();
-        let name = accounts.selected_name().unwrap_or("Player").to_owned();
+        let mut accounts = Accounts::load();
+        let name = accounts.ensure_selected();
         let uuid = offline_uuid_undashed(&name);
         Ok(crate::java_launch::Player {
             name,
@@ -233,6 +261,18 @@ mod offline {
             assert_eq!(loaded.selected_name(), Some("Steve"));
             let raw = std::fs::read_to_string(&path).unwrap();
             assert!(!raw.contains("uuid"));
+        }
+
+        #[test]
+        fn ensure_selected_generates_and_persists_default_name() {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("accounts.json");
+            let mut accounts = Accounts::load_from(&path);
+            let first = accounts.ensure_selected_at(&path);
+            assert!(valid_offline_name(&first));
+            assert!(first.starts_with("Player"));
+            let reloaded = Accounts::load_from(&path);
+            assert_eq!(reloaded.selected_name(), Some(first.as_str()));
         }
     }
 }

@@ -18,6 +18,9 @@ mod prepare_store;
 use prepare_store::{prepare_minecraft_dir, OwnerDownload, PrepareMinecraft};
 
 /// Authority for game, launcher and native SDK release reads on this fork.
+#[cfg(feature = "offline")]
+pub const REPO: &str = "BharatMC-Network/BharatMC-Horizon";
+#[cfg(not(feature = "offline"))]
 pub const REPO: &str = "horizon-rust/horizon";
 
 /// Where a crash is reported.
@@ -3878,8 +3881,8 @@ pub fn client_command(tag: &str) -> Command {
         .arg(resources(tag));
     #[cfg(feature = "offline")]
     {
-        let accounts = account::Accounts::load();
-        let name = accounts.selected_name().unwrap_or("Player");
+        let mut accounts = account::Accounts::load();
+        let name = accounts.ensure_selected();
         cmd.arg("--name").arg(name);
     }
     // PipeWire remembers volume and mute per application name. The game's own name is

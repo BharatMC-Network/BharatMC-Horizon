@@ -194,6 +194,37 @@ fn run(
     output: Option<&mut Lines<'_>>,
     stop: &Stop<'_>,
 ) -> Result<ExitStatus, String> {
+    #[cfg(feature = "offline")]
+    if let Some(hit) = crate::probe::find_local_install(
+        Some(minecraft),
+        &super::game_version(tag),
+        None,
+        stop.downloads(),
+    ) {
+        log(format!(
+            "Using verified local Minecraft {} install at {}",
+            super::game_version(tag),
+            hit.base.display()
+        ));
+        let (cmd, minecraft) = super::preparer(tag, &hit.base, from, log, stop)?;
+        if stop.requested() {
+            return Err(cancelled());
+        }
+        if output.is_some() {
+            super::sounds(tag, &minecraft, log, stop);
+        } else {
+            super::sounds(tag, &minecraft, &|line| println!("{line}"), stop);
+        }
+        if stop.requested() {
+            return Err(cancelled());
+        }
+        super::set_prepare_step(super::PrepareStep::Prepare);
+        let (cmd, mut runtime) = super::prepare_command(cmd)?;
+        if let Some(warning) = runtime.warning.take() {
+            log(warning);
+        }
+        return execute(cmd, output, stop);
+    }
     #[cfg(feature = "bundle")]
     {
         let version = super::game_version(tag);
@@ -206,7 +237,7 @@ fn run(
             }
             Err(e) => {
                 log(format!(
-                    "Prebuilt bundle unavailable ({e}); falling back to jar pipeline"
+                    "Prebuilt bundle unavailable ({e}); falling back to Mojang"
                 ));
             }
         }

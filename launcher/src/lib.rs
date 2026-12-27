@@ -50,6 +50,8 @@ pub mod packs;
 pub mod pictures;
 pub(crate) mod private_build_dir;
 pub mod private_window;
+#[cfg(feature = "offline")]
+pub mod probe;
 pub mod process;
 pub mod proxy;
 pub mod refusals;

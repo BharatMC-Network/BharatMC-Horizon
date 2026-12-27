@@ -31,6 +31,7 @@ pub const SIGNATURE: &str = "SHA256SUMS.sig";
 pub const SIGNATURE_V2: &str = "SHA256SUMS.v2.sig";
 
 const KEYS: &str = include_str!("../release-keys.txt");
+const OFFLINE_KEYS: &str = "LrrF6ikE2nV/m0vyapeHulKO+GE67Ku7WUIqhDoQqCc=\n";
 const LEGACY: &str = include_str!("../legacy-releases.txt");
 
 /// An Ed25519 public key.
@@ -94,7 +95,22 @@ fn extra_sdk_keys() -> Vec<PublicKey> {
 fn repository_keys<'a>(repository: &str, keys: &'a str) -> &'a str {
     match repository {
         "horizon-rust/horizon" => keys,
+        "BharatMC-Network/BharatMC-Horizon" => OFFLINE_KEYS,
         _ => "",
+    }
+}
+
+#[cfg(test)]
+mod offline_key_tests {
+    use super::*;
+
+    #[test]
+    fn offline_repo_uses_own_key_and_refuses_upstream_and_unconfigured() {
+        let offline = trusted_keys_for("BharatMC-Network/BharatMC-Horizon");
+        let upstream = trusted_keys_for("horizon-rust/horizon");
+        assert_eq!(offline.len(), 1);
+        assert!(offline.iter().all(|k| !upstream.contains(k)));
+        assert!(trusted_keys_for("unconfigured/repo").is_empty());
     }
 }
 

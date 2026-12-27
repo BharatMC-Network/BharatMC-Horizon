@@ -10,7 +10,8 @@ use std::path::{Component, Path};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-const DEFAULT_BUNDLE_BASE: &str = "https://releases.playhorizon.dev/bundles";
+const DEFAULT_BUNDLE_BASE: &str =
+    "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources";
 
 #[derive(Debug, Deserialize)]
 pub struct BundleManifest {
