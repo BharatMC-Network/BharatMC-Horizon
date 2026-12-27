@@ -1074,9 +1074,7 @@ impl Launcher {
     pub(crate) fn read_after_late_keychain(&mut self) {
         #[cfg(not(feature = "offline"))]
         {
-            if self.late_keychain_read
-                || account::late_answers() == 0
-                || !self.auth_busy.is_empty()
+            if self.late_keychain_read || account::late_answers() == 0 || !self.auth_busy.is_empty()
             {
                 return;
             }
@@ -1198,17 +1196,17 @@ impl Launcher {
                 let progress = |phase| {
                     let _ = tx.send(Msg::AccountProgress(uuid.clone(), generation, phase));
                 };
-                let message = match account::session::recheck_with_progress_tracked(&uuid, &progress)
-                {
-                    Ok(refreshed) => {
-                        account_status_message(uuid.clone(), generation, refreshed, false)
-                    }
-                    Err(_) => Msg::AccountStatus(
-                        uuid.clone(),
-                        generation,
-                        account::session::status(account::store(), &uuid),
-                    ),
-                };
+                let message =
+                    match account::session::recheck_with_progress_tracked(&uuid, &progress) {
+                        Ok(refreshed) => {
+                            account_status_message(uuid.clone(), generation, refreshed, false)
+                        }
+                        Err(_) => Msg::AccountStatus(
+                            uuid.clone(),
+                            generation,
+                            account::session::status(account::store(), &uuid),
+                        ),
+                    };
                 let _ = tx.send(message);
             });
         }
@@ -1447,7 +1445,7 @@ fn take_queued_play(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "offline")))]
 mod tests {
     use super::{
         account_status_message, clear_install_error_for, enqueue_install, take_next_install,

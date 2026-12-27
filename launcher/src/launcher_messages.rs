@@ -5,6 +5,7 @@ use horizon_launcher::refusals::ExitError;
 impl Launcher {
     /// Applies one background account status; a job that saved a new profile name or skin, or
     /// an explicit Refresh reconciling with disk, reloads the account list and profile heads.
+    #[cfg(not(feature = "offline"))]
     fn apply_account_status(
         &mut self,
         uuid: String,
@@ -42,7 +43,7 @@ impl Launcher {
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(feature = "offline")))]
     fn clear_storage_note(&mut self, uuid: &str) {
         if self.storage_note.as_ref().is_some_and(|(id, _)| id == uuid) {
             self.storage_note = None;
@@ -129,18 +130,21 @@ impl Launcher {
                 Msg::AccountHead(uuid, url, face, failed) => {
                     self.profile_heads.loaded(&uuid, &url, face, failed)
                 }
+                #[cfg(not(feature = "offline"))]
                 Msg::AccountProgress(uuid, generation, phase) => {
                     if self.auth_busy.get(&uuid) == Some(&generation) {
                         self.auth_progress.insert(uuid, phase);
                     }
                 }
+                #[cfg(not(feature = "offline"))]
                 Msg::AccountStatus(uuid, generation, status) => {
                     self.apply_account_status(uuid, generation, status, false);
                 }
+                #[cfg(not(feature = "offline"))]
                 Msg::AccountRefreshed(uuid, generation, status) => {
                     self.apply_account_status(uuid, generation, status, true);
                 }
-                #[cfg(target_os = "linux")]
+                #[cfg(all(target_os = "linux", not(feature = "offline")))]
                 Msg::AccountStorage(uuid, generation, message, status) => {
                     // A new sign-in invalidates older jobs even if it has the same UUID.
                     if self.auth_busy.get(&uuid) != Some(&generation) {
@@ -153,22 +157,27 @@ impl Launcher {
                     self.apply_account_status(uuid, generation, status, false);
                 }
                 Msg::AccountRemoved(uuid, generation, result) => {
-                    if self.auth_busy.get(&uuid) != Some(&generation) {
-                        continue;
-                    }
-                    self.auth_busy.remove(&uuid);
-                    self.auth_progress.remove(&uuid);
-                    self.retry_pending_recheck();
-                    match result {
-                        Ok(owns) => {
-                            self.accounts = Accounts::load();
-                            self.auth_status.remove(&uuid);
-                            #[cfg(target_os = "linux")]
-                            self.clear_storage_note(&uuid);
-                            self.owner = Some(owns);
-                            self.keychain = account::no_keychain(&self.accounts.accounts);
+                    #[cfg(feature = "offline")]
+                    let _ = (uuid, generation, result);
+                    #[cfg(not(feature = "offline"))]
+                    {
+                        if self.auth_busy.get(&uuid) != Some(&generation) {
+                            continue;
                         }
-                        Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
+                        self.auth_busy.remove(&uuid);
+                        self.auth_progress.remove(&uuid);
+                        self.retry_pending_recheck();
+                        match result {
+                            Ok(owns) => {
+                                self.accounts = Accounts::load();
+                                self.auth_status.remove(&uuid);
+                                #[cfg(target_os = "linux")]
+                                self.clear_storage_note(&uuid);
+                                self.owner = Some(owns);
+                                self.keychain = account::no_keychain(&self.accounts.accounts);
+                            }
+                            Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
+                        }
                     }
                 }
                 Msg::Playing(playing) => self.playing = playing,
@@ -185,7 +194,10 @@ impl Launcher {
                             self.client = Some(launched.running);
                             self.client_home = Some(home);
                             self.client_run = Some((id, Instant::now()));
-                            self.client_error = account::with_unsaved(None);
+                            #[cfg(not(feature = "offline"))]
+                            {
+                                self.client_error = account::with_unsaved(None);
+                            }
                             if stopped {
                                 // Stop was pressed as the game was being created.
                                 self.stop_client();
@@ -194,14 +206,22 @@ impl Launcher {
                             }
                         }
                         Err(e) => {
-                            if e == account::NoOwner::default().to_string() {
-                                self.owner = Some(false);
-                                self.owner_screen_open = true;
-                                self.client_error = Some(account::NoOwner::default().in_window());
-                            } else {
+                            #[cfg(feature = "offline")]
+                            {
                                 self.client_error = Some(e);
                             }
-                            self.client_error = account::with_unsaved(self.client_error.take());
+                            #[cfg(not(feature = "offline"))]
+                            {
+                                if e == account::NoOwner::default().to_string() {
+                                    self.owner = Some(false);
+                                    self.owner_screen_open = true;
+                                    self.client_error =
+                                        Some(account::NoOwner::default().in_window());
+                                } else {
+                                    self.client_error = Some(e);
+                                }
+                                self.client_error = account::with_unsaved(self.client_error.take());
+                            }
                         }
                     }
                 }
@@ -268,7 +288,10 @@ impl Launcher {
                             account::discard_unread_sessions();
                         }
                     }
-                    self.client_error = account::with_unsaved(self.client_error.take());
+                    #[cfg(not(feature = "offline"))]
+                    {
+                        self.client_error = account::with_unsaved(self.client_error.take());
+                    }
                     // No game started: the registry update it stopped runs now.
                     if self.client.is_none() && std::mem::take(&mut self.registry_after_exit) {
                         self.mods_auto_update();
@@ -881,6 +904,7 @@ impl Launcher {
         }
         changed |= home::getting_ready_live() && !motion::still();
         changed |= specimen::wanted() && !motion::still();
+        #[cfg(not(feature = "offline"))]
         if let Some(sign_in) = &self.sign_in {
             if let Some(state) = sign_in_change(&mut self.sign_in_state, sign_in.state()) {
                 if let SignInState::Done(Ok(ref account)) = state {
@@ -1120,7 +1144,7 @@ fn measures(disk: &[(String, u64)], installed: &[String]) -> bool {
     disk.iter().map(|(tag, _)| tag).eq(installed)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "offline")))]
 mod tests {
     #[test]
     fn a_disk_measurement_of_an_earlier_installed_list_is_dropped() {

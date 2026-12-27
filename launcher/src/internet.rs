@@ -74,6 +74,7 @@ impl Internet {
         }
     }
 
+    #[cfg(not(feature = "offline"))]
     fn forget_token(&mut self, store: &dyn account::SecretStore) {
         if let Err(error) = store.delete(tailscale::TOKEN_KEY) {
             self.message = Some(Err(error));
@@ -883,6 +884,7 @@ impl Launcher {
     }
 }
 
+#[cfg(not(feature = "offline"))]
 #[test]
 fn failed_token_deletion_shows_the_error_and_keeps_forget_available() {
     let dir = tempfile::tempdir().unwrap();

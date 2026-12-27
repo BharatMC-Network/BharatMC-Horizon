@@ -51,11 +51,7 @@ impl Launcher {
     pub(super) fn who_plays(&self) -> (String, &'static str) {
         #[cfg(feature = "offline")]
         {
-            let name = self
-                .accounts
-                .selected_name()
-                .unwrap_or("Player")
-                .to_owned();
+            let name = self.accounts.selected_name().unwrap_or("Player").to_owned();
             (name, tr("Offline account"))
         }
         #[cfg(not(feature = "offline"))]

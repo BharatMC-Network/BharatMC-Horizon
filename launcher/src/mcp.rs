@@ -5,7 +5,7 @@
 use crate::cli_tools;
 use crate::game_tools::{self, GameTools};
 #[cfg(feature = "offline")]
-use horizon_launcher::account::Accounts;
+use horizon_launcher::account::{self, Accounts};
 #[cfg(not(feature = "offline"))]
 use horizon_launcher::account::{self, Accounts, SignIn, SignInState};
 use horizon_launcher::backend::{self, Job, Logged};
@@ -169,11 +169,14 @@ impl Session {
                 let client = Logged::start(Job::Client, cmd)?;
                 // The game started on a kept ownership answer: ask again beside it, as CLI
                 // Play does (`attached_with_recheck`), so a "no" blocks the next Play.
+                #[cfg(not(feature = "offline"))]
                 if let Some(uuid) = recheck {
                     std::thread::spawn(move || {
                         let _ = account::session::recheck_with_progress(&uuid, &|_| {});
                     });
                 }
+                #[cfg(feature = "offline")]
+                let _ = recheck;
                 // Started once its control socket answers, as horizon-ctl launch waits.
                 let deadline = std::time::Instant::now() + Duration::from_secs(120);
                 while !game_tools::listening() {
@@ -297,7 +300,8 @@ impl Session {
                         SignInState::Done(Err(e)) => json!({ "state": "failed", "error": e }),
                     });
                     let store = account::store();
-                    let uuids: Vec<String> = accounts.accounts.iter().map(|a| a.uuid.clone()).collect();
+                    let uuids: Vec<String> =
+                        accounts.accounts.iter().map(|a| a.uuid.clone()).collect();
                     let statuses = account::session::statuses(store, &uuids);
                     Ok(serde_json::to_string_pretty(&json!({
                         "accounts": accounts.accounts.iter().zip(statuses).map(|(a, status)| json!({ "name": a.name, "uuid": a.uuid, "authentication": status })).collect::<Vec<_>>(),

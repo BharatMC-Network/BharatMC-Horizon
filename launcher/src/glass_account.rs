@@ -11,11 +11,7 @@ use horizon_theme::glass::{ink, radius};
 #[cfg(feature = "offline")]
 impl Launcher {
     pub(super) fn glass_account(&mut self, _cx: &mut Context<Self>) -> Div {
-        let name = self
-            .accounts
-            .selected_name()
-            .unwrap_or("Player")
-            .to_owned();
+        let name = self.accounts.selected_name().unwrap_or("Player").to_owned();
         div()
             .flex()
             .flex_col()

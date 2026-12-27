@@ -733,6 +733,7 @@ pub(crate) fn account_status_line(
 
 /// Polling must handle each sign-in transition once. Replaying a completed sign-in
 /// restarts every account's status worker and leaves the UI perpetually checking.
+#[cfg(not(feature = "offline"))]
 pub(crate) fn sign_in_change(
     shown: &mut Option<SignInState>,
     next: SignInState,

@@ -840,11 +840,7 @@ impl Launcher {
         #[cfg(feature = "offline")]
         {
             let _ = cx;
-            let name = self
-                .accounts
-                .selected_name()
-                .unwrap_or("Player")
-                .to_owned();
+            let name = self.accounts.selected_name().unwrap_or("Player").to_owned();
             let row = account_row(
                 None,
                 name,
