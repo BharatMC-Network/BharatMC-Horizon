@@ -4386,8 +4386,8 @@ mod mac_file {
 
     #[test]
     fn hybrid_accounts_round_trip() {
-        let dir = crate::test_lock::dir("hybrid-accounts");
-        let path = dir.join("accounts.json");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("accounts.json");
         let mut accounts = Accounts::default();
         accounts.accounts.push(notch());
         accounts.add_offline("Alex_01").unwrap();
@@ -4404,6 +4404,5 @@ mod mac_file {
             loaded.active_player(),
             Some(Player::Offline("Alex_01".into()))
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
