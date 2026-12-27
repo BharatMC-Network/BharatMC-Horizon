@@ -91,7 +91,6 @@ fn profile_pixels(png: &[u8]) -> Option<Vec<[u8; 4]>> {
 /// `url` as an https Minecraft texture address, when it is one: the session server answers with
 /// plain http (`http://textures.minecraft.net/texture/<hash>`), and fetched as-is a network
 /// attacker could substitute the skin (and poison its cache entry). Anything else is None.
-#[cfg(not(feature = "offline"))]
 fn https_texture(url: &str) -> Option<String> {
     let hash = url
         .strip_prefix("https://textures.minecraft.net/texture/")

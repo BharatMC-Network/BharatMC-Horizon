@@ -241,6 +241,7 @@ mod offline {
 pub use offline::*;
 
 #[cfg(not(feature = "offline"))]
+#[rustfmt::skip]
 mod online {
     #[path = "session.rs"]
     pub mod session;

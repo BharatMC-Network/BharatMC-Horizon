@@ -67,7 +67,9 @@ pub fn fetch_and_unpack(
         return Err("Cancelled".into());
     }
     let manifest_url = format!("{}/{version}.json", base.trim_end_matches('/'));
-    log(format!("Checking prebuilt resource bundle at {manifest_url}"));
+    log(format!(
+        "Checking prebuilt resource bundle at {manifest_url}"
+    ));
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(60))
         .timeout_connect(Duration::from_secs(10))
@@ -87,7 +89,10 @@ pub fn fetch_and_unpack(
     let part_path = resources_dir.join(".bundle.tar.zst.part");
     let archive_path = resources_dir.join(".bundle.tar.zst");
 
-    log(format!("Downloading prebuilt resource bundle from {}", manifest.url));
+    log(format!(
+        "Downloading prebuilt resource bundle from {}",
+        manifest.url
+    ));
     let resp = agent
         .get(&manifest.url)
         .call()
@@ -145,15 +150,18 @@ pub fn fetch_and_unpack(
 
     let file = File::open(&archive_path)
         .map_err(|e| format!("Failed to open {}: {e}", archive_path.display()))?;
-    let decoder = zstd::stream::read::Decoder::new(file)
-        .map_err(|e| format!("Failed to initialize zstd decoder for {}: {e}", manifest.url))?;
+    let decoder = zstd::stream::read::Decoder::new(file).map_err(|e| {
+        format!(
+            "Failed to initialize zstd decoder for {}: {e}",
+            manifest.url
+        )
+    })?;
     let mut archive = tar::Archive::new(decoder);
     let entries = archive
         .entries()
         .map_err(|e| format!("Failed reading tar entries from {}: {e}", manifest.url))?;
     for entry in entries {
-        let mut entry =
-            entry.map_err(|e| format!("Corrupt tar entry in {}: {e}", manifest.url))?;
+        let mut entry = entry.map_err(|e| format!("Corrupt tar entry in {}: {e}", manifest.url))?;
         let rel = entry
             .path()
             .map_err(|e| format!("Invalid path in {}: {e}", manifest.url))?

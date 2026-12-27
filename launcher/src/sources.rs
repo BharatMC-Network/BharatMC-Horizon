@@ -814,8 +814,7 @@ pub mod mojang_source {
 
     static MIRROR: OnceLock<Mutex<MirrorState>> = OnceLock::new();
 
-    const MOJANG_MANIFEST: &str =
-        "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+    const MOJANG_MANIFEST: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
     const BMCLAPI_MANIFEST: &str =
         "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
 
@@ -886,10 +885,7 @@ pub mod mojang_source {
                 consecutive_failures: 0,
             })
         });
-        state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .active
+        state.lock().unwrap_or_else(|e| e.into_inner()).active
     }
 
     fn record_mirror_result(ok: bool) {
@@ -1226,10 +1222,7 @@ pub mod mojang_source {
                     if !relative_path_ok(logical) {
                         continue;
                     }
-                    let src = dir
-                        .join("assets/objects")
-                        .join(&hash[..2])
-                        .join(hash);
+                    let src = dir.join("assets/objects").join(&hash[..2]).join(hash);
                     if is_virtual {
                         let dst = dir.join("assets/virtual").join(index_id).join(logical);
                         copy_asset_mapping(&src, &dst)?;

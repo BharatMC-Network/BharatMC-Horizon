@@ -330,7 +330,8 @@ pub fn resolve_java25(log: &dyn Fn(String)) -> Result<PathBuf, String> {
 
 #[cfg(feature = "offline")]
 fn find_cached_java25(cache_dir: &Path) -> Option<Runtime> {
-    if let Some(rt) = runtime(cache_dir.to_path_buf(), Source::Installed).filter(|r| r.major == 25) {
+    if let Some(rt) = runtime(cache_dir.to_path_buf(), Source::Installed).filter(|r| r.major == 25)
+    {
         return Some(rt);
     }
     let entries = fs::read_dir(cache_dir).ok()?;
@@ -394,14 +395,14 @@ fn download_adoptium_java25(cache_dir: &Path, log: &dyn Fn(String)) -> Result<Pa
         )
     })?;
     let part = cache_dir.join("adoptium-25.part");
-    let mut out = fs::File::create(&part)
-        .map_err(|e| format!("Failed to create {}: {e}", part.display()))?;
+    let mut out =
+        fs::File::create(&part).map_err(|e| format!("Failed to create {}: {e}", part.display()))?;
     let mut reader = resp.into_reader();
     let mut buf = vec![0u8; 64 * 1024];
     loop {
-        let n = reader.read(&mut buf).map_err(|e| {
-            format!("Failed reading Java 25 download from {url}: {e}")
-        })?;
+        let n = reader
+            .read(&mut buf)
+            .map_err(|e| format!("Failed reading Java 25 download from {url}: {e}"))?;
         if n == 0 {
             break;
         }
@@ -411,8 +412,8 @@ fn download_adoptium_java25(cache_dir: &Path, log: &dyn Fn(String)) -> Result<Pa
     drop(out);
 
     if os == "windows" {
-        let file = fs::File::open(&part)
-            .map_err(|e| format!("Failed to open {}: {e}", part.display()))?;
+        let file =
+            fs::File::open(&part).map_err(|e| format!("Failed to open {}: {e}", part.display()))?;
         let mut archive = zip::ZipArchive::new(file)
             .map_err(|e| format!("Invalid Java 25 zip from {url}: {e}"))?;
         for i in 0..archive.len() {
@@ -446,8 +447,8 @@ fn download_adoptium_java25(cache_dir: &Path, log: &dyn Fn(String)) -> Result<Pa
             }
         }
     } else {
-        let file = fs::File::open(&part)
-            .map_err(|e| format!("Failed to open {}: {e}", part.display()))?;
+        let file =
+            fs::File::open(&part).map_err(|e| format!("Failed to open {}: {e}", part.display()))?;
         let gz = flate2::read::GzDecoder::new(file);
         let mut archive = tar::Archive::new(gz);
         archive
