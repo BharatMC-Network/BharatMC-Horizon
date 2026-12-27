@@ -844,7 +844,7 @@ impl Launcher {
             let row = index_row(
                 1,
                 name,
-                Some(div().child(tr("Offline account")).into_any_element()),
+                Some(div().child("Offline account").into_any_element()),
                 None,
                 &t,
             );

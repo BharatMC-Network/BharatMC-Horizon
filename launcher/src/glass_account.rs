@@ -18,7 +18,7 @@ impl Launcher {
             .gap(px(8.))
             .p(px(20.))
             .child(ui::text(18., FontWeight::SEMIBOLD, 1.0).child(name))
-            .child(ui::text(14., FontWeight::NORMAL, 0.65).child(tr("Offline account")))
+            .child(ui::text(14., FontWeight::NORMAL, 0.65).child("Offline account"))
     }
 }
 

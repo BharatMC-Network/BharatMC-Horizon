@@ -424,7 +424,7 @@ impl Launcher {
     pub(super) fn wardrobe_page(&mut self, _cx: &mut Context<Self>) -> Div {
         div()
             .p(px(20.))
-            .child(tr("Wardrobe is unavailable in offline builds."))
+            .child("Wardrobe is unavailable in offline builds.")
     }
 
     pub(super) fn wardrobe_account(&self) -> Option<account::Account> {

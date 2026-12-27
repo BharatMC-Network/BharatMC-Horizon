@@ -52,7 +52,7 @@ impl Launcher {
         #[cfg(feature = "offline")]
         {
             let name = self.accounts.selected_name().unwrap_or("Player").to_owned();
-            (name, tr("Offline account"))
+            (name, "Offline account")
         }
         #[cfg(not(feature = "offline"))]
         match self.accounts.selected() {
@@ -90,7 +90,7 @@ impl Launcher {
                 .map(|name| AccountMenuRow {
                     uuid: name.clone(),
                     name: name.clone(),
-                    subtitle: tr("Offline"),
+                    subtitle: "Offline",
                     needs_sign_in: false,
                 })
                 .collect()
