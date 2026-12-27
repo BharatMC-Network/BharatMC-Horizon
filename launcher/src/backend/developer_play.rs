@@ -48,9 +48,9 @@ pub fn client_with_refusal(
     }
     let sign_in_step = PlayStepTimer::start("reading the sign-in");
     let is_offline_player = who.is_none()
-        && !matches!(
+        && matches!(
             account::Accounts::load().active_player(),
-            Some(account::Player::Microsoft(_))
+            Some(account::Player::Offline(_))
         );
     let session = if is_offline_player {
         sign_in_step.done_with("offline");

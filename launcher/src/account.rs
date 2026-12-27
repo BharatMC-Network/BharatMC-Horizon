@@ -2515,7 +2515,7 @@ pub struct Accounts {
     pub selected_player: Option<Player>,
     /// Per-offline-name skin/cape preferences.
     #[serde(default)]
-    pub looks: std::collections::HashMap<String, Look>,
+    pub looks: std::collections::HashMap<String, serde_json::Value>,
 }
 
 /// The secrets an account keeps in `store`, if it still has them there.
@@ -2998,12 +2998,7 @@ fn launch_inner(
                 pass.owner = Some((renewed, secrets.clone()));
                 (None, secrets)
             }
-            Check::DoesNot(secrets) => {
-                if plays && !fresh && !secrets.minecraft_token.is_empty() {
-                    pass.session = Some((account.clone(), secrets.clone()));
-                }
-                (Some(DOES_NOT_OWN.to_string()), secrets)
-            }
+            Check::DoesNot(secrets) => (Some(DOES_NOT_OWN.to_string()), secrets),
             Check::NoAnswer(e, secrets) => (Some(e), secrets),
         };
         owned = secrets.owns;
@@ -3022,7 +3017,7 @@ fn launch_inner(
             }
         }
     }
-    if owned || (!fresh && pass.session.is_some()) {
+    if owned {
         Ok(pass)
     } else {
         Err(NoOwner {

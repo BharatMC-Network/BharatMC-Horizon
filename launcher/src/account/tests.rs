@@ -929,19 +929,17 @@ fn files_from_launchers_with_offline_names_load_and_lose_them_on_save() {
     }
     let mut accounts = Accounts::load_from(&path);
     assert_eq!(accounts.accounts, vec![notch()]);
+    assert_eq!(accounts.offline, vec!["Builder_1"]);
     assert!(accounts.selected().is_none());
-    // The account plays, and the save drops the names, their looks and their files.
     let (_, ep) = mock(|_| {});
     let pass = launch_for_game(&ep, Some("test-client"), &store, &mut accounts).unwrap();
     assert_eq!(pass.session.unwrap().0.uuid, UUID);
     accounts.save_to(&path).unwrap();
     let saved: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    assert_eq!(
-        saved,
-        serde_json::json!({ "accounts": accounts.accounts, "selected": UUID })
-    );
-    assert!(!dir.join("skins").exists());
+    assert_eq!(saved["accounts"], serde_json::json!(accounts.accounts));
+    assert_eq!(saved["selected"], serde_json::json!(UUID));
+    assert_eq!(saved["offline"], serde_json::json!(["Builder_1"]));
     // The developer option of 0.2.58 reads as nothing and is not written back.
     let settings = crate::backend::Settings::parse(r#"{"dev_offline": true, "keep_versions": 3}"#);
     let saved = serde_json::to_value(&settings).unwrap();

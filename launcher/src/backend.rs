@@ -872,13 +872,11 @@ fn game_releases_with(
     fallback: Option<&str>,
 ) -> Vec<Release> {
     let keep = |tag: &str| {
-        #[cfg(feature = "offline")]
-        let allowed = tag
+        let is_offline_tag = tag
             .strip_prefix("offline-v")
             .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
-        #[cfg(not(feature = "offline"))]
-        let allowed = is_game_tag(tag) || horizon_release_sign::is_nightly(tag);
-        allowed && crate::browser::safe_name(tag).is_some()
+        (is_game_tag(tag) || horizon_release_sign::is_nightly(tag) || is_offline_tag)
+            && crate::browser::safe_name(tag).is_some()
     };
     let mut out = parse_releases(list, asset, keep);
     if fallback.is_some() {
