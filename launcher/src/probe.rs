@@ -250,7 +250,11 @@ mod tests {
         let lib1 = b"lib1";
         let lib2 = b"lib2";
 
-        write_install(&partial, client, &[("a/lib1.jar", lib1), ("b/lib2.jar", lib2)]);
+        write_install(
+            &partial,
+            client,
+            &[("a/lib1.jar", lib1), ("b/lib2.jar", lib2)],
+        );
         // Corrupt lib2 in partial so it's partial (1/2)
         fs::write(partial.join("libraries/b/lib2.jar"), b"corrupt").unwrap();
 
@@ -291,29 +295,25 @@ mod tests {
         write_install(&too_deep, b"client", &[]);
 
         let cancel = AtomicBool::new(false);
-        assert!(
-            scan_roots(
-                &[(false, tmp.path().to_path_buf())],
-                "26.4.1",
-                None,
-                Duration::from_secs(3),
-                &cancel
-            )
-            .is_none()
-        );
+        assert!(scan_roots(
+            &[(false, tmp.path().to_path_buf())],
+            "26.4.1",
+            None,
+            Duration::from_secs(3),
+            &cancel
+        )
+        .is_none());
 
         let shallow = tmp.path().join("a/mc");
         write_install(&shallow, b"client", &[]);
         cancel.store(true, Ordering::Release);
-        assert!(
-            scan_roots(
-                &[(false, tmp.path().to_path_buf())],
-                "26.4.1",
-                None,
-                Duration::from_secs(3),
-                &cancel
-            )
-            .is_none()
-        );
+        assert!(scan_roots(
+            &[(false, tmp.path().to_path_buf())],
+            "26.4.1",
+            None,
+            Duration::from_secs(3),
+            &cancel
+        )
+        .is_none());
     }
 }

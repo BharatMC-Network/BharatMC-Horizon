@@ -66,6 +66,7 @@ jobs:
     name: build ${{ matrix.os }}
     if: github.ref != 'refs/tags/resources'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -100,7 +101,7 @@ jobs:
             .
             launcher
 
-      - name: Build Windows release & launch gate
+      - name: Build Windows release
         if: runner.os == 'Windows'
         shell: bash
         env:
@@ -121,24 +122,38 @@ jobs:
           cp "$bin" LICENSE README.md dist/
           powershell -NoProfile -Command "Compress-Archive -Path dist/horizon-launcher.exe,dist/LICENSE,dist/README.md -DestinationPath horizon-offline-windows-x64.zip -Force"
 
-          # Launch gate: build offline client/server, verify distinct offline UUIDs & headless launch
-          cargo build --release -p horizon-game --features offline
+      - name: Windows launch gate
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --profile fast -p horizon-game --features offline
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test -p horizon-protocol --lib offline_uuid
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test -p horizon-client --lib --features offline offline_name
-          client="target/release/horizon-client.exe"
-          if [ ! -f "$client" ]; then
-            echo "::error::Missing $client"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $client = "target/fast/horizon-client.exe"
+          if (-not (Test-Path $client)) {
+            Write-Error "Missing $client"
             exit 1
-          fi
-          mkdir -p scratch_srv scratch_c1 scratch_c2
-          printf "eula=true\n" > scratch_srv/eula.txt
-          printf "online-mode=false\nserver-port=25566\n" > scratch_srv/server.properties
-          "$client" --resources scratch_srv --dedicated --nogui --port 25566 > scratch_srv/srv.log 2>&1 &
-          srv_pid=$!
-          sleep 3
-          timeout 15 "$client" --resources scratch_c1 --game-dir scratch_c1 --headless --offscreen --server 127.0.0.1:25566 --name Alpha --timeout 5 > scratch_c1/c1.log 2>&1 || true
-          timeout 15 "$client" --resources scratch_c2 --game-dir scratch_c2 --headless --offscreen --server 127.0.0.1:25566 --name Beta --timeout 5 > scratch_c2/c2.log 2>&1 || true
-          kill $srv_pid 2>/dev/null || true
+          }
+          New-Item -ItemType Directory -Force -Path scratch_srv, scratch_c1, scratch_c2 | Out-Null
+          Set-Content -Path scratch_srv/eula.txt -Value "eula=true"
+          Set-Content -Path scratch_srv/server.properties -Value "online-mode=false`nserver-port=25566"
+          $srv = Start-Process -FilePath $client -ArgumentList "--resources","scratch_srv","--dedicated","--nogui","--port","25566" -RedirectStandardOutput "scratch_srv/srv.out.log" -RedirectStandardError "scratch_srv/srv.err.log" -PassThru
+          Start-Sleep -Seconds 3
+          foreach ($pair in @(@("scratch_c1","Alpha"), @("scratch_c2","Beta"))) {
+            $dir = $pair[0]; $name = $pair[1]
+            $p = Start-Process -FilePath $client -ArgumentList "--resources",$dir,"--game-dir",$dir,"--headless","--offscreen","--server","127.0.0.1:25566","--name",$name,"--timeout","5" -RedirectStandardOutput "$dir/out.log" -RedirectStandardError "$dir/err.log" -PassThru
+            if (-not $p.WaitForExit(15000)) {
+              $p.Kill()
+            }
+          }
+          if (-not $srv.HasExited) {
+            $srv.Kill()
+          }
 
       - name: Build Linux release
         if: runner.os == 'Linux'
