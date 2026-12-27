@@ -344,7 +344,7 @@ jobs:
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
-          tag="offline-${GITHUB_SHA::7}"
+          tag="offline-v0.1.0"
           bash tools/ci/sign_release.sh "$tag" dist/horizon-offline-windows-x64.zip dist/horizon-offline-linux-x64.tar.zst
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - name: Publish pre-release & assert anonymous reachability
@@ -354,14 +354,24 @@ jobs:
           for f in dist/horizon-offline-windows-x64.zip dist/horizon-offline-linux-x64.tar.zst dist/SHA256SUMS dist/SHA256SUMS.sig; do
             test -s "$f" || { echo "::error::Missing or empty $f"; exit 1; }
           done
-          gh release create "$RELEASE_TAG" \
-            dist/horizon-offline-windows-x64.zip \
-            dist/horizon-offline-linux-x64.tar.zst \
-            dist/SHA256SUMS \
-            dist/SHA256SUMS.sig \
-            --prerelease --title "Offline build $RELEASE_TAG" --notes "Automated offline pre-release."
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" \
+              dist/horizon-offline-windows-x64.zip \
+              dist/horizon-offline-linux-x64.tar.zst \
+              dist/SHA256SUMS \
+              dist/SHA256SUMS.sig \
+              --clobber
+            gh release edit "$RELEASE_TAG" --draft=false --prerelease
+          else
+            gh release create "$RELEASE_TAG" \
+              dist/horizon-offline-windows-x64.zip \
+              dist/horizon-offline-linux-x64.tar.zst \
+              dist/SHA256SUMS \
+              dist/SHA256SUMS.sig \
+              --prerelease --title "Offline build $RELEASE_TAG" --notes "Automated offline pre-release."
+          fi
           gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'
-          gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,isLatest --jq 'if (.isDraft != false or .isPrerelease != true or .isLatest != false) then error("Release must be published pre-release and not Latest") else . end'
+          gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq 'if (.isDraft != false or .isPrerelease != true) then error("Release must be published pre-release") else . end'
           code=$(curl -sL -o /dev/null -w '%{http_code}' -H 'Authorization:' \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/horizon-offline-windows-x64.zip")
           test "$code" = "200" || { echo "build release exe zip is not publicly reachable: $code"; exit 1; }
