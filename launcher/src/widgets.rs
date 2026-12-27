@@ -699,6 +699,7 @@ pub(crate) enum PlayPress {
 
 /// Account state uses the same semantic colors as the launcher's other notices. Keep a
 /// distinct icon and the full label so color is never the only way to recognize a state.
+#[cfg(not(feature = "offline"))]
 pub(crate) fn account_status_line(
     status: Option<&account::session::Status>,
     progress: Option<&str>,

@@ -12,6 +12,7 @@ pub(super) struct AccountMenuRow {
 }
 
 /// Builds the account chip menu rows, flagging cached accounts whose session requires sign-in.
+#[cfg(not(feature = "offline"))]
 pub(super) fn account_menu_rows(
     accounts: &[account::Account],
     auth_status: &HashMap<String, account::session::Status>,
@@ -36,6 +37,7 @@ pub(super) fn account_menu_rows(
         .collect()
 }
 
+#[cfg(not(feature = "offline"))]
 fn account_menu_subtitle_color(needs_sign_in: bool, t: &Theme) -> Hsla {
     if needs_sign_in {
         t.warn
@@ -47,6 +49,16 @@ fn account_menu_subtitle_color(needs_sign_in: bool, t: &Theme) -> Hsla {
 impl Launcher {
     /// The chip's two lines: the name that plays, and how.
     pub(super) fn who_plays(&self) -> (String, &'static str) {
+        #[cfg(feature = "offline")]
+        {
+            let name = self
+                .accounts
+                .selected_name()
+                .unwrap_or("Player")
+                .to_owned();
+            (name, tr("Offline account"))
+        }
+        #[cfg(not(feature = "offline"))]
         match self.accounts.selected() {
             Some(a) => (a.name.clone(), tr("Microsoft account")),
             None => (String::new(), tr("Sign in with Microsoft")),
@@ -55,16 +67,39 @@ impl Launcher {
 
     pub(super) fn play_as(&mut self, uuid: &str) {
         let mut accounts = Accounts::load();
-        let done = accounts.play_as(uuid).and_then(|()| accounts.save());
-        match done {
-            Ok(()) => self.accounts = accounts,
-            Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
+        #[cfg(feature = "offline")]
+        {
+            if accounts.select(uuid).and_then(|()| accounts.save()).is_ok() {
+                self.accounts = accounts;
+            }
+        }
+        #[cfg(not(feature = "offline"))]
+        {
+            let done = accounts.play_as(uuid).and_then(|()| accounts.save());
+            match done {
+                Ok(()) => self.accounts = accounts,
+                Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
+            }
         }
         self.account_menu = false;
     }
 
     /// Everyone the player can play as (each account's UUID, name, subtitle, and sign-in flag).
     pub(super) fn players(&self) -> Vec<AccountMenuRow> {
+        #[cfg(feature = "offline")]
+        {
+            self.accounts
+                .names
+                .iter()
+                .map(|name| AccountMenuRow {
+                    uuid: name.clone(),
+                    name: name.clone(),
+                    subtitle: tr("Offline"),
+                    needs_sign_in: false,
+                })
+                .collect()
+        }
+        #[cfg(not(feature = "offline"))]
         account_menu_rows(&self.accounts.accounts, &self.auth_status)
     }
 
@@ -74,6 +109,9 @@ impl Launcher {
             return None;
         }
         let t = self.theme;
+        #[cfg(feature = "offline")]
+        let now = self.accounts.selected_name().map(str::to_owned);
+        #[cfg(not(feature = "offline"))]
         let now = self.accounts.selected().map(|a| a.uuid.clone());
         let mut menu = div()
             .id("account-menu")
@@ -94,6 +132,9 @@ impl Launcher {
         for (i, row) in self.players().into_iter().enumerate() {
             let chosen = Some(&row.uuid) == now.as_ref();
             let who = row.uuid;
+            #[cfg(feature = "offline")]
+            let subtitle_color = t.muted;
+            #[cfg(not(feature = "offline"))]
             let subtitle_color = account_menu_subtitle_color(row.needs_sign_in, &t);
             menu = menu.child(
                 div()
@@ -160,7 +201,7 @@ impl Launcher {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "offline")))]
 mod tests {
     use super::*;
 

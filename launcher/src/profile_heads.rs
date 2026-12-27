@@ -36,6 +36,17 @@ fn fresh(head: &Head, url: &Option<String>, now: Instant) -> bool {
 
 impl Heads {
     /// Asks for the heads of `accounts`; forgets the others.
+    #[cfg(feature = "offline")]
+    pub fn request(&mut self, accounts: &[account::Account], _resources: PathBuf, _tx: &Sender<Msg>) {
+        self.0.retain(|uuid, _| {
+            accounts
+                .iter()
+                .any(|a| account::offline_uuid_undashed(&a.name) == *uuid)
+        });
+    }
+
+    /// Asks for the heads of `accounts`; forgets the others.
+    #[cfg(not(feature = "offline"))]
     pub fn request(&mut self, accounts: &[account::Account], resources: PathBuf, tx: &Sender<Msg>) {
         self.0
             .retain(|uuid, _| accounts.iter().any(|a| &a.uuid == uuid));

@@ -923,27 +923,8 @@ impl Launcher {
                 }
                 steps.end_with(if updated { "updated" } else { "up to date" });
             }
-            steps.say(
-                "sign_in",
-                "reading the sign-in",
-                tr("Reading the sign-in…").into(),
-            );
-            let session = if horizon_launcher::developer_offline::enabled(&tag) {
-                steps.end_with("offline");
-                Ok(None)
-            } else {
-                let result = account::session_for_game(&backend::game_home()).map(Some);
-                match &result {
-                    Ok(_) => steps.end(),
-                    Err(refused) => steps.fail(if refused.keyring.is_some() {
-                        backend::PlayStepFailure::Keyring
-                    } else {
-                        backend::PlayStepFailure::Account
-                    }),
-                }
-                result
-            };
-            let prepared = developer_play::command(plan, session, &mut found).and_then(|ready| {
+            #[cfg(feature = "offline")]
+            let prepared = developer_play::command(plan, &mut found).and_then(|ready| {
                 let developer_play::Ready {
                     cmd,
                     launch,
@@ -953,6 +934,40 @@ impl Launcher {
                 let prepared = jar_launch::prepare(cmd, profile, &launch, &stop, &tx, &mut steps);
                 prepared.map(|cmd| (cmd, run))
             });
+            #[cfg(not(feature = "offline"))]
+            let prepared = {
+                steps.say(
+                    "sign_in",
+                    "reading the sign-in",
+                    tr("Reading the sign-in…").into(),
+                );
+                let session = if horizon_launcher::developer_offline::enabled(&tag) {
+                    steps.end_with("offline");
+                    Ok(None)
+                } else {
+                    let result = account::session_for_game(&backend::game_home()).map(Some);
+                    match &result {
+                        Ok(_) => steps.end(),
+                        Err(refused) => steps.fail(if refused.keyring.is_some() {
+                            backend::PlayStepFailure::Keyring
+                        } else {
+                            backend::PlayStepFailure::Account
+                        }),
+                    }
+                    result
+                };
+                developer_play::command(plan, session, &mut found).and_then(|ready| {
+                    let developer_play::Ready {
+                        cmd,
+                        launch,
+                        profile,
+                        run,
+                    } = ready;
+                    let prepared =
+                        jar_launch::prepare(cmd, profile, &launch, &stop, &tx, &mut steps);
+                    prepared.map(|cmd| (cmd, run))
+                })
+            };
             // The run folder (on Windows a copy of the version, seconds under a virus scanner)
             // and the process, here rather than in the window, which stayed frozen (#17333).
             let (run, started) = match prepared {
@@ -1000,6 +1015,16 @@ impl Launcher {
 
     pub(crate) fn load_profile_heads(&mut self) {
         let resources = self.game_resources();
+        #[cfg(feature = "offline")]
+        let accounts: Vec<account::Account> = self
+            .accounts
+            .names
+            .iter()
+            .map(|n| account::Account { name: n.clone() })
+            .collect();
+        #[cfg(feature = "offline")]
+        self.profile_heads.request(&accounts, resources, &self.tx);
+        #[cfg(not(feature = "offline"))]
         self.profile_heads
             .request(&self.accounts.accounts, resources, &self.tx);
     }
@@ -1015,6 +1040,7 @@ impl Launcher {
         }
     }
 
+    #[cfg(not(feature = "offline"))]
     pub(crate) fn begin_auth_job(&mut self, uuid: &str) -> Option<u64> {
         if self.auth_busy.contains_key(uuid) {
             return None;
@@ -1029,30 +1055,38 @@ impl Launcher {
     /// Asks the keychain whether an account here owns the game. It can block (D-Bus), so not on
     /// this thread.
     pub(crate) fn read_owner(&self) {
-        let tx = self.tx.clone();
-        let accounts = self.accounts.clone();
-        std::thread::spawn(move || {
-            let store = account::store();
-            let _ = tx.send(Msg::Keychain(account::no_keychain(&accounts.accounts)));
-            let _ = tx.send(Msg::Owner(accounts.has_owner(store)));
-        });
-    }
-
-    /// The keychain answered after the launcher had given up on it (a wallet unlocked later than
-    /// [`account::KEYCHAIN_WAIT`]): the sign-ins it couldn't read are read again, without a restart.
-    /// Once a run, so a keychain that asks for every read can't keep the player in a loop.
-    pub(crate) fn read_after_late_keychain(&mut self) {
-        if self.late_keychain_read || account::late_answers() == 0 || !self.auth_busy.is_empty() {
-            return;
+        #[cfg(feature = "offline")]
+        {
+            let _ = self.tx.send(Msg::Owner(true));
         }
-        self.late_keychain_read = true;
-        self.read_owner();
-        self.load_auth_statuses(true);
+        #[cfg(not(feature = "offline"))]
+        {
+            let tx = self.tx.clone();
+            let accounts = self.accounts.clone();
+            std::thread::spawn(move || {
+                let store = account::store();
+                let _ = tx.send(Msg::Keychain(account::no_keychain(&accounts.accounts)));
+                let _ = tx.send(Msg::Owner(accounts.has_owner(store)));
+            });
+        }
     }
 
-    /// Only workers read the keychain or contact authentication services. Cached public status
-    /// keeps drawing independent of keychain prompts, network timeouts and refresh operations.
-    /// `renew_due`: renew a token with less than [`account::RENEW_AHEAD`] left, ahead of Play.
+    pub(crate) fn read_after_late_keychain(&mut self) {
+        #[cfg(not(feature = "offline"))]
+        {
+            if self.late_keychain_read
+                || account::late_answers() == 0
+                || !self.auth_busy.is_empty()
+            {
+                return;
+            }
+            self.late_keychain_read = true;
+            self.read_owner();
+            self.load_auth_statuses(true);
+        }
+    }
+
+    #[cfg(not(feature = "offline"))]
     pub(crate) fn load_auth_statuses(&mut self, renew_due: bool) {
         self.auth_checked = Some(Instant::now());
         let mut jobs = Vec::new();
@@ -1148,63 +1182,68 @@ impl Launcher {
     /// Asks the services again whether `uuid` owns the game, after a Play that started on its kept
     /// answer: the game runs meanwhile, and a "no" blocks only the next Play.
     pub(crate) fn recheck_ownership(&mut self, uuid: String) {
-        let Some(generation) = self.begin_auth_job(&uuid) else {
-            // Another job for this account is running (a status read that asked nothing about
-            // ownership): keep the recheck and run it when that job ends
-            // ([`Self::retry_pending_recheck`]), or a fresh "no" never blocks the next Play.
-            self.pending_recheck = Some(uuid);
-            return;
-        };
-        if self.pending_recheck.as_deref() == Some(uuid.as_str()) {
-            self.pending_recheck = None;
+        #[cfg(feature = "offline")]
+        let _ = uuid;
+        #[cfg(not(feature = "offline"))]
+        {
+            let Some(generation) = self.begin_auth_job(&uuid) else {
+                self.pending_recheck = Some(uuid);
+                return;
+            };
+            if self.pending_recheck.as_deref() == Some(uuid.as_str()) {
+                self.pending_recheck = None;
+            }
+            let tx = self.tx.clone();
+            std::thread::spawn(move || {
+                let progress = |phase| {
+                    let _ = tx.send(Msg::AccountProgress(uuid.clone(), generation, phase));
+                };
+                let message = match account::session::recheck_with_progress_tracked(&uuid, &progress)
+                {
+                    Ok(refreshed) => {
+                        account_status_message(uuid.clone(), generation, refreshed, false)
+                    }
+                    Err(_) => Msg::AccountStatus(
+                        uuid.clone(),
+                        generation,
+                        account::session::status(account::store(), &uuid),
+                    ),
+                };
+                let _ = tx.send(message);
+            });
         }
-        let tx = self.tx.clone();
-        std::thread::spawn(move || {
-            let progress = |phase| {
-                let _ = tx.send(Msg::AccountProgress(uuid.clone(), generation, phase));
-            };
-            let message = match account::session::recheck_with_progress_tracked(&uuid, &progress) {
-                Ok(refreshed) => account_status_message(uuid.clone(), generation, refreshed, false),
-                Err(_) => Msg::AccountStatus(
-                    uuid.clone(),
-                    generation,
-                    account::session::status(account::store(), &uuid),
-                ),
-            };
-            let _ = tx.send(message);
-        });
     }
 
-    /// Runs a recheck kept back by a busy account job ([`Self::recheck_ownership`]), called as
-    /// a job ends: if its account is busy with another job still, it is kept again.
+    #[cfg(not(feature = "offline"))]
     pub(crate) fn retry_pending_recheck(&mut self) {
         if let Some(uuid) = self.pending_recheck.take() {
             self.recheck_ownership(uuid);
         }
     }
 
-    /// Renews tokens ahead of Play: every few minutes when a token kept in the last statuses is
-    /// due ([`account::session::renew_ahead`]), and at once after the computer slept (the
-    /// message loop's wall clock jumped), when tokens may have run out meanwhile.
     pub(crate) fn renew_ahead_of_play(&mut self) {
-        let wall = std::time::SystemTime::now();
-        let slept = woke_from_sleep(self.drained_at, wall);
-        self.drained_at = wall;
-        let periodic = self
-            .renew_checked
-            .is_none_or(|at| at.elapsed() >= RENEW_CHECK_EVERY);
-        if !slept && !periodic {
-            return;
-        }
-        self.renew_checked = Some(Instant::now());
-        let now = account::session::now_secs();
-        let due =
-            (self.auth_status.values()).any(|status| account::session::renew_ahead(status, now));
-        if slept || due {
-            self.load_auth_statuses(true);
+        #[cfg(not(feature = "offline"))]
+        {
+            let wall = std::time::SystemTime::now();
+            let slept = woke_from_sleep(self.drained_at, wall);
+            self.drained_at = wall;
+            let periodic = self
+                .renew_checked
+                .is_none_or(|at| at.elapsed() >= RENEW_CHECK_EVERY);
+            if !slept && !periodic {
+                return;
+            }
+            self.renew_checked = Some(Instant::now());
+            let now = account::session::now_secs();
+            let due = (self.auth_status.values())
+                .any(|status| account::session::renew_ahead(status, now));
+            if slept || due {
+                self.load_auth_statuses(true);
+            }
         }
     }
 
+    #[cfg(not(feature = "offline"))]
     pub(crate) fn refresh_account(&mut self, uuid: String) {
         let Some(generation) = self.begin_auth_job(&uuid) else {
             return;
@@ -1233,16 +1272,19 @@ impl Launcher {
     }
 
     /// Generic Add account and targeted re-sign-in share the launcher-owned device-code flow.
+    #[cfg(not(feature = "offline"))]
     pub(crate) fn start_sign_in(&mut self) {
         self.begin_sign_in(None);
     }
 
+    #[cfg(not(feature = "offline"))]
     pub(crate) fn re_sign_in(&mut self, uuid: &str) {
         if let Some(account) = self.accounts.find(uuid).cloned() {
             self.begin_sign_in(Some(account));
         }
     }
 
+    #[cfg(not(feature = "offline"))]
     pub(crate) fn begin_sign_in(&mut self, target: Option<account::Account>) {
         self.cancel_sign_in();
         // The code page offers a private window: find the default browser meanwhile.
@@ -1260,18 +1302,23 @@ impl Launcher {
     /// Whether the sign-in failed because this launcher's files were replaced while it runs: its
     /// button restarts the launcher instead of trying again.
     pub(crate) fn sign_in_needs_restart(&self) -> bool {
-        matches!(&self.sign_in_state, Some(SignInState::Done(Err(e))) if account::needs_launcher_restart(e))
+        #[cfg(feature = "offline")]
+        {
+            false
+        }
+        #[cfg(not(feature = "offline"))]
+        {
+            matches!(&self.sign_in_state, Some(SignInState::Done(Err(e))) if account::needs_launcher_restart(e))
+        }
     }
 
-    /// Restarts for [`Self::sign_in_needs_restart`], as Update does: a running game and the
-    /// servers started here go on. Why it couldn't is said by [`Self::sign_in_error`], and the
-    /// button stays.
+    #[cfg(not(feature = "offline"))]
     pub(crate) fn restart_for_sign_in(&mut self, cx: &mut App) {
         self.sign_in_restart_failed = None;
         self.apply_launcher_update(cx);
     }
 
-    /// The failed sign-in's `error` as the player reads it.
+    #[cfg(not(feature = "offline"))]
     pub(crate) fn sign_in_error(&self, error: &str) -> String {
         match &self.sign_in_restart_failed {
             Some(why) => format!("{}\n{why}", tr(error)),
@@ -1279,6 +1326,7 @@ impl Launcher {
         }
     }
 
+    #[cfg(not(feature = "offline"))]
     pub(crate) fn cancel_sign_in(&mut self) {
         if let Some(old) = self.sign_in.take() {
             old.cancel();
@@ -1316,6 +1364,7 @@ const RENEW_CHECK_EVERY: Duration = Duration::from_secs(5 * 60);
 /// The message for a finished account job: routine status jobs reload accounts.json only when
 /// the job saved a changed profile, while an explicit Refresh also reconciles a profile another
 /// process saved since the window loaded.
+#[cfg(not(feature = "offline"))]
 fn account_status_message(
     uuid: String,
     generation: u64,
@@ -1407,6 +1456,7 @@ mod tests {
     use crate::account::session::{Refreshed, State, Status};
     use crate::backend::Msg;
 
+    #[cfg(not(feature = "offline"))]
     #[test]
     fn explicit_refresh_reconciles_a_profile_even_when_nothing_was_saved() {
         let status = Status {

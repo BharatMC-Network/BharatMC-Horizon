@@ -126,6 +126,9 @@ impl Launcher {
         std::thread::spawn(move || {
             let _ = tx.send(Event::State(tailscale::status()));
             if want_token {
+                #[cfg(feature = "offline")]
+                let token = None;
+                #[cfg(not(feature = "offline"))]
                 let token = account::keychain().get(tailscale::TOKEN_KEY).ok().flatten();
                 let _ = tx.send(Event::Token(token));
             }
@@ -210,13 +213,22 @@ impl Launcher {
         }
         self.servers.text(Field::Token).set(String::new());
         self.internet.asking_token = false;
-        self.internet.message = match account::keychain().set(tailscale::TOKEN_KEY, &token) {
-            Ok(()) if account::keychain().persistent() => None,
-            Ok(()) => Some(Ok(
+        #[cfg(feature = "offline")]
+        {
+            self.internet.message = Some(Ok(
                 "No keychain here: the token is kept until the launcher closes.".into(),
-            )),
-            Err(e) => Some(Err(e)),
-        };
+            ));
+        }
+        #[cfg(not(feature = "offline"))]
+        {
+            self.internet.message = match account::keychain().set(tailscale::TOKEN_KEY, &token) {
+                Ok(()) if account::keychain().persistent() => None,
+                Ok(()) => Some(Ok(
+                    "No keychain here: the token is kept until the launcher closes.".into(),
+                )),
+                Err(e) => Some(Err(e)),
+            };
+        }
         self.internet.token = Some(Some(token));
         self.internet_load();
     }
@@ -857,6 +869,12 @@ impl Launcher {
         d.child(div().flex().child(
             button("ts-forget", tr("Forget the access token"), Kind::Ghost, &t).on_click(
                 cx.listener(|this, _: &ClickEvent, _, cx| {
+                    #[cfg(feature = "offline")]
+                    {
+                        this.internet.token = Some(None);
+                        this.internet.message = None;
+                    }
+                    #[cfg(not(feature = "offline"))]
                     this.internet.forget_token(account::keychain());
                     cx.notify();
                 }),

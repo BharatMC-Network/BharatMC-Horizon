@@ -40,6 +40,7 @@ pub(super) enum OwnerDownload {
     /// A verified signed-in owner is present, but downloading from Mojang failed.
     Failed(String),
     /// No verified signed-in owner is available (not signed in, doesn't own, or offline).
+    #[cfg_attr(feature = "offline", allow(dead_code))]
     Unavailable(String),
 }
 
