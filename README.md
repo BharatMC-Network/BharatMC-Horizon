@@ -65,6 +65,10 @@ Known limitations of the `offline` build:
 - Secure chat is off.
 - Only `26.4.1` is playable; the version manifest is fetched, but a version picker is not built.
 
+Release signing for offline builds:
+- Public verification keys are committed in [`release-keys.txt`](release-keys.txt) (and embedded in `horizon-release-sign` for `BharatMC-Network/BharatMC-Horizon`).
+- The private Ed25519 signing key is never committed; CI reads it from the `RELEASE_SIGNING_KEY` repository secret to sign `SHA256SUMS` (`SHA256SUMS.sig`).
+
 <h2 align="center">Made by the Horizon Team</h2>
 
 <table align="center">

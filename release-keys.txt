@@ -1,0 +1,3 @@
+# Ed25519 public signing keys for BharatMC-Network/BharatMC-Horizon offline builds
+# Private signing key is stored in the repository secret RELEASE_SIGNING_KEY
+LrrF6ikE2nV/m0vyapeHulKO+GE67Ku7WUIqhDoQqCc=

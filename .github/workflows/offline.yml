@@ -152,51 +152,188 @@ jobs:
           path: horizon-offline-linux-x64.tar.zst
           retention-days: 14
 
-  launch-gate:
-    name: launch gate windows-latest
+  smoke:
+    name: smoke windows-latest
+    needs: [build]
     if: github.ref != 'refs/tags/resources'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: horizon-offline-windows-x64
+          path: dist
+      - name: Smoke test Windows launcher binary
+        shell: pwsh
+        run: |
+          Expand-Archive -Path dist/horizon-offline-windows-x64.zip -DestinationPath dist/unpacked -Force
+          $exe = "dist/unpacked/horizon-launcher.exe"
+          if (-not (Test-Path $exe)) {
+            Write-Error "Missing $exe"
+            exit 1
+          }
+          $len = (Get-Item $exe).Length
+          if ($len -le 1048576) {
+            Write-Error "Binary too small: $len bytes"
+            exit 1
+          }
+          & $exe --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $ver = (& $exe --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ([string]::IsNullOrWhiteSpace($ver)) {
+            Write-Error "horizon-launcher.exe --version printed nothing"
+            exit 1
+          }
+          Write-Output "Smoke OK ($len bytes): $ver"
+
+  server-gate:
+    name: server gate
+    needs: [build]
+    if: github.ref != 'refs/tags/resources'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Linux build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev \
+            libx11-xcb-dev libfontconfig-dev libvulkan-dev pkg-config zstd
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: offline-game
+          shared-key: offline
           save-if: "true"
-      - name: Windows launch gate
-        shell: pwsh
+          workspaces: |
+            .
+            launcher
+      - name: Build server & run offline UUID/name tests
+        run: |
+          cargo build --profile fast -p horizon-game --no-default-features --features offline
+          cargo test -p horizon-protocol --lib offline_uuid
+          cargo test -p horizon-client --lib --features offline offline_name
+      - name: Fetch 26.4.1 resources & run dedicated server status ping gate
+        run: |
+          mkdir -p scratch_res scratch_srv
+          res="$PWD/scratch_res"
+          bundle_url="https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst"
+          if curl -fsSL -o 26.4.1.tar.zst "$bundle_url"; then
+            tar --zstd -xf 26.4.1.tar.zst -C "$res"
+          else
+            echo "::error::Missing 26.4.1.tar.zst at $bundle_url (push tag 'resources' first)"
+            exit 1
+          fi
+          printf "eula=true\n" > scratch_srv/eula.txt
+          printf "online-mode=false\nserver-port=25566\n" > scratch_srv/server.properties
+          client="$PWD/target/fast/horizon-client"
+          (cd scratch_srv && "$client" --resources "$res" --dedicated --nogui --port 25566 > srv.log 2>&1) &
+          srv_pid=$!
+          trap 'kill $srv_pid 2>/dev/null || true' EXIT
+          python3 - <<'PY'
+          import json, socket, struct, time
+
+          def varint(n):
+              out = bytearray()
+              while True:
+                  b = n & 0x7F
+                  n >>= 7
+                  if n:
+                      out.append(b | 0x80)
+                  else:
+                      out.append(b)
+                      break
+              return bytes(out)
+
+          def read_varint(s):
+              val = 0
+              shift = 0
+              while True:
+                  b = s.recv(1)
+                  if not b:
+                      raise EOFError("eof")
+                  v = b[0]
+                  val |= (v & 0x7F) << shift
+                  if not (v & 0x80):
+                      return val
+                  shift += 7
+
+          host = b"127.0.0.1"
+          hs = b"\x00" + varint(770) + varint(len(host)) + host + struct.pack(">H", 25566) + b"\x01"
+          pkt = varint(len(hs)) + hs + b"\x01\x00"
+
+          deadline = time.time() + 60.0
+          last_err = None
+          while time.time() < deadline:
+              try:
+                  with socket.create_connection(("127.0.0.1", 25566), timeout=2.0) as s:
+                      s.settimeout(5.0)
+                      s.sendall(pkt)
+                      _pkt_len = read_varint(s)
+                      pid = read_varint(s)
+                      assert pid == 0, f"unexpected packet id {pid}"
+                      slen = read_varint(s)
+                      data = bytearray()
+                      while len(data) < slen:
+                          chunk = s.recv(slen - len(data))
+                          if not chunk:
+                              raise EOFError("short status payload")
+                          data.extend(chunk)
+                      info = json.loads(data.decode("utf-8"))
+                      print("Server ping OK:", info.get("version", {}), info.get("players", {}))
+                      raise SystemExit(0)
+              except Exception as e:
+                  last_err = e
+                  time.sleep(1.0)
+          print("Server log:")
+          try:
+              print(open("scratch_srv/srv.log").read())
+          except Exception:
+              pass
+          raise SystemExit(f"Status ping failed after 60s: {last_err}")
+          PY
+
+  client-gate:
+    name: client gate (WARP)
+    needs: [server-gate]
+    if: github.event_name == 'workflow_dispatch'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev \
+            libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev pkg-config zstd
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: offline
+          save-if: "true"
+          workspaces: |
+            .
+            launcher
+      - name: Full WARP client join against dedicated server
         run: |
           cargo build --profile fast -p horizon-game --features offline
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p horizon-protocol --lib offline_uuid
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p horizon-client --lib --features offline offline_name
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $client = "target/fast/horizon-client.exe"
-          if (-not (Test-Path $client)) {
-            Write-Error "Missing $client"
-            exit 1
-          }
-          New-Item -ItemType Directory -Force -Path scratch_srv, scratch_c1, scratch_c2 | Out-Null
-          Set-Content -Path scratch_srv/eula.txt -Value "eula=true"
-          Set-Content -Path scratch_srv/server.properties -Value "online-mode=false`nserver-port=25566"
-          $srv = Start-Process -FilePath $client -ArgumentList "--resources","scratch_srv","--dedicated","--nogui","--port","25566" -RedirectStandardOutput "scratch_srv/srv.out.log" -RedirectStandardError "scratch_srv/srv.err.log" -PassThru
-          Start-Sleep -Seconds 3
-          foreach ($pair in @(@("scratch_c1","Alpha"), @("scratch_c2","Beta"))) {
-            $dir = $pair[0]; $name = $pair[1]
-            $p = Start-Process -FilePath $client -ArgumentList "--resources",$dir,"--game-dir",$dir,"--headless","--offscreen","--server","127.0.0.1:25566","--name",$name,"--timeout","5" -RedirectStandardOutput "$dir/out.log" -RedirectStandardError "$dir/err.log" -PassThru
-            if (-not $p.WaitForExit(15000)) {
-              $p.Kill()
-            }
-          }
-          if (-not $srv.HasExited) {
-            $srv.Kill()
-          }
+          mkdir -p scratch_res scratch_srv scratch_c1
+          res="$PWD/scratch_res"
+          curl -fsSL -o 26.4.1.tar.zst "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst"
+          tar --zstd -xf 26.4.1.tar.zst -C "$res"
+          printf "eula=true\n" > scratch_srv/eula.txt
+          printf "online-mode=false\nserver-port=25566\n" > scratch_srv/server.properties
+          client="$PWD/target/fast/horizon-client"
+          (cd scratch_srv && "$client" --resources "$res" --dedicated --nogui --port 25566 > srv.log 2>&1) &
+          srv_pid=$!
+          trap 'kill $srv_pid 2>/dev/null || true' EXIT
+          sleep 3
+          timeout 20 "$client" --resources "$res" --game-dir "$PWD/scratch_c1" --headless --offscreen --server 127.0.0.1:25566 --name Alpha --timeout 5
 
   draft-release:
     name: draft release
-    needs: [fmt, test, build, launch-gate]
+    needs: [fmt, test, build, smoke, server-gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
@@ -216,12 +353,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          for f in dist/horizon-offline-windows-x64.zip dist/horizon-offline-linux-x64.tar.zst dist/SHA256SUMS dist/SHA256SUMS.sig; do
+            test -s "$f" || { echo "::error::Missing or empty $f"; exit 1; }
+          done
           gh release create "$RELEASE_TAG" \
             dist/horizon-offline-windows-x64.zip \
             dist/horizon-offline-linux-x64.tar.zst \
             dist/SHA256SUMS \
             dist/SHA256SUMS.sig \
             --draft --prerelease --title "Offline build $RELEASE_TAG" --notes "Automated offline draft pre-release."
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'
 
   matrix:
     name: matrix ${{ matrix.os }} [${{ matrix.features || 'default' }}]
@@ -270,6 +411,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev \
             libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev pkg-config zstd
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -280,12 +425,80 @@ jobs:
             launcher
       - name: Provision 26.4.1 and package resources
         run: |
-          cargo build --release --manifest-path launcher/Cargo.toml --features offline
-          mkdir -p out
-          # Run prepare on 26.4.1 if installed/provisioned, package resources into tar.zst + 26.4.1.json
-          res_dir="${XDG_DATA_HOME:-$HOME/.local/share}/horizon/resources/26.4.1"
-          mkdir -p "$res_dir"
-          tar --zstd -cf out/26.4.1.tar.zst -C "$res_dir" .
+          python3 - <<'PY'
+          import concurrent.futures, hashlib, json, pathlib, urllib.request
+
+          mc = pathlib.Path("mc_dir")
+          def fetch(url):
+              with urllib.request.urlopen(url, timeout=30) as r:
+                  return r.read()
+
+          def download_verified(url, dest: pathlib.Path, sha1: str):
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              if dest.exists() and hashlib.sha1(dest.read_bytes()).hexdigest() == sha1:
+                  return
+              data = fetch(url)
+              got = hashlib.sha1(data).hexdigest()
+              if got != sha1:
+                  raise RuntimeError(f"SHA-1 mismatch for {url}: expected {sha1}, got {got}")
+              dest.write_bytes(data)
+
+          manifest = json.loads(fetch("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"))
+          entry = next(v for v in manifest["versions"] if v["id"] == "26.4.1")
+          vjson_bytes = fetch(entry["url"])
+          if hashlib.sha1(vjson_bytes).hexdigest() != entry["sha1"]:
+              raise RuntimeError("26.4.1.json SHA-1 mismatch")
+          vjson_path = mc / "versions/26.4.1/26.4.1.json"
+          vjson_path.parent.mkdir(parents=True, exist_ok=True)
+          vjson_path.write_bytes(vjson_bytes)
+          vjson = json.loads(vjson_bytes)
+
+          tasks = []
+          client = vjson["downloads"]["client"]
+          tasks.append((client["url"], mc / "versions/26.4.1/26.4.1.jar", client["sha1"]))
+
+          def rules_allow(rules):
+              if not rules:
+                  return True
+              allowed = False
+              for r in rules:
+                  os_name = r.get("os", {}).get("name")
+                  if os_name is None or os_name == "linux":
+                      allowed = (r["action"] == "allow")
+              return allowed
+
+          for lib in vjson.get("libraries", []):
+              if not rules_allow(lib.get("rules")):
+                  continue
+              art = lib.get("downloads", {}).get("artifact")
+              if art:
+                  tasks.append((art["url"], mc / "libraries" / art["path"], art["sha1"]))
+
+          ai = vjson["assetIndex"]
+          ai_bytes = fetch(ai["url"])
+          if hashlib.sha1(ai_bytes).hexdigest() != ai["sha1"]:
+              raise RuntimeError("asset index SHA-1 mismatch")
+          ai_path = mc / "assets/indexes" / f"{ai['id']}.json"
+          ai_path.parent.mkdir(parents=True, exist_ok=True)
+          ai_path.write_bytes(ai_bytes)
+          objects = json.loads(ai_bytes)["objects"]
+          for obj in objects.values():
+              h = obj["hash"]
+              tasks.append((f"https://resources.download.minecraft.net/{h[:2]}/{h}", mc / "assets/objects" / h[:2] / h, h))
+
+          print(f"Downloading {len(tasks)} files for 26.4.1...")
+          with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
+              futs = [ex.submit(download_verified, u, p, s) for u, p, s in tasks]
+              for f in concurrent.futures.as_completed(futs):
+                  f.result()
+          print("Provisioned 26.4.1 successfully.")
+          PY
+
+          cargo build --release -p horizon-prepare
+          mkdir -p out res_26_4_1
+          ./target/release/horizon-prepare --prepare --minecraft-dir "$PWD/mc_dir" --root "$PWD" --output "$PWD/res_26_4_1" --complete
+          ./target/release/horizon-prepare --check --root "$PWD" --output "$PWD/res_26_4_1"
+          tar --zstd -cf out/26.4.1.tar.zst -C "$PWD/res_26_4_1" .
           sha=$(sha256sum out/26.4.1.tar.zst | awk '{print $1}')
           size=$(stat -c%s out/26.4.1.tar.zst)
           printf '{"url":"https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst","sha256":"%s","size":%s}\n' "$sha" "$size" > out/26.4.1.json
@@ -293,4 +506,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload resources out/26.4.1.tar.zst out/26.4.1.json --clobber
+          if gh release view resources >/dev/null 2>&1; then
+            gh release upload resources out/26.4.1.tar.zst out/26.4.1.json --clobber
+          else
+            gh release create resources out/26.4.1.tar.zst out/26.4.1.json --title "26.4.1 Resources" --notes "Prebuilt 26.4.1 resource bundle."
+          fi
