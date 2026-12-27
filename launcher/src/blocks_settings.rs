@@ -881,38 +881,21 @@ impl Launcher {
     /// rows are numbered from 01; returns them and how many there are.
     pub(crate) fn account_rows(&mut self, cx: &mut Context<Self>) -> (Div, usize) {
         let t = self.theme;
-        #[cfg(feature = "offline")]
-        {
-            let _ = cx;
-            let name = self.accounts.selected_name().unwrap_or("Player").to_owned();
-            let row = index_row(
-                1,
-                name,
-                Some(div().child("Offline account").into_any_element()),
-                None,
-                &t,
-            );
-            return (div().flex().flex_col().child(row), 1);
-        }
-        #[cfg(not(feature = "offline"))]
-        {
-            let (mut rows, mut n) = self.microsoft_rows(cx);
-            n += 1;
-            let (title, detail, action) = self.sign_in_parts(cx);
-            rows = rows.child(index_row(
-                n,
-                title,
-                Some(detail.into_any_element()),
-                action,
-                &t,
-            ));
-            (rows, n)
-        }
+        let (mut rows, mut n) = self.microsoft_rows(cx);
+        n += 1;
+        let (title, detail, action) = self.sign_in_parts(cx);
+        rows = rows.child(index_row(
+            n,
+            title,
+            Some(detail.into_any_element()),
+            action,
+            &t,
+        ));
+        (rows, n)
     }
 
     /// The Microsoft accounts signed in here: each one's head, name and state, Play as,
     /// Refresh and Sign out.
-    #[cfg(not(feature = "offline"))]
     pub(crate) fn microsoft_rows(&mut self, cx: &mut Context<Self>) -> (Div, usize) {
         let t = self.theme;
         let mut rows = div().flex().flex_col();
@@ -1035,7 +1018,6 @@ impl Launcher {
 
     /// Keep a storage change separate from signing in and from adding a shortcut.
     #[cfg(target_os = "linux")]
-    #[cfg(not(feature = "offline"))]
     fn sign_in_storage(&self, player: &account::Account, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let pending = matches!(self.storage_note, Some((_, None)));
@@ -1090,7 +1072,6 @@ impl Launcher {
 
     /// Adding a Microsoft account, or signing one in again: what the row is called, what is
     /// happening (the code to enter, a problem), and its buttons.
-    #[cfg(not(feature = "offline"))]
     pub(crate) fn sign_in_parts(
         &self,
         cx: &mut Context<Self>,

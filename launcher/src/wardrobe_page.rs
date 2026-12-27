@@ -112,7 +112,6 @@ fn game_language() -> &'static str {
 /// The account's skin as the preview takes it, 64×64 only: its own from the profile heads'
 /// cache, else the default skin (Steve, Alex…) its UUID wears in the game, from the player's
 /// prepared game files in `resources`. None (a stand-in figure) when neither reads.
-#[cfg(not(feature = "offline"))]
 fn skin(account: &account::Account, resources: &std::path::Path) -> Option<(Arc<Texture>, bool)> {
     let own = account.skin.as_ref().and_then(|(url, model)| {
         let cache = backend::data_dir().join("profile-heads");
@@ -330,7 +329,6 @@ fn fetch_items(service: &Service, catalogue: &Catalogue) -> HashMap<String, Arc<
 
 /// The catalogue (the kept one's items if the service isn't reached), a session proved with
 /// Mojang, what waits sent, then the account's own answer with anything still waiting on top.
-#[cfg(not(feature = "offline"))]
 fn refresh(service: &Service, account: &account::Account, trip: &mut Trip) -> Result<(), Error> {
     let catalogue = match service.catalogue() {
         Ok(c) => c,
@@ -409,36 +407,6 @@ fn day(secs: i64) -> String {
         .unwrap_or_default()
 }
 
-#[cfg(feature = "offline")]
-impl Launcher {
-    pub(super) fn open_wardrobe(&mut self, _cx: &mut Context<Self>) {}
-
-    pub(super) fn wardrobe_shown(&self) -> bool {
-        false
-    }
-
-    pub(super) fn watch_shop(&self, _cx: &mut Context<Self>) {}
-
-    pub(super) fn wardrobe_preview(&mut self) {}
-
-    pub(super) fn wardrobe_page(&mut self, _cx: &mut Context<Self>) -> Div {
-        div()
-            .p(px(20.))
-            .child("Wardrobe is unavailable in offline builds.")
-    }
-
-    pub(super) fn wardrobe_account(&self) -> Option<account::Account> {
-        None
-    }
-
-    pub(super) fn wardrobe_sign_in(&self, _cx: &mut Context<Self>) -> Div {
-        div()
-    }
-
-    pub(super) fn wardrobe_claim(&mut self, _cx: &mut Context<Self>) {}
-}
-
-#[cfg(not(feature = "offline"))]
 impl Launcher {
     /// On every visit to the page: the selected Microsoft account's kept outfit at once, then the
     /// service's answer, sending what waits.
@@ -1626,7 +1594,7 @@ impl Launcher {
     }
 }
 
-#[cfg(all(test, not(feature = "offline")))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

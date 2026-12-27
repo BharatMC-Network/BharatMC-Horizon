@@ -14,23 +14,20 @@ pub const DEFAULT_DISCOVERY: &str = "https://discovery.minecraftservices.com/min
 /// A session file older than this is refused: it can't be replayed later.
 const MAX_SESSION_FILE_AGE: Duration = Duration::from_secs(120);
 
-/// A signed-in account (vanilla's User with type msa, or legacy in offline builds).
+/// A signed-in account (vanilla's User with type msa).
 pub struct AuthSession {
     pub name: String,
     pub uuid: u128,
-    #[cfg(not(feature = "offline"))]
     pub xuid: Option<String>,
-    #[cfg(not(feature = "offline"))]
     access_token: String,
 }
 impl std::fmt::Debug for AuthSession {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut s = f.debug_struct("AuthSession");
-        s.field("name", &self.name)
-            .field("uuid", &horizon_protocol::crypto::uuid_string(self.uuid));
-        #[cfg(not(feature = "offline"))]
-        s.field("access_token", &"<hidden>");
-        s.finish()
+        f.debug_struct("AuthSession")
+            .field("name", &self.name)
+            .field("uuid", &horizon_protocol::crypto::uuid_string(self.uuid))
+            .field("access_token", &"<hidden>")
+            .finish()
     }
 }
 
@@ -44,26 +41,17 @@ pub fn parse_uuid(text: &str) -> Option<u128> {
 
 impl AuthSession {
     /// For tests and harnesses.
-    pub fn new(name: &str, uuid: u128, #[allow(unused_variables)] access_token: &str) -> Self {
+    pub fn new(name: &str, uuid: u128, access_token: &str) -> Self {
         Self {
             name: name.to_owned(),
             uuid,
-            #[cfg(not(feature = "offline"))]
             xuid: None,
-            #[cfg(not(feature = "offline"))]
             access_token: access_token.to_owned(),
         }
     }
 
     pub fn access_token(&self) -> &str {
-        #[cfg(feature = "offline")]
-        {
-            ""
-        }
-        #[cfg(not(feature = "offline"))]
-        {
-            &self.access_token
-        }
+        &self.access_token
     }
     /// The session file's JSON: {"name", "uuid", "access_token", "user_type": "msa", "xuid"}.
     pub fn parse(text: &str) -> Result<Self, String> {
@@ -77,20 +65,16 @@ impl AuthSession {
         let uuid = field("uuid")
             .and_then(parse_uuid)
             .ok_or("the session has no valid uuid")?;
-        #[cfg(not(feature = "offline"))]
         let access_token = field("access_token")
             .filter(|t| !t.is_empty())
             .ok_or("the session has no access token")?;
-        #[cfg(not(feature = "offline"))]
         if field("user_type").is_some_and(|t| t != "msa") {
             return Err("the session is not a Microsoft account session".into());
         }
         Ok(Self {
             name: name.to_owned(),
             uuid,
-            #[cfg(not(feature = "offline"))]
             xuid: field("xuid").map(str::to_owned),
-            #[cfg(not(feature = "offline"))]
             access_token: access_token.to_owned(),
         })
     }
@@ -125,24 +109,17 @@ impl AuthSession {
     /// service would refuse it. A token that doesn't read as a JWT counts as good: the server
     /// says.
     pub fn expired(&self) -> bool {
-        #[cfg(feature = "offline")]
-        {
-            false
-        }
-        #[cfg(not(feature = "offline"))]
-        {
-            let exp = self
-                .access_token
-                .split('.')
-                .nth(1)
-                .and_then(|p| crate::skins::base64_decode(&p.replace('-', "+").replace('_', "/")))
-                .and_then(|json| serde_json::from_slice::<serde_json::Value>(&json).ok())
-                .and_then(|v| v.get("exp")?.as_u64());
-            let now = SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs());
-            exp.is_some_and(|exp| exp <= now + 60)
-        }
+        let exp = self
+            .access_token
+            .split('.')
+            .nth(1)
+            .and_then(|p| crate::skins::base64_decode(&p.replace('-', "+").replace('_', "/")))
+            .and_then(|json| serde_json::from_slice::<serde_json::Value>(&json).ok())
+            .and_then(|v| v.get("exp")?.as_u64());
+        let now = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        exp.is_some_and(|exp| exp <= now + 60)
     }
 }
 
@@ -335,41 +312,40 @@ pub(crate) fn agent() -> ureq::Agent {
 
 /// Held while [`warm_session`] opens the session service's connection, so the
 /// join waits for it instead of opening a second one.
-#[cfg(not(feature = "offline"))]
 static WARMING: Mutex<()> = Mutex::new(());
 
 /// Open the session service's connection ahead of [`join_server`], in the
 /// background: a join starting means one is likely.
 pub fn warm_session() {
-    #[cfg(not(feature = "offline"))]
-    {
-        let _ = std::thread::Builder::new()
-            .name("Session connect".into())
-            .spawn(|| {
-                // Outside the lock: a discovery that fails must not hold the join up too.
-                let Some(url) = discovery()
-                    .ok()
-                    .and_then(|doc| endpoint(&doc, "session", "join"))
-                else {
-                    return;
-                };
-                // One warm-up at a time is enough.
-                let _warming = match WARMING.try_lock() {
-                    Ok(guard) => guard,
-                    Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-                    Err(TryLockError::WouldBlock) => return,
-                };
-                // The origin only: nothing is asked of the join endpoint itself.
-                let origin_end = url
-                    .find("://")
-                    .and_then(|i| url[i + 3..].find('/').map(|j| i + 3 + j))
-                    .unwrap_or(url.len());
-                let _ = agent()
-                    .head(&format!("{}/", &url[..origin_end]))
-                    .timeout(Duration::from_secs(5))
-                    .call();
-            });
+    if current().is_none() {
+        return;
     }
+    let _ = std::thread::Builder::new()
+        .name("Session connect".into())
+        .spawn(|| {
+            // Outside the lock: a discovery that fails must not hold the join up too.
+            let Some(url) = discovery()
+                .ok()
+                .and_then(|doc| endpoint(&doc, "session", "join"))
+            else {
+                return;
+            };
+            // One warm-up at a time is enough.
+            let _warming = match WARMING.try_lock() {
+                Ok(guard) => guard,
+                Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+                Err(TryLockError::WouldBlock) => return,
+            };
+            // The origin only: nothing is asked of the join endpoint itself.
+            let origin_end = url
+                .find("://")
+                .and_then(|i| url[i + 3..].find('/').map(|j| i + 3 + j))
+                .unwrap_or(url.len());
+            let _ = agent()
+                .head(&format!("{}/", &url[..origin_end]))
+                .timeout(Duration::from_secs(5))
+                .call();
+        });
 }
 
 /// Whether `HORIZON_API_DISCOVERY` names another services environment.
@@ -408,52 +384,42 @@ pub fn endpoint(doc: &serde_json::Value, service: &str, name: &str) -> Option<St
 /// `SessionService.fetchProfile(uuid, true)` (`getProfileById`). A failed
 /// attributes call falls back to the offline properties, a failed profile call
 /// to no actions, as vanilla does. Blocks: call it off the main thread.
-pub fn fetch_account_status(
-    #[allow(unused_variables)] session: &AuthSession,
-) -> crate::ban_notice::AccountStatus {
-    #[cfg(feature = "offline")]
-    {
-        crate::ban_notice::AccountStatus::default()
-    }
-    #[cfg(not(feature = "offline"))]
-    {
-        use crate::ban_notice::{AccountStatus, parse_profile_actions, parse_properties};
-        let Ok(doc) = discovery() else {
-            return AccountStatus::default();
-        };
-        let properties = endpoint(&doc, "player", "getAttributes")
-            .and_then(|url| {
-                agent()
-                    .get(&url)
-                    .set("Authorization", &format!("Bearer {}", session.access_token))
-                    .call()
-                    .ok()?
-                    .into_string()
-                    .ok()
-            })
-            .and_then(|body| parse_properties(&body))
-            .unwrap_or_default();
-        let actions = endpoint(&doc, "session", "getProfileById")
-            .and_then(|url| {
-                let url = url.replace("{profileId}", &format!("{:032x}", session.uuid));
-                agent()
-                    .get(&format!("{url}?unsigned=true"))
-                    .call()
-                    .ok()?
-                    .into_string()
-                    .ok()
-            })
-            .map(|body| parse_profile_actions(&body))
-            .unwrap_or_default();
-        AccountStatus {
-            properties,
-            actions,
-        }
+pub fn fetch_account_status(session: &AuthSession) -> crate::ban_notice::AccountStatus {
+    use crate::ban_notice::{AccountStatus, parse_profile_actions, parse_properties};
+    let Ok(doc) = discovery() else {
+        return AccountStatus::default();
+    };
+    let properties = endpoint(&doc, "player", "getAttributes")
+        .and_then(|url| {
+            agent()
+                .get(&url)
+                .set("Authorization", &format!("Bearer {}", session.access_token))
+                .call()
+                .ok()?
+                .into_string()
+                .ok()
+        })
+        .and_then(|body| parse_properties(&body))
+        .unwrap_or_default();
+    let actions = endpoint(&doc, "session", "getProfileById")
+        .and_then(|url| {
+            let url = url.replace("{profileId}", &format!("{:032x}", session.uuid));
+            agent()
+                .get(&format!("{url}?unsigned=true"))
+                .call()
+                .ok()?
+                .into_string()
+                .ok()
+        })
+        .map(|body| parse_profile_actions(&body))
+        .unwrap_or_default();
+    AccountStatus {
+        properties,
+        actions,
     }
 }
 
 /// The JoinMinecraftServerRequest body; `selectedProfile` is the undashed UUID.
-#[cfg(not(feature = "offline"))]
 pub fn join_request(session: &AuthSession, server_hash: &str) -> String {
     serde_json::json!({
         "accessToken": session.access_token,
@@ -466,7 +432,6 @@ pub fn join_request(session: &AuthSession, server_hash: &str) -> String {
 /// A join that got no answer is worth one more try, as leaving and joining
 /// again would be: `join` is safe to repeat, it only records the server's
 /// hash. Any other answer is the service's own and stands.
-#[cfg(not(feature = "offline"))]
 fn with_one_retry(
     mut join: impl FnMut() -> Result<(), JoinError>,
     pause: Duration,
@@ -483,24 +448,13 @@ fn with_one_retry(
 /// MinecraftServicesSessionService.joinServer: tell the session service this
 /// account is joining the server whose hash is `server_hash`. Horizon tries
 /// twice when the service doesn't answer; vanilla asks the player to.
-pub fn join_server(
-    #[allow(unused_variables)] session: &AuthSession,
-    #[allow(unused_variables)] server_hash: &str,
-) -> Result<(), JoinError> {
-    #[cfg(feature = "offline")]
-    {
-        Ok(())
-    }
-    #[cfg(not(feature = "offline"))]
-    {
-        with_one_retry(
-            || join_server_once(session, server_hash),
-            Duration::from_millis(500),
-        )
-    }
+pub fn join_server(session: &AuthSession, server_hash: &str) -> Result<(), JoinError> {
+    with_one_retry(
+        || join_server_once(session, server_hash),
+        Duration::from_millis(500),
+    )
 }
 
-#[cfg(not(feature = "offline"))]
 fn join_server_once(session: &AuthSession, server_hash: &str) -> Result<(), JoinError> {
     drop(WARMING.lock().unwrap_or_else(|e| e.into_inner()));
     let doc = discovery()?;
@@ -626,35 +580,26 @@ pub fn parse_certificates(body: &str) -> Option<ChatKeyPair> {
 
 /// UserApiService.getKeyPair: the certificates endpoint, POSTed with the
 /// access token.
-pub fn fetch_chat_keys(
-    #[allow(unused_variables)] session: &AuthSession,
-) -> Result<ChatKeyPair, JoinError> {
-    #[cfg(feature = "offline")]
+pub fn fetch_chat_keys(session: &AuthSession) -> Result<ChatKeyPair, JoinError> {
+    let doc = discovery()?;
+    let url = endpoint(&doc, "player", "getCertificates").ok_or(JoinError::Unavailable)?;
+    let body = match agent()
+        .post(&url)
+        .set("Authorization", &format!("Bearer {}", session.access_token))
+        .set("Content-Type", "application/json; charset=utf-8")
+        .send_string("")
     {
-        Err(JoinError::Unavailable)
-    }
-    #[cfg(not(feature = "offline"))]
-    {
-        let doc = discovery()?;
-        let url = endpoint(&doc, "player", "getCertificates").ok_or(JoinError::Unavailable)?;
-        let body = match agent()
-            .post(&url)
-            .set("Authorization", &format!("Bearer {}", session.access_token))
-            .set("Content-Type", "application/json; charset=utf-8")
-            .send_string("")
-        {
-            Ok(response) => response.into_string().unwrap_or_default(),
-            Err(ureq::Error::Status(status, response)) => {
-                return Err(JoinError::from_response(
-                    status,
-                    &response.into_string().unwrap_or_default(),
-                ));
-            }
-            Err(ureq::Error::Transport(_)) => return Err(JoinError::Unavailable),
-        };
-        parse_certificates(&body)
-            .ok_or_else(|| JoinError::Other("Malformed profile key pair response".to_owned()))
-    }
+        Ok(response) => response.into_string().unwrap_or_default(),
+        Err(ureq::Error::Status(status, response)) => {
+            return Err(JoinError::from_response(
+                status,
+                &response.into_string().unwrap_or_default(),
+            ));
+        }
+        Err(ureq::Error::Transport(_)) => return Err(JoinError::Unavailable),
+    };
+    parse_certificates(&body)
+        .ok_or_else(|| JoinError::Other("Malformed profile key pair response".to_owned()))
 }
 
 /// AccountProfileKeyPairManager.MINIMUM_PROFILE_KEY_REFRESH_INTERVAL.
@@ -747,33 +692,23 @@ pub fn set_chat_keys_for(uuid: u128, pair: Option<Arc<ChatKeyPair>>) {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 const MINECRAFT_PROFILE: &str = "https://api.minecraftservices.com/minecraft/profile";
 
 /// The signed-in account's active skin and cape from `GET /minecraft/profile`.
 /// Single-player and integrated servers often send no `textures` property, or
 /// one without the equipped cape; the client asks the profile endpoint once.
-pub fn own_textures(
-    #[allow(unused_variables)] session: &AuthSession,
-) -> Option<crate::skins::Textures> {
-    #[cfg(feature = "offline")]
-    {
-        None
+pub fn own_textures(session: &AuthSession) -> Option<crate::skins::Textures> {
+    let response = agent()
+        .get(MINECRAFT_PROFILE)
+        .set("Authorization", &format!("Bearer {}", session.access_token))
+        .call()
+        .ok()?;
+    if response.status() != 200 {
+        return None;
     }
-    #[cfg(not(feature = "offline"))]
-    {
-        let response = agent()
-            .get(MINECRAFT_PROFILE)
-            .set("Authorization", &format!("Bearer {}", session.access_token))
-            .call()
-            .ok()?;
-        if response.status() != 200 {
-            return None;
-        }
-        let body = response.into_string().ok()?;
-        let profile: serde_json::Value = serde_json::from_str(&body).ok()?;
-        Some(crate::skins::services_profile_textures(&profile))
-    }
+    let body = response.into_string().ok()?;
+    let profile: serde_json::Value = serde_json::from_str(&body).ok()?;
+    Some(crate::skins::services_profile_textures(&profile))
 }
 
 /// What the session service says about a player joining this server
@@ -785,7 +720,6 @@ pub struct JoinedProfile {
 }
 
 /// HttpDiscoveryService.buildQuery: `URLEncoder.encode(value, UTF-8)`.
-#[cfg(not(feature = "offline"))]
 fn url_encode(text: &str) -> String {
     let mut out = String::new();
     for b in text.bytes() {
@@ -805,41 +739,34 @@ fn url_encode(text: &str) -> String {
 /// prevents proxy connections). `Ok(None)`: it didn't, or the service said
 /// no; `Err(Unavailable)`: no answer.
 pub fn has_joined(
-    #[allow(unused_variables)] name: &str,
-    #[allow(unused_variables)] server_hash: &str,
-    #[allow(unused_variables)] ip: Option<std::net::IpAddr>,
+    name: &str,
+    server_hash: &str,
+    ip: Option<std::net::IpAddr>,
 ) -> Result<Option<JoinedProfile>, JoinError> {
-    #[cfg(feature = "offline")]
-    {
-        Ok(None)
+    let doc = discovery()?;
+    let url = endpoint(&doc, "session", "verify").ok_or(JoinError::Unavailable)?;
+    let mut query = format!(
+        "username={}&serverId={}",
+        url_encode(name),
+        url_encode(server_hash)
+    );
+    if let Some(ip) = ip {
+        query.push_str(&format!("&ip={}", url_encode(&ip.to_string())));
     }
-    #[cfg(not(feature = "offline"))]
-    {
-        let doc = discovery()?;
-        let url = endpoint(&doc, "session", "verify").ok_or(JoinError::Unavailable)?;
-        let mut query = format!(
-            "username={}&serverId={}",
-            url_encode(name),
-            url_encode(server_hash)
-        );
-        if let Some(ip) = ip {
-            query.push_str(&format!("&ip={}", url_encode(&ip.to_string())));
+    let separator = if url.contains('?') { '&' } else { '?' };
+    let body = match agent().get(&format!("{url}{separator}{query}")).call() {
+        Ok(response) => response.into_string().unwrap_or_default(),
+        Err(ureq::Error::Status(status, response)) => {
+            let error =
+                JoinError::from_response(status, &response.into_string().unwrap_or_default());
+            return match error {
+                JoinError::Unavailable => Err(error),
+                _ => Ok(None),
+            };
         }
-        let separator = if url.contains('?') { '&' } else { '?' };
-        let body = match agent().get(&format!("{url}{separator}{query}")).call() {
-            Ok(response) => response.into_string().unwrap_or_default(),
-            Err(ureq::Error::Status(status, response)) => {
-                let error =
-                    JoinError::from_response(status, &response.into_string().unwrap_or_default());
-                return match error {
-                    JoinError::Unavailable => Err(error),
-                    _ => Ok(None),
-                };
-            }
-            Err(ureq::Error::Transport(_)) => return Err(JoinError::Unavailable),
-        };
-        Ok(parse_joined(&body))
-    }
+        Err(ureq::Error::Transport(_)) => return Err(JoinError::Unavailable),
+    };
+    Ok(parse_joined(&body))
 }
 
 /// HasJoinedMinecraftServerResponse: `id` and `properties`; no id is no profile.

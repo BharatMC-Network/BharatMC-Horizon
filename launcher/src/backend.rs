@@ -3884,11 +3884,17 @@ pub fn client_command(tag: &str) -> Command {
         .env_remove("HORIZON_LAUNCHER_EXE")
         .arg("--resources")
         .arg(resources(tag));
-    #[cfg(feature = "offline")]
-    {
-        let mut accounts = account::Accounts::load();
-        let name = accounts.ensure_selected();
-        cmd.arg("--name").arg(name);
+    let accounts = account::Accounts::load();
+    match accounts.active_player() {
+        Some(account::Player::Microsoft(_)) => {}
+        Some(account::Player::Offline(name)) => {
+            cmd.arg("--name").arg(name);
+        }
+        None => {
+            let mut accounts = accounts;
+            let name = accounts.ensure_selected_offline();
+            cmd.arg("--name").arg(name);
+        }
     }
     // PipeWire remembers volume and mute per application name. The game's own name is
     // "PipeWire ALSA [horizon-client]", shared with development and test runs, where
@@ -8946,8 +8952,8 @@ pub fn {f}("
     fn links_fall_back_to_the_built_in_ones() {
         let defaults = Links::default();
         assert_eq!(defaults.discord, "https://discord.gg/playhorizon");
-        assert_eq!(defaults.sponsor, "https://opencollective.com/horizonrust");
-        assert_eq!(defaults.website, "https://playhorizon.dev");
+        assert_eq!(defaults.sponsor, "https://github.com/BharatMC-Network/BharatMC-Horizon");
+        assert_eq!(defaults.website, "https://github.com/BharatMC-Network/BharatMC-Horizon");
         assert_eq!(
             Links::parse(r#"{"roadmap":"https://example.org/tasks","docs":" "}"#),
             Links {

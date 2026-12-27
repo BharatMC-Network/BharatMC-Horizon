@@ -26,45 +26,18 @@ pub fn client_leaving_unsaved(
     tag: &str,
     who: Option<&str>,
 ) -> Result<(Command, Option<String>), String> {
-    #[cfg(feature = "offline")]
-    {
-        if let Some(error) = game_architecture_launch_error(tag) {
-            return Err(error);
-        }
-        let prepared_step = PlayStepTimer::start("checking prepared files");
-        if let Err(e) = need_prepared(tag) {
-            prepared_step.failed(PlayStepFailure::Unavailable);
-            return Err(e);
-        }
-        prepared_step.done();
-        let assets_step = PlayStepTimer::start("checking the game's assets");
-        complete_assets(tag);
-        assets_step.done();
-        let index_step = PlayStepTimer::start("syncing the registry index");
-        crate::browser::horizon::before_play(&game_home());
-        index_step.done();
-        let mut cmd = client_command(tag);
-        if let Some(name) = who {
-            cmd.arg("--name").arg(name);
-        }
-        append_game_args(&mut cmd);
-        Ok((cmd, None))
-    }
-    #[cfg(not(feature = "offline"))]
     client_with_refusal(tag, who, |refused| match refused.keyring {
         Some(why) => why,
         None => hint(refused.to_string()),
     })
 }
 
-#[cfg(not(feature = "offline"))]
 fn hint(refused: String) -> String {
     format!("{refused} {}", crate::i18n::tr(SIGN_IN_HINT))
 }
 
 /// Like [`client_leaving_unsaved`], but let a graphical caller explain a
 /// failed sign-in without sending the player to the terminal.
-#[cfg(not(feature = "offline"))]
 pub fn client_with_refusal(
     tag: &str,
     who: Option<&str>,
@@ -74,7 +47,15 @@ pub fn client_with_refusal(
         return Err(error);
     }
     let sign_in_step = PlayStepTimer::start("reading the sign-in");
-    let session = if crate::developer_offline::enabled(tag) && who.is_none() {
+    let is_offline_player = who.is_none()
+        && !matches!(
+            account::Accounts::load().active_player(),
+            Some(account::Player::Microsoft(_))
+        );
+    let session = if is_offline_player {
+        sign_in_step.done_with("offline");
+        None
+    } else if crate::developer_offline::enabled(tag) && who.is_none() {
         match crate::developer_offline::require_capability(tag) {
             Ok(()) => {
                 sign_in_step.done_with("offline");

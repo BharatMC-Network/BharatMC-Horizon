@@ -1628,7 +1628,6 @@ fn serve_connection(
     super::flood::reached(super::flood::Stage::Login);
     // Proxy forwarding carries data after the host (for example Floodgate's).
     let forwarding = shared.config.forwarding_secret.is_some()
-        && !cfg!(feature = "offline")
         && shared.config.online.is_none()
         && !c.is_memory();
     let intention = if forwarding {
@@ -2149,9 +2148,6 @@ fn serve_login(
     // integrated server's own player through memory, derive the profile
     // from the name. Behind a Velocity proxy (forwarding.secret) the proxy has
     // authenticated the player and the profile is the one it forwards.
-    #[cfg(feature = "offline")]
-    let online: Option<&super::OnlineMode> = None;
-    #[cfg(not(feature = "offline"))]
     let online = shared.config.online.as_ref().filter(|_| !c.is_memory());
     let forwarding = shared
         .config

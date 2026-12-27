@@ -1332,7 +1332,7 @@ pub fn run() -> Option<i32> {
     })
 }
 
-#[cfg(all(target_os = "linux", not(feature = "offline")))]
+#[cfg(target_os = "linux")]
 fn steam_refusal(refused: account::NoOwner) -> String {
     match refused.keyring {
         Some(why) => format!(
@@ -1376,12 +1376,6 @@ fn attached_with_recheck(cmd: Command, recheck: Option<String>) -> Result<i32, S
         backend::spawn_attached(cmd)
             .map_err(|e| format!("Could not start {:?}: {e}", cmd.get_program()))
     })?;
-    #[cfg(feature = "offline")]
-    let recheck_thread: Option<std::thread::JoinHandle<()>> = {
-        let _ = recheck;
-        None
-    };
-    #[cfg(not(feature = "offline"))]
     let recheck_thread = recheck.map(|uuid| {
         std::thread::spawn(move || {
             let _ = account::session::recheck_with_progress(&uuid, &|_| {});
@@ -1803,9 +1797,6 @@ fn execute(command: Cmd, as_json: bool) -> Result<i32, String> {
                 return played.map_err(explain);
             }
             // Who plays this launch only.
-            #[cfg(feature = "offline")]
-            let who = account;
-            #[cfg(not(feature = "offline"))]
             let who = match account {
                 Some(who) => Some(
                     Accounts::load()
@@ -1826,7 +1817,7 @@ fn execute(command: Cmd, as_json: bool) -> Result<i32, String> {
             let tag = instance
                 .resolve_version(version.as_deref())
                 .map_err(explain)?;
-            #[cfg(all(target_os = "linux", not(feature = "offline")))]
+            #[cfg(target_os = "linux")]
             let (mut cmd, recheck) = if steam_instance.is_some() {
                 let result = backend::client_with_refusal(&tag, who.as_deref(), steam_refusal);
                 if let Some(e) = account::take_unsaved() {
@@ -1836,12 +1827,8 @@ fn execute(command: Cmd, as_json: bool) -> Result<i32, String> {
             } else {
                 backend::client_as_with_recheck(&tag, who.as_deref())?
             };
-            #[cfg(any(not(target_os = "linux"), feature = "offline"))]
-            let (mut cmd, recheck) = {
-                #[cfg(target_os = "linux")]
-                let _ = &steam_instance;
-                backend::client_as_with_recheck(&tag, who.as_deref())?
-            };
+            #[cfg(not(target_os = "linux"))]
+            let (mut cmd, recheck) = backend::client_as_with_recheck(&tag, who.as_deref())?;
             instances::apply(&mut cmd, &instance).map_err(explain)?;
             if let Some(code) = join {
                 backend::join_friend(&mut cmd, &code)?;
@@ -2309,7 +2296,6 @@ fn say_held() {
 }
 
 /// A sign-in kept only in this process is gone when the command ends.
-#[cfg(not(feature = "offline"))]
 fn kept_after_exit(account: &account::Account) -> Result<(), String> {
     match account::no_keychain(std::slice::from_ref(account)) {
         Some(said) => Err(format!(
@@ -2321,50 +2307,7 @@ fn kept_after_exit(account: &account::Account) -> Result<(), String> {
     }
 }
 
-#[cfg(feature = "offline")]
-fn account_command(action: AccountCmd, as_json: bool) -> Result<(), String> {
-    let mut accounts = Accounts::load();
-    match action {
-        AccountCmd::List => {
-            if as_json {
-                json(serde_json::json!({
-                    "accounts": accounts.names,
-                    "selected": accounts.selected_name(),
-                    "offline": true,
-                }));
-            } else if accounts.names.is_empty() {
-                println!("No offline accounts configured (defaults to Player).");
-            } else {
-                let selected = accounts.selected_name().map(str::to_owned);
-                for name in &accounts.names {
-                    let mark = if selected.as_deref() == Some(name.as_str()) {
-                        "*"
-                    } else {
-                        " "
-                    };
-                    println!("{mark} {name}");
-                }
-            }
-        }
-        AccountCmd::Select { who } => {
-            accounts.select(&who)?;
-            accounts.save()?;
-            println!("The game plays as {who}.");
-        }
-        AccountCmd::SignOut { who } => {
-            accounts.remove(&who);
-            accounts.save()?;
-            println!("Removed {who}.");
-        }
-        AccountCmd::Refresh { .. } | AccountCmd::SignIn { .. } => {
-            return Err("Microsoft sign-in is disabled in offline builds.".into());
-        }
-    }
-    Ok(())
-}
-
 /// `account …`: names and UUIDs only; tokens are never printed.
-#[cfg(not(feature = "offline"))]
 fn account_command(action: AccountCmd, as_json: bool) -> Result<(), String> {
     let mut accounts = Accounts::load();
     let find = |accounts: &Accounts, who: &str| {
@@ -4175,7 +4118,7 @@ mod storage_tests;
 mod tests {
     use super::*;
 
-    #[cfg(all(target_os = "linux", not(feature = "offline")))]
+    #[cfg(target_os = "linux")]
     #[test]
     fn steam_explains_only_a_keyring_failure_with_the_storage_option() {
         let missing = account::NoOwner { keyring: None };
@@ -4303,19 +4246,6 @@ mod tests {
             for pack in [Some(work.clone()), None] {
                 seed();
                 let mut found = backend::PlayFound::default();
-                #[cfg(feature = "offline")]
-                let ready = crate::developer_play::command(
-                    crate::developer_play::Plan {
-                        tag: PIN.into(),
-                        instance_id: Some(id.into()),
-                        pack,
-                        joining: None,
-                        quick_play: Some(("--world", "Fixture world".into())),
-                    },
-                    &mut found,
-                )
-                .unwrap();
-                #[cfg(not(feature = "offline"))]
                 let ready = crate::developer_play::command(
                     crate::developer_play::Plan {
                         tag: PIN.into(),

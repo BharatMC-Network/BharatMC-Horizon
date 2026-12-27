@@ -4,20 +4,6 @@
 //! The sign-in runs on it, code and all.
 use super::*;
 
-#[cfg(feature = "offline")]
-impl Launcher {
-    pub(crate) fn asking_owner(&self) -> bool {
-        false
-    }
-
-    pub(crate) fn sign_in_to_play(&mut self) {}
-
-    pub(crate) fn owner_screen(&mut self, _cx: &mut Context<Self>) -> Stateful<Div> {
-        div().id("owner-screen")
-    }
-}
-
-#[cfg(not(feature = "offline"))]
 impl Launcher {
     /// Whether the screen covers the window: no owner, and either Play was refused or the player
     /// hasn't read it yet. The data question comes first.

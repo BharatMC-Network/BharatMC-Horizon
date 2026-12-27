@@ -118,9 +118,6 @@ use gpui::{
     KeyBinding, KeyDownEvent, Menu, MenuItem, MouseDownEvent, PathPromptOptions, Pixels, Point,
     SharedString, Stateful, Subscription, Window, WindowBounds, WindowOptions,
 };
-#[cfg(feature = "offline")]
-use horizon_launcher::account::{self, Accounts};
-#[cfg(not(feature = "offline"))]
 use horizon_launcher::account::{self, Accounts, SignIn, SignInState};
 use horizon_launcher::backend::{self, Job, Msg, PlayFound, Release, Running, Settings, Updates};
 use horizon_launcher::build_import;
@@ -555,32 +552,22 @@ struct Launcher {
     root_focus: FocusHandle,
     /// Microsoft accounts (accounts.json), the sign-in under way and what it last showed.
     accounts: Accounts,
-    #[cfg(all(target_os = "linux", not(feature = "offline")))]
+    #[cfg(target_os = "linux")]
     storage_note: Option<(String, Option<String>)>,
-    #[cfg(not(feature = "offline"))]
     auth_status: HashMap<String, account::session::Status>,
-    #[cfg(not(feature = "offline"))]
     auth_progress: HashMap<String, account::session::Phase>,
     profile_heads: profile_heads::Heads,
     /// When page switches last checked every account's sign-in.
-    #[cfg(not(feature = "offline"))]
     auth_checked: Option<Instant>,
-    #[cfg(not(feature = "offline"))]
     sign_in_target: Option<account::Account>,
     /// Why the restart the failed sign-in needs didn't happen.
-    #[cfg(not(feature = "offline"))]
     sign_in_restart_failed: Option<String>,
-    #[cfg(not(feature = "offline"))]
     auth_busy: HashMap<String, u64>,
-    #[cfg(not(feature = "offline"))]
     auth_next: u64,
     /// An ownership recheck Play asked for while another account job for its account was
     /// running: run when that job ends, so the check is not lost ([`Launcher::recheck_ownership`]).
-    #[cfg(not(feature = "offline"))]
     pending_recheck: Option<String>,
-    #[cfg(not(feature = "offline"))]
     sign_in: Option<SignIn>,
-    #[cfg(not(feature = "offline"))]
     sign_in_state: Option<SignInState>,
     /// What to say when the keychain doesn't keep sign-ins ([`account::no_keychain`]).
     keychain: Option<String>,
@@ -1069,12 +1056,16 @@ mod tests {
     /// Home's one button never says Play over a click that prepares, or that cannot play.
     #[test]
     fn play_says_what_it_will_do() {
-        use super::{play_label, play_press};
+        use super::{play_label, play_label_for_player, play_press};
         let say = |prepared, owner| play_label(play_press(prepared, owner, false), owner);
         assert_eq!(say(true, Some(true)), "Play");
         assert_eq!(say(false, Some(true)), "Prepare & play");
         assert_eq!(say(false, Some(false)), "Sign in to play");
         assert_eq!(say(false, None), "Play");
+        assert_eq!(
+            play_label_for_player(play_press(false, Some(false), false), Some(false), true),
+            "Play"
+        );
     }
 
     /// A server's Join (and every other shortcut) waits like Play: not while the version's
@@ -1246,7 +1237,6 @@ mod tests {
         );
     }
 
-    #[cfg(not(feature = "offline"))]
     #[test]
     fn a_completed_sign_in_is_handled_once_across_ui_polls() {
         use super::{sign_in_change, SignInState};

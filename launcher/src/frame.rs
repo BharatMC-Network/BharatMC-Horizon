@@ -994,12 +994,6 @@ impl Launcher {
         let strip = self.nav_strip.render(tabs, &t, performance, window);
 
         let (name, how) = self.who_plays();
-        #[cfg(feature = "offline")]
-        let face = self
-            .accounts
-            .selected()
-            .map(|a| account::offline_uuid_undashed(&a.name));
-        #[cfg(not(feature = "offline"))]
         let face = self.accounts.selected().map(|a| a.uuid.clone());
         let open = self.account_menu;
         // Signed out, the chip is only the face: the Sign in with Microsoft button beside it
@@ -1064,9 +1058,33 @@ impl Launcher {
             .child(keyboard(chip, &t))
             .children(self.glass_account_menu(cx));
 
-        // Signing in with Microsoft, while nobody is: the mockup's button.
-        let sign_in = self.accounts.selected().is_none().then(|| {
-            keyboard(
+        // Signing in with Microsoft, or showing the active offline player name.
+        let sign_in = match self.accounts.active_player() {
+            Some(horizon_launcher::account::Player::Microsoft(_)) => None,
+            Some(horizon_launcher::account::Player::Offline(name)) => Some(keyboard(
+                div()
+                    .id("topbar-offline-player")
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .h(px(44.))
+                    .px(px(if tight { 14. } else { 16. }))
+                    .rounded(px(radius::ROW))
+                    .bg(white(fill::BUTTON))
+                    .hover(|s| s.bg(white(fill::BUTTON_HOVER)))
+                    .cursor_pointer()
+                    .when(!tight, |d| {
+                        d.child(ui::text(14., FontWeight::MEDIUM, ink::FULL).child(name.clone()))
+                    })
+                    .when(tight, |d| d.tooltip(ui::tip(name)))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.go(Page::Settings);
+                        cx.notify();
+                    })),
+                &t,
+            )),
+            None => Some(keyboard(
                 div()
                     .id("topbar-sign-in")
                     .relative()
@@ -1088,13 +1106,12 @@ impl Launcher {
                     })
                     .when(tight, |d| d.tooltip(ui::tip(tr("Sign in with Microsoft"))))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        #[cfg(not(feature = "offline"))]
                         this.start_sign_in();
                         cx.notify();
                     })),
                 &t,
-            )
-        });
+            )),
+        };
         // Subtle Sponsor link in the top bar so it stays accessible without cluttering Versions.
         let sponsor = (!self.links.sponsor.is_empty()).then(|| {
             let url = self.links.sponsor.clone();
@@ -1224,9 +1241,6 @@ impl Launcher {
         }
         let t = self.theme;
         let soft = self.look.accent_soft;
-        #[cfg(feature = "offline")]
-        let now = self.accounts.selected_name().map(str::to_owned);
-        #[cfg(not(feature = "offline"))]
         let now = self.accounts.selected().map(|a| a.uuid.clone());
         let mut menu = ui::drop_in("account-menu", ui::popover(250.))
             .id("account-menu")

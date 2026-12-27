@@ -286,7 +286,6 @@ impl Launcher {
         // The top bar shows who plays; a row only when there is something to do about it: no
         // account that owns the game (Play needs one), or offline. The glass look's top bar has
         // Sign in with Microsoft and says Offline itself.
-        #[cfg(not(feature = "offline"))]
         if !t.glass {
             if self.owner == Some(false) {
                 rows = rows.child(index_row(

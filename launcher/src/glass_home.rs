@@ -355,7 +355,11 @@ impl Launcher {
                 ),
                 // Signed out, the button says "Sign in to play": the line says the same.
                 None if self.owner == Some(false)
-                    && !horizon_launcher::developer_offline::selected() =>
+                    && !horizon_launcher::developer_offline::selected()
+                    && !matches!(
+                        self.accounts.active_player(),
+                        Some(horizon_launcher::account::Player::Offline(_))
+                    ) =>
                 {
                     tr("You haven't played this one yet. Sign in to start.").into()
                 }
@@ -780,7 +784,13 @@ impl Launcher {
                 let (label, icon) = match &update {
                     Some(_) => (tr("Update"), "download-04"),
                     None if build_first => (tr("Build and play"), "hammer"),
-                    None => (tr(play_label(press, owner)), "play"),
+                    None => {
+                        let has_offline = matches!(
+                            self.accounts.active_player(),
+                            Some(horizon_launcher::account::Player::Offline(_))
+                        );
+                        (tr(play_label_for_player(press, owner, has_offline)), "play")
+                    }
                 };
                 let main = crate::track_hover(
                     body(label.into(), icon).id("play").cursor_pointer(),

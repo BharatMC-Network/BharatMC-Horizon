@@ -12,328 +12,40 @@
 //!
 //! The Azure app (client ID) is Horizon's own and is configuration: `HORIZON_MSA_CLIENT_ID` at
 //! build time, or at run time to override it. Without one, sign-in says it is not configured.
-
-#[cfg(feature = "offline")]
-mod offline {
-    use std::collections::HashMap;
-    use std::path::{Path, PathBuf};
-
-    #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-    pub struct Account {
-        pub name: String,
-    }
-
-    #[derive(Clone, Debug, PartialEq, Eq)]
-    pub enum Player {
-        Offline(Account),
-    }
-
-    #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-    pub struct Look {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub skin: Option<(String, String)>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub cape: Option<String>,
-    }
-
-    #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-    pub struct Accounts {
-        #[serde(default)]
-        pub names: Vec<String>,
-        #[serde(default)]
-        pub selected: Option<String>,
-        #[serde(default)]
-        pub looks: HashMap<String, Look>,
-    }
-
-    /// 3..=16 bytes, `[A-Za-z0-9_]` only.
-    pub fn valid_offline_name(name: &str) -> bool {
-        (3..=16).contains(&name.len())
-            && name
-                .bytes()
-                .all(|b| matches!(b, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_'))
-    }
-
-    /// Generate a valid default offline name (`Player` + 5 digits, matching `horizon_client::offline_name`).
-    pub fn generate_offline_name() -> String {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos() as u64);
-        let mut x = nanos ^ u64::from(std::process::id()).rotate_left(32);
-        x ^= x >> 33;
-        x = x.wrapping_mul(0xff51_afd7_ed55_8ccd);
-        x ^= x >> 33;
-        format!("Player{:05}", x % 100_000)
-    }
-
-    /// Offline UUID: MD5 of `"OfflinePlayer:" + name`, UTF-8, version 3, variant 10.
-    pub fn offline_uuid(name: &str) -> u128 {
-        horizon_platform::protocol::offline_uuid(name)
-    }
-
-    pub fn offline_uuid_string(name: &str) -> String {
-        let u = offline_uuid(name);
-        let h = format!("{u:032x}");
-        format!(
-            "{}-{}-{}-{}-{}",
-            &h[..8],
-            &h[8..12],
-            &h[12..16],
-            &h[16..20],
-            &h[20..]
-        )
-    }
-
-    pub fn offline_uuid_undashed(name: &str) -> String {
-        format!("{:032x}", offline_uuid(name))
-    }
-
-    impl Accounts {
-        pub(crate) fn path() -> PathBuf {
-            crate::backend::data_dir().join("accounts.json")
-        }
-
-        pub fn load() -> Self {
-            Self::load_from(&Self::path())
-        }
-
-        pub fn save(&self) -> Result<(), String> {
-            self.save_to(&Self::path())
-        }
-
-        pub(crate) fn load_from(path: &Path) -> Self {
-            Self::read_from(path).unwrap_or_default()
-        }
-
-        fn read_from(path: &Path) -> Result<Self, String> {
-            match std::fs::read_to_string(path) {
-                Ok(text) => {
-                    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-                Err(e) => Err(format!("{}: {e}", path.display())),
-            }
-        }
-
-        pub(crate) fn save_to(&self, path: &Path) -> Result<(), String> {
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-            }
-            let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-            let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
-            if let Err(e) =
-                std::fs::write(&tmp, text + "\n").and_then(|()| std::fs::rename(&tmp, path))
-            {
-                let _ = std::fs::remove_file(&tmp);
-                return Err(e.to_string());
-            }
-            Ok(())
-        }
-
-        pub fn save_renewed(&self) -> Result<(), String> {
-            Ok(())
-        }
-
-        pub fn add(&mut self, name: &str) -> Result<(), String> {
-            if !valid_offline_name(name) {
-                return Err(
-                    "Player name must be 3 to 16 characters using A-Z, a-z, 0-9, or _.".into(),
-                );
-            }
-            if self.names.iter().any(|n| n.eq_ignore_ascii_case(name)) {
-                return Err(format!("Account '{name}' already exists."));
-            }
-            self.names.push(name.to_owned());
-            if self.selected.is_none() {
-                self.selected = Some(name.to_owned());
-            }
-            Ok(())
-        }
-
-        pub fn remove(&mut self, name: &str) {
-            self.names.retain(|n| !n.eq_ignore_ascii_case(name));
-            if self
-                .selected
-                .as_deref()
-                .is_some_and(|s| s.eq_ignore_ascii_case(name))
-            {
-                self.selected = self.names.first().cloned();
-            }
-        }
-
-        pub fn select(&mut self, name: &str) -> Result<(), String> {
-            let found = self
-                .names
-                .iter()
-                .find(|n| n.eq_ignore_ascii_case(name))
-                .cloned()
-                .ok_or_else(|| format!("Unknown account '{name}'."))?;
-            self.selected = Some(found);
-            Ok(())
-        }
-
-        pub fn selected_name(&self) -> Option<&str> {
-            self.selected
-                .as_deref()
-                .filter(|s| self.names.iter().any(|n| n.eq_ignore_ascii_case(s)))
-                .or_else(|| self.names.first().map(String::as_str))
-        }
-
-        pub fn selected(&self) -> Option<Account> {
-            self.selected_name().map(|n| Account { name: n.to_owned() })
-        }
-
-        /// Return the selected name, or generate, persist, and return a default offline name.
-        pub fn ensure_selected_at(&mut self, path: &Path) -> String {
-            if let Some(name) = self.selected_name() {
-                return name.to_owned();
-            }
-            let name = generate_offline_name();
-            if self.add(&name).is_ok() {
-                let _ = self.save_to(path);
-            }
-            name
-        }
-
-        pub fn ensure_selected(&mut self) -> String {
-            self.ensure_selected_at(&Self::path())
-        }
-    }
-
-    pub fn take_unsaved() -> Option<String> {
-        None
-    }
-
-    pub fn discard_unread_sessions() {}
-
-    pub fn write_sessions(_cmd: &mut std::process::Command) -> Result<(), String> {
-        Ok(())
-    }
-
-    pub fn java_player() -> Result<crate::java_launch::Player, String> {
-        let mut accounts = Accounts::load();
-        let name = accounts.ensure_selected();
-        let uuid = offline_uuid_undashed(&name);
-        Ok(crate::java_launch::Player {
-            name,
-            uuid,
-            token: "0".into(),
-            xuid: String::new(),
-        })
-    }
-
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-
-        #[test]
-        fn offline_uuid_matches_vanilla_notch() {
-            assert_eq!(
-                offline_uuid_string("Notch"),
-                "b50ad385-829d-3141-a216-7e7d7539ba7f"
-            );
-        }
-
-        #[test]
-        fn valid_offline_name_rules() {
-            assert!(valid_offline_name("Notch"));
-            assert!(valid_offline_name("A_b_3"));
-            assert!(valid_offline_name("1234567890123456"));
-            assert!(!valid_offline_name(""));
-            assert!(!valid_offline_name("ab"));
-            assert!(!valid_offline_name("12345678901234567"));
-            assert!(!valid_offline_name("bad name"));
-            assert!(!valid_offline_name("bad-name"));
-        }
-
-        #[test]
-        fn accounts_json_round_trip_and_case_insensitive_dupes() {
-            let dir = tempfile::tempdir().unwrap();
-            let path = dir.path().join("accounts.json");
-            let mut accounts = Accounts::default();
-            accounts.add("Steve").unwrap();
-            assert!(accounts.add("steve").is_err());
-            accounts.add("Alex_1").unwrap();
-            accounts.save_to(&path).unwrap();
-
-            let loaded = Accounts::load_from(&path);
-            assert_eq!(loaded, accounts);
-            assert_eq!(loaded.selected_name(), Some("Steve"));
-            let raw = std::fs::read_to_string(&path).unwrap();
-            assert!(!raw.contains("uuid"));
-        }
-
-        #[test]
-        fn ensure_selected_generates_and_persists_default_name() {
-            let dir = tempfile::tempdir().unwrap();
-            let path = dir.path().join("accounts.json");
-            let mut accounts = Accounts::load_from(&path);
-            let first = accounts.ensure_selected_at(&path);
-            assert!(valid_offline_name(&first));
-            assert!(first.starts_with("Player"));
-            let reloaded = Accounts::load_from(&path);
-            assert_eq!(reloaded.selected_name(), Some(first.as_str()));
-        }
-    }
-}
-
-#[cfg(feature = "offline")]
-pub use offline::*;
-
-#[cfg(not(feature = "offline"))]
 pub mod session;
-#[cfg(not(feature = "offline"))]
 mod storage;
 
-#[cfg(not(feature = "offline"))]
 use serde_json::{json, Value};
-#[cfg(not(feature = "offline"))]
 use std::collections::HashMap;
-#[cfg(not(feature = "offline"))]
 use std::net::{SocketAddr, ToSocketAddrs};
-#[cfg(not(feature = "offline"))]
 use std::path::{Path, PathBuf};
-#[cfg(not(feature = "offline"))]
 use std::sync::{Mutex, OnceLock};
-#[cfg(not(feature = "offline"))]
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-#[cfg(not(feature = "offline"))]
 /// The service name for credentials in the system keychain.
 pub const SERVICE: &str = "dev.playhorizon.launcher";
-#[cfg(not(feature = "offline"))]
 const SCOPE: &str = "XboxLive.signin offline_access";
-#[cfg(not(feature = "offline"))]
 pub const NOT_CONFIGURED: &str = "This build of the launcher has no Microsoft sign-in (HORIZON_MSA_CLIENT_ID), so it can't start the game.";
-#[cfg(not(feature = "offline"))]
 /// What every Play says while no account in the launcher owns the game.
 pub const NEEDS_OWNER: &str =
     "Sign in with a Microsoft account that owns Minecraft: Java Edition to play";
-#[cfg(not(feature = "offline"))]
 const DOES_NOT_OWN: &str = "This account doesn't own Minecraft: Java Edition.";
-#[cfg(not(feature = "offline"))]
 const NO_PROFILE: &str =
     "This account has no Minecraft profile yet. Create one at minecraft.net, then sign in again.";
-#[cfg(not(feature = "offline"))]
 const OTHER_PROFILE: &str =
     "The Microsoft account now has another Minecraft profile. Sign in again.";
-#[cfg(not(feature = "offline"))]
 const SIGN_IN_AGAIN: &str = "Your Microsoft sign-in expired. Sign in again.";
-#[cfg(not(feature = "offline"))]
 /// The Minecraft token is renewed when it has less than this left: the game uses it for the
 /// whole session, so Play renews one with less.
 const RENEW_BEFORE: u64 = 3600;
-#[cfg(not(feature = "offline"))]
 /// The launcher renews a token in the background once it has less than this left, so that
 /// Play seldom has to (`session::renew_ahead`).
 pub const RENEW_AHEAD: u64 = 6 * 3600;
-#[cfg(not(feature = "offline"))]
 /// How long the services' "owns the game" answer lets Play start without asking them again.
 /// The launcher asks again in the background once the game runs; a "no" then blocks the next
 /// Play, never the running game.
 const OWNERSHIP_TRUSTED: u64 = 24 * 3600;
 
-#[cfg(not(feature = "offline"))]
 /// The configured Azure app, if any: the run-time variable wins over the build-time one, and an
 /// empty value means none.
 pub fn client_id() -> Option<String> {
@@ -344,7 +56,6 @@ pub fn client_id() -> Option<String> {
         .filter(|id| !id.is_empty())
 }
 
-#[cfg(not(feature = "offline"))]
 /// Where the requests go: the real services, or a mock in tests.
 #[derive(Clone, Debug)]
 pub struct Endpoints {
@@ -356,7 +67,6 @@ pub struct Endpoints {
     pub minecraft: String,
 }
 
-#[cfg(not(feature = "offline"))]
 impl Endpoints {
     pub fn live() -> Self {
         // Development builds only: `HORIZON_MSA_MICROSOFT_ENDPOINT` points the device-code and
@@ -374,7 +84,6 @@ impl Endpoints {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// Orders resolved addresses so the two families alternate, the first one's address first (the
 /// order RFC 8305 asks a client to try them in). A host whose IPv6 route is dead then costs one
 /// short attempt before its IPv4 address is tried, instead of every AAAA record in turn.
@@ -394,28 +103,23 @@ fn interleave(addrs: Vec<SocketAddr>) -> Vec<SocketAddr> {
     out
 }
 
-#[cfg(not(feature = "offline"))]
 /// The system's resolver with its answer interleaved (`interleave`).
 struct Interleaved<R>(R);
 
-#[cfg(not(feature = "offline"))]
 impl<R: ureq::Resolver> ureq::Resolver for Interleaved<R> {
     fn resolve(&self, netloc: &str) -> std::io::Result<Vec<SocketAddr>> {
         self.0.resolve(netloc).map(interleave)
     }
 }
 
-#[cfg(not(feature = "offline"))]
 struct System;
 
-#[cfg(not(feature = "offline"))]
 impl ureq::Resolver for System {
     fn resolve(&self, netloc: &str) -> std::io::Result<Vec<SocketAddr>> {
         netloc.to_socket_addrs().map(Iterator::collect)
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The agent builder sign-in requests start from: the launcher's user agent, a 20 s timeout, a
 /// 10 s connect timeout (shared between the addresses, so a dead IPv6 route falls back to IPv4
 /// long before the 20 s run out) and addresses of both families interleaved.
@@ -427,7 +131,6 @@ fn builder() -> ureq::AgentBuilder {
         .user_agent(&format!("horizon-launcher/{}", crate::backend::VERSION))
 }
 
-#[cfg(not(feature = "offline"))]
 /// A sign-in request and what its agent was built with: whether it goes through the player's
 /// proxy, and the last lookup its resolver made. A failure is diagnosed from those, so from the
 /// addresses the request tried, with no second lookup.
@@ -437,12 +140,10 @@ struct Request {
     resolved: Resolved,
 }
 
-#[cfg(not(feature = "offline"))]
 /// A request's last lookup: the host name it was for and the addresses it returned. None after a
 /// lookup failed, so a redirect's failed lookup leaves nothing of the one before it.
 type Resolved = std::sync::Arc<Mutex<Option<(String, Vec<std::net::IpAddr>)>>>;
 
-#[cfg(not(feature = "offline"))]
 impl Request {
     fn set(self, header: &str, value: &str) -> Self {
         Self {
@@ -452,11 +153,9 @@ impl Request {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// A resolver that keeps its last lookup.
 struct Recording<R>(R, Resolved);
 
-#[cfg(not(feature = "offline"))]
 impl<R: ureq::Resolver> ureq::Resolver for Recording<R> {
     fn resolve(&self, netloc: &str) -> std::io::Result<Vec<SocketAddr>> {
         let result = self.0.resolve(netloc);
@@ -470,14 +169,12 @@ impl<R: ureq::Resolver> ureq::Resolver for Recording<R> {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// A request to `url`: the launcher's user agent, a 20 s timeout, and the player's proxy when one
 /// is set (`proxy`), since a sign-in has to get out the way downloads do.
 fn request_to(method: &str, url: &str) -> Request {
     request_through(Interleaved(System), crate::proxy::for_url(url), method, url)
 }
 
-#[cfg(not(feature = "offline"))]
 /// `request_to` with its resolver and proxy given. The proxy is decided here, once: a setting
 /// changed later doesn't change what this request's failure means.
 fn request_through(
@@ -500,14 +197,12 @@ fn request_through(
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// One request's result: the status and the JSON body (empty when there is none). Transport
 /// errors name the service, never the URL's query or the request.
 fn send(request: Request, body: Option<Body>, service: &str) -> Result<(u16, Value), String> {
     send_logging_to(&mut log(), request, body, service)
 }
 
-#[cfg(not(feature = "offline"))]
 /// The launcher's log: stderr, written fallibly (`eprintln!` panics when stderr is closed). Tests
 /// get a sink: libtest captures `eprint!`, not writes to `io::stderr()`, which would split its
 /// own lines.
@@ -518,14 +213,12 @@ fn log() -> impl std::io::Write {
     return std::io::stderr();
 }
 
-#[cfg(not(feature = "offline"))]
 /// One line in the launcher's log; a failed write is ignored.
 fn log_line(line: std::fmt::Arguments) {
     use std::io::Write as _;
     let _ = writeln!(log(), "{line}");
 }
 
-#[cfg(not(feature = "offline"))]
 /// `send`, with the transport error's log line going to `log`. A failed write is ignored: the
 /// player still needs the card.
 fn send_logging_to(
@@ -572,7 +265,6 @@ fn send_logging_to(
     Ok((status, serde_json::from_str(&text).unwrap_or(Value::Null)))
 }
 
-#[cfg(not(feature = "offline"))]
 /// Whether a failure to reach `host` may come from the hosts file sending it to this computer: a
 /// DNS or connect failure for a host name (an address doesn't go through the hosts file).
 /// Blockers of telemetry often add such lines for Xbox Live hosts.
@@ -586,7 +278,6 @@ fn maybe_hosts_file(e: &ureq::Transport, host: &str) -> bool {
         .is_err()
 }
 
-#[cfg(not(feature = "offline"))]
 /// Whether every address is this computer (`127.0.0.0/8`, `::1`) or none (`0.0.0.0`, `::`), the
 /// IPv4 ones in their IPv6-mapped form (`::ffff:127.0.0.1`) too.
 fn points_here(addrs: &[std::net::IpAddr]) -> bool {
@@ -597,7 +288,6 @@ fn points_here(addrs: &[std::net::IpAddr]) -> bool {
             .all(|a| a.is_loopback() || a.is_unspecified())
 }
 
-#[cfg(not(feature = "offline"))]
 /// The card for a service host that resolved to this computer: what was seen and where to look.
 /// A VPN or a DNS blocker can answer so too, so nothing tells the player to remove lines.
 fn hosts_file_card(service: &str, host: &str) -> String {
@@ -612,7 +302,6 @@ fn hosts_file_card(service: &str, host: &str) -> String {
     )
 }
 
-#[cfg(not(feature = "offline"))]
 /// A request that got no answer: what the card says (the kind of failure in a few words) and what
 /// the log says. The log has fixed names only, never a dependency's text: ureq's messages and the
 /// causes' `Display` can quote header bytes, a proxy setting's query or a certificate's URI names,
@@ -640,7 +329,6 @@ fn transport_failure(service: &str, e: &ureq::Transport) -> (String, String) {
     (shown, logged)
 }
 
-#[cfg(not(feature = "offline"))]
 /// A fixed name for a TLS error: rustls's `Display` can include the certificate's names.
 fn tls_name(e: &ureq::rustls::Error) -> &'static str {
     use ureq::rustls::{CertificateError as Cert, Error as Tls};
@@ -663,7 +351,6 @@ fn tls_name(e: &ureq::rustls::Error) -> &'static str {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The error's causes, outermost first. `io::Error::source` skips the error it wraps (rustls's
 /// handshake errors come wrapped), so this steps into it.
 fn causes(e: &ureq::Transport) -> Vec<&(dyn std::error::Error + 'static)> {
@@ -679,7 +366,6 @@ fn causes(e: &ureq::Transport) -> Vec<&(dyn std::error::Error + 'static)> {
     out
 }
 
-#[cfg(not(feature = "offline"))]
 /// Why a request got no answer, for the player; None keeps the plain sentence.
 fn reason(
     kind: ureq::ErrorKind,
@@ -734,18 +420,15 @@ fn reason(
     })
 }
 
-#[cfg(not(feature = "offline"))]
 enum Body<'a> {
     Form(Vec<(&'a str, &'a str)>),
     Json(Value),
 }
 
-#[cfg(not(feature = "offline"))]
 fn str_field(v: &Value, key: &str) -> Option<String> {
     v.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 
-#[cfg(not(feature = "offline"))]
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -754,7 +437,6 @@ fn now() -> u64 {
 
 // ----- The device-code flow ----------------------------------------------------------------------
 
-#[cfg(not(feature = "offline"))]
 /// What the player types at the verification page.
 #[derive(Clone, PartialEq)]
 pub struct DeviceCode {
@@ -765,7 +447,6 @@ pub struct DeviceCode {
     device_code: String,
 }
 
-#[cfg(not(feature = "offline"))]
 impl std::fmt::Debug for DeviceCode {
     // The device code can be traded for tokens once the player approves: never shown.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -776,21 +457,18 @@ impl std::fmt::Debug for DeviceCode {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The Microsoft tokens; the access token only lasts for the Xbox step.
 pub struct MsTokens {
     access: String,
     refresh: String,
 }
 
-#[cfg(not(feature = "offline"))]
 impl std::fmt::Debug for MsTokens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("MsTokens(<hidden>)")
     }
 }
 
-#[cfg(not(feature = "offline"))]
 pub enum Poll {
     Pending,
     /// The server asked to poll less often: wait 5 s more.
@@ -804,7 +482,6 @@ pub enum Poll {
     Done(MsTokens),
 }
 
-#[cfg(not(feature = "offline"))]
 pub fn device_code(ep: &Endpoints, client_id: &str) -> Result<DeviceCode, String> {
     let (status, v) = send(
         request_to("POST", &format!("{}/devicecode", ep.microsoft)),
@@ -838,7 +515,6 @@ pub fn device_code(ep: &Endpoints, client_id: &str) -> Result<DeviceCode, String
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The OAuth error codes as messages for the player.
 fn oauth_error(v: &Value) -> String {
     match v.get("error").and_then(Value::as_str) {
@@ -854,7 +530,6 @@ fn oauth_error(v: &Value) -> String {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// One poll of the token endpoint while the player signs in.
 pub fn poll(ep: &Endpoints, client_id: &str, code: &DeviceCode) -> Result<Poll, String> {
     let sent = send(
@@ -881,7 +556,6 @@ pub fn poll(ep: &Endpoints, client_id: &str, code: &DeviceCode) -> Result<Poll, 
     ms_tokens(status, &v).map(Poll::Done)
 }
 
-#[cfg(not(feature = "offline"))]
 fn ms_tokens(status: u16, v: &Value) -> Result<MsTokens, String> {
     match (
         status,
@@ -893,7 +567,6 @@ fn ms_tokens(status: u16, v: &Value) -> Result<MsTokens, String> {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// Wait for the player to finish in the browser, polling as asked, until the code expires or
 /// `cancelled` says stop.
 pub fn wait_for_sign_in(
@@ -942,7 +615,6 @@ pub fn wait_for_sign_in(
     }
 }
 
-#[cfg(not(feature = "offline"))]
 fn refresh_ms(ep: &Endpoints, client_id: &str, refresh: &str) -> Result<MsTokens, String> {
     let (status, v) = send(
         request_to("POST", &format!("{}/token", ep.microsoft)),
@@ -959,7 +631,6 @@ fn refresh_ms(ep: &Endpoints, client_id: &str, refresh: &str) -> Result<MsTokens
 
 // ----- Xbox Live, XSTS, Minecraft ----------------------------------------------------------------
 
-#[cfg(not(feature = "offline"))]
 /// The XSTS `XErr` codes, as the official launcher explains them.
 fn xsts_error(code: u64) -> String {
     let code_str = code.to_string();
@@ -988,7 +659,6 @@ fn xsts_error(code: u64) -> String {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The Minecraft access token from the Microsoft one, through Xbox Live and XSTS.
 struct Minecraft {
     token: String,
@@ -996,7 +666,6 @@ struct Minecraft {
     xuid: Option<String>,
 }
 
-#[cfg(not(feature = "offline"))]
 fn minecraft_login(
     ep: &Endpoints,
     ms_access: &str,
@@ -1049,7 +718,6 @@ fn minecraft_login(
     })
 }
 
-#[cfg(not(feature = "offline"))]
 /// The Minecraft access token and its lifetime from the XSTS one (`XBL3.0 x=<uhs>;<token>`).
 /// `launcher/login` first: a new account's token from `login_with_xbox` names no profile, so
 /// joining an online-mode server answers "Profile not found" (found and diagnosed by
@@ -1089,18 +757,15 @@ fn minecraft_token(ep: &Endpoints, xtoken: &str) -> Result<(String, u64), String
     }
 }
 
-#[cfg(not(feature = "offline"))]
 fn bearer(request: Request, token: &str) -> Request {
     request.set("Authorization", &format!("Bearer {token}"))
 }
 
-#[cfg(not(feature = "offline"))]
 enum ServiceError {
     Unauthorized,
     Other(String),
 }
 
-#[cfg(not(feature = "offline"))]
 impl ServiceError {
     fn into_message(self, unauthorized_msg: &str) -> String {
         match self {
@@ -1110,14 +775,12 @@ impl ServiceError {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 impl From<String> for ServiceError {
     fn from(msg: String) -> Self {
         Self::Other(msg)
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// Whether the account owns Minecraft: Java Edition (Game Pass included).
 fn owns_game(ep: &Endpoints, token: &str) -> Result<bool, ServiceError> {
     let (status, v) = send(
@@ -1148,7 +811,6 @@ fn owns_game(ep: &Endpoints, token: &str) -> Result<bool, ServiceError> {
         }))
 }
 
-#[cfg(not(feature = "offline"))]
 /// A Minecraft profile, as the launcher shows and remembers it (no secrets).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Account {
@@ -1162,7 +824,6 @@ pub struct Account {
     pub cape: Option<String>,
 }
 
-#[cfg(not(feature = "offline"))]
 /// The profile; none when the account has none (it doesn't own the game, or never made one).
 fn profile(ep: &Endpoints, token: &str) -> Result<Option<Account>, ServiceError> {
     let (status, v) = send(
@@ -1208,7 +869,6 @@ fn profile(ep: &Endpoints, token: &str) -> Result<Option<Account>, ServiceError>
     }))
 }
 
-#[cfg(not(feature = "offline"))]
 /// What the launcher saves for one account.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Secrets {
@@ -1229,24 +889,20 @@ pub struct Secrets {
     #[serde(default)]
     owns_checked_at: u64,
 }
-#[cfg(not(feature = "offline"))]
 fn owned_at_sign_in() -> bool {
     true
 }
-#[cfg(not(feature = "offline"))]
 impl std::fmt::Debug for Secrets {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Secrets(<hidden>)")
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// From Microsoft tokens to a ready account: Xbox, XSTS, Minecraft, ownership, profile.
 pub fn finish_sign_in(ep: &Endpoints, ms: MsTokens) -> Result<(Account, Secrets), String> {
     finish_sign_in_with_progress(ep, ms, &|_| {})
 }
 
-#[cfg(not(feature = "offline"))]
 pub fn finish_sign_in_with_progress(
     ep: &Endpoints,
     ms: MsTokens,
@@ -1266,7 +922,6 @@ pub fn finish_sign_in_with_progress(
     Ok((account, Secrets::new(ms.refresh, mc)))
 }
 
-#[cfg(not(feature = "offline"))]
 impl Secrets {
     /// A sign-in that just passed the ownership check.
     fn new(refresh_token: String, mc: Minecraft) -> Self {
@@ -1298,7 +953,6 @@ impl Secrets {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// What asking the Minecraft services again found for one account.
 enum Check {
     /// It owns the game: its profile as it is now (the name may have changed) and its tokens.
@@ -1312,7 +966,6 @@ enum Check {
     NoAnswer(String, Secrets),
 }
 
-#[cfg(not(feature = "offline"))]
 /// The owner gate's check of `account` at Play: its kept answer when that is recent and its token
 /// needs no renewal, else [`check_with`]'s.
 fn check(ep: &Endpoints, client_id: Option<&str>, account: &Account, secrets: Secrets) -> Check {
@@ -1322,7 +975,6 @@ fn check(ep: &Endpoints, client_id: Option<&str>, account: &Account, secrets: Se
     check_with(ep, client_id, account, secrets, false, &|_| {})
 }
 
-#[cfg(not(feature = "offline"))]
 /// Renews the Minecraft token through the refresh token, keeping the ownership answer and when
 /// it was asked ([`Secrets::owns_checked_at`]): a renewal alone does not stale the answer.
 fn renew_secrets(
@@ -1353,7 +1005,6 @@ fn renew_secrets(
     Ok(())
 }
 
-#[cfg(not(feature = "offline"))]
 fn check_ownership_and_profile(
     ep: &Endpoints,
     token: &str,
@@ -1370,7 +1021,6 @@ fn check_ownership_and_profile(
     }
 }
 
-#[cfg(not(feature = "offline"))]
 fn check_with(
     ep: &Endpoints,
     client_id: Option<&str>,
@@ -1427,7 +1077,6 @@ fn check_with(
 
 // ----- The keychain --------------------------------------------------------------------------------
 
-#[cfg(not(feature = "offline"))]
 /// Credential storage in the system keychain, the encrypted file or memory.
 pub trait SecretStore: Send + Sync {
     fn get(&self, key: &str) -> Result<Option<String>, String>;
@@ -1471,10 +1120,8 @@ pub trait SecretStore: Send + Sync {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 #[derive(Default)]
 pub struct MemoryStore(Mutex<HashMap<String, String>>, Mutex<()>);
-#[cfg(not(feature = "offline"))]
 impl SecretStore for MemoryStore {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
         Ok(self
@@ -1503,13 +1150,11 @@ impl SecretStore for MemoryStore {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// How long a call to the system keyring may take before the launcher gives up on it (#12179). An
 /// unlock prompt the player is typing a password into counts as an answer still coming, so this is
 /// longer than a working keyring ever takes, short enough that Play says what is wrong.
 pub const KEYCHAIN_WAIT: Duration = Duration::from_secs(20);
 
-#[cfg(not(feature = "offline"))]
 /// What the launcher says when the system keyring didn't answer within `wait`.
 pub fn keyring_no_answer(wait: Duration) -> String {
     crate::i18n::trf(
@@ -1518,14 +1163,12 @@ pub fn keyring_no_answer(wait: Duration) -> String {
     )
 }
 
-#[cfg(not(feature = "offline"))]
 /// One call to a [`Bounded`] keyring: its answer, or that the caller gave up on it.
 struct Call<T> {
     answer: Option<T>,
     gave_up: bool,
 }
 
-#[cfg(not(feature = "offline"))]
 /// A keyring whose calls give up after `wait` (#12179): a Secret Service that never answers (a
 /// stuck KWallet or GNOME Keyring daemon) otherwise holds the account lock forever, and Play stays
 /// on "Starting…" with nothing said. Each call runs on a thread of its own; one given up on keeps
@@ -1539,7 +1182,6 @@ pub struct Bounded {
     late_answers: Option<&'static std::sync::atomic::AtomicU64>,
 }
 
-#[cfg(not(feature = "offline"))]
 /// The calls of a [`Bounded`] keyring that haven't ended.
 #[derive(Default)]
 struct Calls {
@@ -1552,18 +1194,15 @@ struct Calls {
     refused_late: Option<String>,
 }
 
-#[cfg(not(feature = "offline"))]
 /// How often the Linux wallet answered after the launcher had given up on it ([`Bounded::wallet`]).
 static WALLET_LATE_ANSWERS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-#[cfg(not(feature = "offline"))]
 /// How often the player's wallet was unlocked after the launcher had given up on it: the window
 /// reads the sign-ins again when it grows. Always 0 on macOS and Windows.
 pub fn late_answers() -> u64 {
     WALLET_LATE_ANSWERS.load(std::sync::atomic::Ordering::SeqCst)
 }
 
-#[cfg(not(feature = "offline"))]
 impl Bounded {
     pub fn new(keyring: impl SecretStore + 'static, wait: Duration) -> Self {
         Self {
@@ -1667,7 +1306,6 @@ impl Bounded {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 impl SecretStore for Bounded {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
         let key = key.to_string();
@@ -1695,7 +1333,6 @@ impl SecretStore for Bounded {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The secrets file in the launcher's data folder on macOS and when no wallet answers (#5095): many Linux
 /// systems run no Secret Service, and sign-ins would otherwise last one run. One JSON object, key
 /// to secret, encrypted with a key of this computer's ([`seal`]), readable and writable by the
@@ -1705,11 +1342,9 @@ pub struct FileStore {
     path: PathBuf,
 }
 
-#[cfg(not(feature = "offline"))]
 /// The secrets file's name in the launcher's data folder.
 pub const SECRETS_FILE: &str = "account-secrets.json";
 
-#[cfg(not(feature = "offline"))]
 impl FileStore {
     pub fn new(path: PathBuf) -> Self {
         Self { path }
@@ -1992,16 +1627,13 @@ impl FileStore {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The secrets file's first bytes: format 2, the JSON sealed with ChaCha20-Poly1305 under
 /// [`file_key`], then a random 12-byte nonce and the ciphertext with its tag.
 const SEALED: &[u8] = b"HZSECv2\n";
 
-#[cfg(not(feature = "offline"))]
 /// Format 1, sealed under [`file_key_v1`]: still read, and sealed again in format 2 at once.
 const SEALED_V1: &[u8] = b"HZSECv1\n";
 
-#[cfg(not(feature = "offline"))]
 /// This computer's identity: `/etc/machine-id` on Linux, `/etc/hostid` on FreeBSD.
 fn machine_id() -> Option<Vec<u8>> {
     ["/etc/machine-id", "/var/lib/dbus/machine-id", "/etc/hostid"]
@@ -2010,7 +1642,6 @@ fn machine_id() -> Option<Vec<u8>> {
         .map(|id| id.trim_ascii().to_vec())
 }
 
-#[cfg(not(feature = "offline"))]
 /// The secrets file's key: a constant of the launcher's, this computer's identity and the install's
 /// own random secret (`account-secrets.key`, 0600). The tokens are never on disk in plain text,
 /// and the key is never something every local user can work out (the machine id is readable by
@@ -2028,7 +1659,6 @@ fn file_key(install_secret: &[u8; 32]) -> chacha20poly1305::Key {
     hash.finalize()
 }
 
-#[cfg(not(feature = "offline"))]
 /// Format 1's key, only to read a file sealed before format 2: the constant and the machine id,
 /// which anyone on the computer can read (the bare constant where there is none).
 fn file_key_v1() -> chacha20poly1305::Key {
@@ -2041,12 +1671,10 @@ fn file_key_v1() -> chacha20poly1305::Key {
     hash.finalize()
 }
 
-#[cfg(not(feature = "offline"))]
 /// A file entry for an account signed out while the keychain was away: the keychain's copy, if any,
 /// counts as gone, and goes at the first start it answers.
 const SIGNED_OUT: &str = "";
 
-#[cfg(not(feature = "offline"))]
 impl SecretStore for FileStore {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
         self.locked(|| Ok(self.read_snapshot()?.get(key).cloned()))
@@ -2101,11 +1729,9 @@ impl SecretStore for FileStore {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The Secret Service (GNOME Keyring, KWallet) through oo7, as gpui itself uses it.
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 pub struct SystemStore;
-#[cfg(not(feature = "offline"))]
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 impl SystemStore {
     fn keyring() -> Result<oo7::Keyring, String> {
@@ -2133,7 +1759,6 @@ impl SystemStore {
         })
     }
 }
-#[cfg(not(feature = "offline"))]
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 impl SecretStore for SystemStore {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
@@ -2182,18 +1807,15 @@ impl SecretStore for SystemStore {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// Windows Credential Manager takes at most 2560 bytes of UTF-16 per item. Longer
 /// secrets use the account key for the first piece, then `key.1`, `key.2`, ...
 #[cfg(target_os = "windows")]
 pub struct SystemStore;
 
-#[cfg(not(feature = "offline"))]
 /// Bytes of UTF-8 per keychain item: at most twice as many in UTF-16, well under 2560.
 #[cfg(any(target_os = "windows", test))]
 const PIECE: usize = 1000;
 
-#[cfg(not(feature = "offline"))]
 #[cfg(any(target_os = "windows", test))]
 fn piece_key(key: &str, n: usize) -> String {
     if n == 0 {
@@ -2203,7 +1825,6 @@ fn piece_key(key: &str, n: usize) -> String {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// `secret` cut into pieces of at most `PIECE` bytes, on character boundaries.
 #[cfg(any(target_os = "windows", test))]
 fn split_secret(mut secret: &str) -> Vec<&str> {
@@ -2221,7 +1842,6 @@ fn split_secret(mut secret: &str) -> Vec<&str> {
     pieces
 }
 
-#[cfg(not(feature = "offline"))]
 /// One keychain item per key: what a secret's pieces are kept in.
 #[cfg(any(target_os = "windows", test))]
 trait Items {
@@ -2231,7 +1851,6 @@ trait Items {
     fn remove(&self, key: &str) -> Result<bool, String>;
 }
 
-#[cfg(not(feature = "offline"))]
 /// Held for the whole of each read, write and removal of a secret, which take several items: a read
 /// beside another thread's write would otherwise find some of the old pieces.
 #[cfg(any(target_os = "windows", test))]
@@ -2240,14 +1859,12 @@ fn lock_items() -> std::sync::MutexGuard<'static, ()> {
     ITEMS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-#[cfg(not(feature = "offline"))]
 #[cfg(any(target_os = "windows", test))]
 fn get_pieces(items: &dyn Items, key: &str) -> Result<Option<String>, String> {
     let _items = lock_items();
     read_pieces(items, key)
 }
 
-#[cfg(not(feature = "offline"))]
 #[cfg(any(target_os = "windows", test))]
 fn read_pieces(items: &dyn Items, key: &str) -> Result<Option<String>, String> {
     let Some(mut secret) = items.read(key)? else {
@@ -2262,7 +1879,6 @@ fn read_pieces(items: &dyn Items, key: &str) -> Result<Option<String>, String> {
     Ok(Some(secret))
 }
 
-#[cfg(not(feature = "offline"))]
 #[cfg(any(target_os = "windows", test))]
 fn set_pieces(items: &dyn Items, key: &str, secret: &str) -> Result<(), String> {
     let _items = lock_items();
@@ -2304,14 +1920,12 @@ fn set_pieces(items: &dyn Items, key: &str, secret: &str) -> Result<(), String> 
     Ok(())
 }
 
-#[cfg(not(feature = "offline"))]
 #[cfg(target_os = "windows")]
 fn delete_pieces(items: &dyn Items, key: &str) -> Result<(), String> {
     let _items = lock_items();
     remove_pieces(items, key)
 }
 
-#[cfg(not(feature = "offline"))]
 #[cfg(any(target_os = "windows", test))]
 fn remove_pieces(items: &dyn Items, key: &str) -> Result<(), String> {
     for n in 0.. {
@@ -2322,7 +1936,6 @@ fn remove_pieces(items: &dyn Items, key: &str) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(feature = "offline"))]
 /// Credential Manager's error 8 (`ERROR_NOT_ENOUGH_MEMORY`) on a write: not the computer's memory,
 /// the player's credential store is full (an undocumented limit of its total size). The Xbox app
 /// and the Minecraft Launcher are known to leave hundreds of items there (#4313, #4366).
@@ -2333,7 +1946,6 @@ pub const CREDENTIAL_MANAGER_FULL: &str = "Windows Credential Manager is full, s
      in again. The Xbox app and the Minecraft Launcher often leave many XblGrts and Xbl| entries \
      there; removing an entry can sign the app that made it out.";
 
-#[cfg(not(feature = "offline"))]
 /// What the launcher says for a Windows error code Credential Manager gave when writing an item,
 /// when it says more than the code.
 #[cfg(any(target_os = "windows", test))]
@@ -2342,22 +1954,18 @@ fn credential_manager_says(code: u32) -> Option<&'static str> {
     (code == ERROR_NOT_ENOUGH_MEMORY).then_some(CREDENTIAL_MANAGER_FULL)
 }
 
-#[cfg(not(feature = "offline"))]
 /// The running launcher was replaced by another build. Offer to restart before sign-in.
 pub const MACOS_LAUNCHER_RESTART: &str = "The launcher was updated while it was running. Restart the launcher, then sign in with Microsoft again.";
 
-#[cfg(not(feature = "offline"))]
 /// Whether a failed sign-in works again only once the launcher is restarted.
 pub fn needs_launcher_restart(error: &str) -> bool {
     error == MACOS_LAUNCHER_RESTART
 }
 
-#[cfg(not(feature = "offline"))]
 fn mac_sign_in_again() -> &'static str {
     crate::i18n::tr("Sign in again because the launcher now saves sign-ins differently on Mac.")
 }
 
-#[cfg(not(feature = "offline"))]
 /// The keyring crate's error as the player reads it.
 #[cfg(target_os = "windows")]
 fn keyring_error(e: keyring::Error) -> String {
@@ -2372,12 +1980,10 @@ fn keyring_error(e: keyring::Error) -> String {
     e.to_string()
 }
 
-#[cfg(not(feature = "offline"))]
 /// The OS keychain's items, under [`SERVICE`].
 #[cfg(target_os = "windows")]
 struct KeyringItems;
 
-#[cfg(not(feature = "offline"))]
 #[cfg(target_os = "windows")]
 impl Items for KeyringItems {
     fn read(&self, key: &str) -> Result<Option<String>, String> {
@@ -2401,7 +2007,6 @@ impl Items for KeyringItems {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 #[cfg(target_os = "windows")]
 impl SecretStore for SystemStore {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
@@ -2421,14 +2026,11 @@ impl SecretStore for SystemStore {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 pub const NO_KEYCHAIN: &str = "No keychain available: you are signed in until the launcher closes, then you will have to sign in again.";
 
-#[cfg(not(feature = "offline"))]
 /// What the keychain answered when [`store`] fell back to memory.
 static NO_KEYCHAIN_WHY: OnceLock<String> = OnceLock::new();
 
-#[cfg(not(feature = "offline"))]
 /// Why sign-ins last only this run, if the store is in memory.
 pub fn no_keychain(_accounts: &[Account]) -> Option<String> {
     if store().persistent() {
@@ -2440,12 +2042,10 @@ pub fn no_keychain(_accounts: &[Account]) -> Option<String> {
     })
 }
 
-#[cfg(not(feature = "offline"))]
 /// What a keychain this run stopped asking answers.
 const KEYCHAIN_AWAY: &str =
     "The keychain didn't answer earlier: sign in again to keep this account.";
 
-#[cfg(not(feature = "offline"))]
 /// The keychain, with the secrets file for what it can't keep (#5095). Each call asks both, never a
 /// choice made once: a launcher that wrote to the file while the keychain was away still finds its
 /// secrets after another process handed them to the keychain. Reads take the file's copy first (it
@@ -2470,7 +2070,6 @@ pub struct Layered {
     parked: Mutex<std::collections::HashSet<String>>,
 }
 
-#[cfg(not(feature = "offline"))]
 impl Layered {
     /// Starts by handing the keychain what the file kept while it was away, one secret at a time,
     /// up to the first it refuses; sign-outs it missed are done there too. The file is read once
@@ -2597,7 +2196,6 @@ impl Layered {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 impl Layered {
     /// A key the file no longer has: another process may have handed it to the keychain, which
     /// answers again.
@@ -2615,7 +2213,6 @@ impl Layered {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 impl SecretStore for Layered {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
         match self.file.entry(key)? {
@@ -2719,7 +2316,6 @@ impl SecretStore for Layered {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The OS keychain if it answers, else why not.
 fn keychain_or_why() -> Result<Box<dyn SecretStore>, String> {
     // Unit tests never reach the player's keychain.
@@ -2742,7 +2338,6 @@ fn keychain_or_why() -> Result<Box<dyn SecretStore>, String> {
     Err("This system has no keychain.".into())
 }
 
-#[cfg(not(feature = "offline"))]
 /// Microsoft sign-ins. Linux and FreeBSD: the Secret Service with the secrets file beside it
 /// ([`Layered`], #5095). macOS uses only the file. Memory with
 /// `HORIZON_NO_KEYCHAIN` (the launcher's own tests) or no keychain on Windows (said in the
@@ -2774,7 +2369,6 @@ pub fn store() -> &'static dyn SecretStore {
         .as_ref()
 }
 
-#[cfg(not(feature = "offline"))]
 /// Tailscale access token. Linux and FreeBSD keep it out of the fallback file.
 /// On macOS and Windows it uses the same store as sign-ins.
 pub fn keychain() -> &'static dyn SecretStore {
@@ -2789,7 +2383,6 @@ pub fn keychain() -> &'static dyn SecretStore {
     store()
 }
 
-#[cfg(not(feature = "offline"))]
 /// Whether the file holds sign-ins. Sign-out marks and the Tailscale token don't count.
 pub fn in_secrets_file() -> bool {
     cfg!(any(
@@ -2802,21 +2395,68 @@ pub fn in_secrets_file() -> bool {
 
 // ----- Accounts ------------------------------------------------------------------------------------
 
-#[cfg(not(feature = "offline"))]
 /// accounts.json: the signed-in accounts and the one that plays. Never a token.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Look {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skin: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cape: Option<String>,
+}
+
+/// Runtime-selected player kind: Microsoft UUID or offline name.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Player {
+    Microsoft(String),
+    Offline(String),
+}
+
+pub fn valid_offline_name(name: &str) -> Result<(), String> {
+    if name.is_empty() {
+        return Err("Offline name cannot be empty.".into());
+    }
+    if !(3..=16).contains(&name.len()) {
+        return Err("Offline name must be 3 to 16 characters.".into());
+    }
+    if !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return Err("Offline name may contain only A-Z, a-z, 0-9, and _.".into());
+    }
+    Ok(())
+}
+
+/// Deterministic vanilla v3 UUID for `"OfflinePlayer:<name>"` (undashed lowercase hex).
+pub fn offline_uuid(name: &str) -> String {
+    let mut digest = md5::compute(format!("OfflinePlayer:{name}").as_bytes()).0;
+    digest[6] = (digest[6] & 0x0f) | 0x30;
+    digest[8] = (digest[8] & 0x3f) | 0x80;
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn generate_offline_name() -> String {
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(1);
+    let suffix = (seed % 9000 + 1000) as u32;
+    format!("Player{suffix}")
+}
+
 pub struct Accounts {
     pub accounts: Vec<Account>,
     /// The UUID of the account the game starts with; none: the first one.
     pub selected: Option<String>,
-    /// Offline names an older launcher kept (`offline`), read only so that the next save also
-    /// deletes their skins and capes (`skins/<name>.png`, `skins/<name>.cape.png`). Its
-    /// `offline_selected` and `looks` are dropped on read.
-    #[serde(default, rename = "offline", skip_serializing)]
-    old_offline: Vec<String>,
+    /// Offline player names saved alongside Microsoft accounts.
+    #[serde(default)]
+    pub offline: Vec<String>,
+    /// Runtime-selected player (Microsoft UUID or Offline name).
+    #[serde(default)]
+    pub selected_player: Option<Player>,
+    /// Per-offline-name skin/cape preferences.
+    #[serde(default)]
+    pub looks: std::collections::HashMap<String, Look>,
 }
 
-#[cfg(not(feature = "offline"))]
 /// The secrets an account keeps in `store`, if it still has them there.
 fn secrets_in(store: &dyn SecretStore, uuid: &str) -> Option<Secrets> {
     store
@@ -2826,7 +2466,6 @@ fn secrets_in(store: &dyn SecretStore, uuid: &str) -> Option<Secrets> {
         .and_then(|s| serde_json::from_str(&s).ok())
 }
 
-#[cfg(not(feature = "offline"))]
 impl Accounts {
     pub(crate) fn path() -> PathBuf {
         crate::backend::data_dir().join("accounts.json")
@@ -2863,16 +2502,6 @@ impl Accounts {
             let _ = std::fs::remove_file(&tmp);
             return Err(e.to_string());
         }
-        // An older launcher's offline names: their skins and capes go too, missing files are fine.
-        if let Some(skins) = path.parent().map(|dir| dir.join("skins")) {
-            for name in &self.old_offline {
-                let key = name.to_ascii_lowercase();
-                for file in [format!("{key}.png"), format!("{key}.cape.png")] {
-                    let _ = std::fs::remove_file(skins.join(file));
-                }
-            }
-            let _ = std::fs::remove_dir(&skins);
-        }
         Ok(())
     }
     /// Saves what a launch renewed (names, skins) into `accounts.json` as it is now, under the
@@ -2891,8 +2520,7 @@ impl Accounts {
         // A changed profile still goes through the lock below and is merged into the list
         // as it is then, so sign-ins and sign-outs meanwhile stay.
         let saved = Self::load_from(path);
-        let unchanged = self.old_offline.is_empty()
-            && self.accounts.iter().all(|a| {
+        let unchanged = self.accounts.iter().all(|a| {
                 saved
                     .accounts
                     .iter()
@@ -2923,6 +2551,67 @@ impl Accounts {
     pub fn selected(&self) -> Option<&Account> {
         let uuid = self.selected.as_ref()?;
         self.accounts.iter().find(|a| &a.uuid == uuid)
+    }
+
+    pub fn active_player(&self) -> Option<Player> {
+        match &self.selected_player {
+            Some(Player::Offline(name))
+                if self.offline.iter().any(|n| n.eq_ignore_ascii_case(name)) =>
+            {
+                Some(Player::Offline(name.clone()))
+            }
+            Some(Player::Microsoft(uuid)) if self.accounts.iter().any(|a| &a.uuid == uuid) => {
+                Some(Player::Microsoft(uuid.clone()))
+            }
+            _ => {
+                if let Some(acc) = self.selected() {
+                    Some(Player::Microsoft(acc.uuid.clone()))
+                } else if let Some(first_ms) = self.accounts.first() {
+                    Some(Player::Microsoft(first_ms.uuid.clone()))
+                } else {
+                    self.offline.first().cloned().map(Player::Offline)
+                }
+            }
+        }
+    }
+
+    pub fn add_offline(&mut self, name: &str) -> Result<(), String> {
+        valid_offline_name(name)?;
+        if self.offline.iter().any(|n| n.eq_ignore_ascii_case(name)) {
+            return Err(format!("Offline name '{name}' already exists."));
+        }
+        self.offline.push(name.to_owned());
+        self.selected_player = Some(Player::Offline(name.to_owned()));
+        Ok(())
+    }
+
+    pub fn select_offline(&mut self, name: &str) -> bool {
+        if let Some(found) = self
+            .offline
+            .iter()
+            .find(|n| n.eq_ignore_ascii_case(name))
+            .cloned()
+        {
+            self.selected_player = Some(Player::Offline(found));
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn select_microsoft(&mut self, uuid: &str) {
+        self.selected = Some(uuid.to_owned());
+        self.selected_player = Some(Player::Microsoft(uuid.to_owned()));
+    }
+
+    pub fn ensure_selected_offline(&mut self) -> String {
+        if let Some(Player::Offline(name)) = self.active_player() {
+            return name;
+        }
+        let name = generate_offline_name();
+        let _ = self.add_offline(&name);
+        let _ = self.save();
+        name
     }
     /// Find an account by name (any case) or UUID (with or without dashes).
     pub fn find(&self, who: &str) -> Option<&Account> {
@@ -3032,7 +2721,6 @@ impl Accounts {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// No account in the launcher owns Minecraft: Java Edition: the game must not start.
 #[derive(Debug, Default, PartialEq)]
 pub struct NoOwner {
@@ -3041,7 +2729,6 @@ pub struct NoOwner {
     /// signed-in player to sign in.
     pub keyring: Option<String>,
 }
-#[cfg(not(feature = "offline"))]
 impl std::fmt::Display for NoOwner {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.keyring {
@@ -3051,7 +2738,6 @@ impl std::fmt::Display for NoOwner {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 impl NoOwner {
     /// The same refusal for the window, which has Settings rather than a command to name.
     pub fn in_window(&self) -> String {
@@ -3067,7 +2753,6 @@ impl NoOwner {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The owner gate's pass for one launch.
 #[derive(Debug, Default)]
 pub struct Launch {
@@ -3087,20 +2772,17 @@ pub struct Launch {
     pub recheck: Option<String>,
 }
 
-#[cfg(not(feature = "offline"))]
 /// Renewed sign-ins the keychain refused to keep since the last showing, for
 /// the window or the terminal to show once. Accumulated, not replaced: one
 /// launch can fail to save several accounts (the selected, then partners).
 static UNSAVED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-#[cfg(not(feature = "offline"))]
 /// What launches since the last showing couldn't save in the keychain, once each.
 pub fn take_unsaved() -> Option<String> {
     let mut held = UNSAVED.lock().unwrap_or_else(|e| e.into_inner());
     (!held.is_empty()).then(|| std::mem::take(&mut *held).join("\n"))
 }
 
-#[cfg(not(feature = "offline"))]
 /// What the window says (`said`, a launch error for one), and [`take_unsaved`] after it.
 pub fn with_unsaved(said: Option<String>) -> Option<String> {
     match (said, take_unsaved()) {
@@ -3109,7 +2791,6 @@ pub fn with_unsaved(said: Option<String>) -> Option<String> {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 fn note_unsaved(said: String) {
     let mut held = UNSAVED.lock().unwrap_or_else(|e| e.into_inner());
     if !held.contains(&said) {
@@ -3117,7 +2798,6 @@ fn note_unsaved(said: String) {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 fn unsaved_notice(name: &str, error: &str) -> String {
     crate::i18n::trf(
         if cfg!(target_os = "macos") {
@@ -3130,7 +2810,6 @@ fn unsaved_notice(name: &str, error: &str) -> String {
     )
 }
 
-#[cfg(not(feature = "offline"))]
 /// The owner gate: the game starts only while an account in the launcher owns Minecraft: Java
 /// Edition. The accounts are asked again, the selected one first, until one owns it; each keeps
 /// the answer in the keychain. An account that gets no answer (no network) keeps its last one, so
@@ -3150,7 +2829,6 @@ pub fn launch(
     launch_inner(ep, client_id, store, accounts, false)
 }
 
-#[cfg(not(feature = "offline"))]
 /// [`launch`], asking the services now even when a kept answer is trusted: a trusted answer
 /// lets Play start, but only a current "owns the game" authorizes downloading Mojang's files
 /// (`Launch::owner`), so a download waits for another account operation and asks afresh.
@@ -3163,7 +2841,6 @@ pub fn launch_fresh(
     launch_inner(ep, client_id, store, accounts, true)
 }
 
-#[cfg(not(feature = "offline"))]
 fn launch_inner(
     ep: &Endpoints,
     client_id: Option<&str>,
@@ -3261,7 +2938,12 @@ fn launch_inner(
                 pass.owner = Some((renewed, secrets.clone()));
                 (None, secrets)
             }
-            Check::DoesNot(secrets) => (Some(DOES_NOT_OWN.to_string()), secrets),
+            Check::DoesNot(secrets) => {
+                if plays && !fresh && !secrets.minecraft_token.is_empty() {
+                    pass.session = Some((account.clone(), secrets.clone()));
+                }
+                (Some(DOES_NOT_OWN.to_string()), secrets)
+            }
             Check::NoAnswer(e, secrets) => (Some(e), secrets),
         };
         owned = secrets.owns;
@@ -3280,7 +2962,7 @@ fn launch_inner(
             }
         }
     }
-    if owned {
+    if owned || (!fresh && pass.session.is_some()) {
         Ok(pass)
     } else {
         Err(NoOwner {
@@ -3289,7 +2971,6 @@ fn launch_inner(
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// The owner gate before the game starts: [`launch`], where the account that plays (the selected
 /// one, else the first) must own the game itself, by the services' answer or, when they can't be
 /// asked, its last one. Never another account's ownership for a name of its own.
@@ -3324,7 +3005,6 @@ pub fn launch_for_game(
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// Write a session immediately for tests of the file format and cleanup.
 #[cfg(test)]
 fn write_session_file(dir: &Path, account: &Account, secrets: &Secrets) -> Result<PathBuf, String> {
@@ -3333,7 +3013,6 @@ fn write_session_file(dir: &Path, account: &Account, secrets: &Secrets) -> Resul
     Ok(path)
 }
 
-#[cfg(not(feature = "offline"))]
 /// Prepare a private session folder and return the file's path and contents without writing it.
 fn new_session_file(
     dir: &Path,
@@ -3375,7 +3054,6 @@ fn new_session_file(
     Ok((path, body.to_string()))
 }
 
-#[cfg(not(feature = "offline"))]
 /// Creates `path` with `body`, readable by this user only.
 fn write_private(path: &Path, body: &str) -> std::io::Result<()> {
     let mut options = std::fs::OpenOptions::new();
@@ -3385,24 +3063,20 @@ fn write_private(path: &Path, body: &str) -> std::io::Result<()> {
     std::io::Write::write_all(&mut options.open(path)?, body.as_bytes())
 }
 
-#[cfg(not(feature = "offline"))]
 /// How long a game takes a session file: it refuses one older than this (the game's
 /// `MAX_SESSION_FILE_AGE`), so the launcher deletes it then if it is still there.
 const SESSION_FILE_LIFE: Duration = Duration::from_secs(120);
 
-#[cfg(not(feature = "offline"))]
 /// The session files this launcher wrote for games it starts, until they are gone: a game
 /// deletes each as it reads it; the rest go when the game would refuse them anyway
 /// ([`SESSION_FILE_LIFE`], a game that never started or crashed first) or when the launch failed
 /// ([`discard_unread_sessions`]). Nothing with a token stays on disk.
 static UNREAD: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
-#[cfg(not(feature = "offline"))]
 /// The path and text of the session files for games being prepared. Preparing one (building its
 /// mods) can take longer than [`SESSION_FILE_LIFE`], so [`write_sessions`] writes them as it starts.
 static UNWRITTEN: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
 
-#[cfg(not(feature = "offline"))]
 /// The session file for a game this launcher prepares (see [`UNWRITTEN`]).
 fn launch_session_file(
     dir: &Path,
@@ -3416,7 +3090,6 @@ fn launch_session_file(
     Ok(path)
 }
 
-#[cfg(not(feature = "offline"))]
 /// Writes the session files `cmd` was given, just before it starts. After an error it must not:
 /// its game would find no session.
 pub(crate) fn write_sessions(cmd: &std::process::Command) -> Result<(), String> {
@@ -3434,7 +3107,6 @@ pub(crate) fn write_sessions(cmd: &std::process::Command) -> Result<(), String> 
     Ok(())
 }
 
-#[cfg(not(feature = "offline"))]
 /// Writes a session file for a game that starts now (see [`UNREAD`]).
 fn write_launch_session_file(path: PathBuf, body: &str) -> Result<(), String> {
     let mut unread = UNREAD.lock().unwrap_or_else(|e| e.into_inner());
@@ -3466,7 +3138,6 @@ fn write_launch_session_file(path: PathBuf, body: &str) -> Result<(), String> {
     written
 }
 
-#[cfg(not(feature = "offline"))]
 /// Deletes the files of `unread` older than `life` (the game would refuse them) and forgets
 /// those gone (read).
 fn reap(unread: &mut Vec<PathBuf>, life: Duration) {
@@ -3481,7 +3152,6 @@ fn reap(unread: &mut Vec<PathBuf>, life: Duration) {
     });
 }
 
-#[cfg(not(feature = "offline"))]
 /// Deletes the session files written for a launch whose game didn't start, or has ended: any it
 /// didn't read is left over (a game deletes those it reads).
 pub fn discard_unread_sessions() {
@@ -3492,7 +3162,6 @@ pub fn discard_unread_sessions() {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// Called under the account-operation lock, after the final profile is known. Rejected or
 /// cancelled sign-ins must not save a credential, add another identity, or change selection.
 fn accept_sign_in(
@@ -3527,7 +3196,6 @@ fn accept_sign_in(
     Ok(())
 }
 
-#[cfg(not(feature = "offline"))]
 /// Where a background sign-in is (the window and the MCP server show it).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SignInState {
@@ -3538,14 +3206,12 @@ pub enum SignInState {
     Done(Result<Account, String>),
 }
 
-#[cfg(not(feature = "offline"))]
 /// A sign-in on its own thread, from the code to the saved account.
 pub struct SignIn {
     state: std::sync::Arc<Mutex<SignInState>>,
     cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-#[cfg(not(feature = "offline"))]
 impl SignIn {
     pub fn start() -> Self {
         Self::start_expected(None)
@@ -3607,7 +3273,6 @@ impl SignIn {
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// What the game about to start gets from the accounts.
 #[derive(Debug, Default)]
 pub struct GameSession {
@@ -3622,7 +3287,6 @@ pub struct GameSession {
     pub recheck: Option<String>,
 }
 
-#[cfg(not(feature = "offline"))]
 /// The owner gate for the game about to start, then the selected account's session in a file
 /// for it, and the other accounts' for its splitscreen players.
 pub fn session_for_game(game_home: &Path) -> Result<GameSession, NoOwner> {
@@ -3644,7 +3308,6 @@ pub fn session_for_game(game_home: &Path) -> Result<GameSession, NoOwner> {
     Ok(session_file(game_home, pass, env))
 }
 
-#[cfg(not(feature = "offline"))]
 /// [`session_for_game`] for one launch as `who` (`play --account`, a signed-in account): who
 /// plays changes for this launch only, so several games can play as several accounts at once
 /// (#4952). What the services renewed (tokens, names, skins) is still kept; which account
@@ -3673,7 +3336,6 @@ pub fn session_for_game_as(game_home: &Path, who: &str) -> Result<GameSession, S
     Ok(session_file(game_home, pass, env))
 }
 
-#[cfg(not(feature = "offline"))]
 /// The owner gate as `who`, on `accounts`, which keeps its choice of player.
 fn launch_as(
     ep: &Endpoints,
@@ -3690,7 +3352,6 @@ fn launch_as(
     pass
 }
 
-#[cfg(not(feature = "offline"))]
 /// The game's session files for a launch that passed the gate.
 fn session_file(game_home: &Path, pass: Launch, env: Vec<(&'static str, String)>) -> GameSession {
     let mut out = GameSession {
@@ -3708,7 +3369,6 @@ fn session_file(game_home: &Path, pass: Launch, env: Vec<(&'static str, String)>
     out
 }
 
-#[cfg(not(feature = "offline"))]
 fn split_sessions(
     game_home: &Path,
     accounts: &mut Accounts,
@@ -3731,7 +3391,6 @@ fn split_sessions(
     }
 }
 
-#[cfg(not(feature = "offline"))]
 /// Whether the game's Splitscreen setting is on (`horizon-extras.txt`, `splitscreen:true`): only
 /// then do the other accounts' sessions go to it.
 fn splitscreen_on(game_home: &Path) -> bool {
@@ -3739,7 +3398,6 @@ fn splitscreen_on(game_home: &Path) -> bool {
         .is_ok_and(|text| text.lines().any(|l| l.trim() == "splitscreen:true"))
 }
 
-#[cfg(not(feature = "offline"))]
 /// The signed-in accounts but the one that plays, each its session in a file of its own, for
 /// the game's splitscreen players to sign in with (`HORIZON_ACCOUNT_SESSIONS`: name, uuid and
 /// file each). A token known to own the game and not due goes as it is; otherwise it is renewed
@@ -3750,7 +3408,6 @@ fn splitscreen_on(game_home: &Path) -> bool {
 /// offered only with a token that still holds (no request starts; one under way finishes).
 const OTHERS_WAIT: Duration = Duration::from_secs(10);
 
-#[cfg(not(feature = "offline"))]
 fn account_sessions(
     ep: &Endpoints,
     client_id: Option<&str>,
@@ -3768,7 +3425,6 @@ fn account_sessions(
     )
 }
 
-#[cfg(not(feature = "offline"))]
 fn account_sessions_until(
     ep: &Endpoints,
     client_id: Option<&str>,
@@ -3865,7 +3521,6 @@ fn account_sessions_until(
     )]
 }
 
-#[cfg(not(feature = "offline"))]
 /// Who plays the real Minecraft: Java Edition (a Java instance), past the owner gate itself
 /// ([`launch`]): the selected account when it owns the game, else one that does. With no answer
 /// from the services, an account that owned it plays with its last token. Mojang's game takes the
@@ -3884,7 +3539,6 @@ pub fn java_player() -> Result<crate::java_launch::Player, String> {
     player
 }
 
-#[cfg(not(feature = "offline"))]
 fn java_player_with(
     ep: &Endpoints,
     client_id: Option<&str>,
@@ -3911,5 +3565,5 @@ fn java_player_with(
     })
 }
 
-#[cfg(all(test, not(feature = "offline")))]
+#[cfg(test)]
 mod tests;

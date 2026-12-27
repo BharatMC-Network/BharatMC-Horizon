@@ -699,7 +699,6 @@ pub(crate) enum PlayPress {
 
 /// Account state uses the same semantic colors as the launcher's other notices. Keep a
 /// distinct icon and the full label so color is never the only way to recognize a state.
-#[cfg(not(feature = "offline"))]
 pub(crate) fn account_status_line(
     status: Option<&account::session::Status>,
     progress: Option<&str>,
@@ -733,7 +732,6 @@ pub(crate) fn account_status_line(
 
 /// Polling must handle each sign-in transition once. Replaying a completed sign-in
 /// restarts every account's status worker and leaves the UI perpetually checking.
-#[cfg(not(feature = "offline"))]
 pub(crate) fn sign_in_change(
     shown: &mut Option<SignInState>,
     next: SignInState,
@@ -763,6 +761,23 @@ pub(crate) fn play_label(press: PlayPress, owner: Option<bool>) -> &'static str 
         (PlayPress::PrepareThenPlay, _) => "Prepare & play",
         (PlayPress::Nothing, Some(false)) => "Sign in to play",
         _ => "Play",
+    }
+}
+
+/// Hybrid runtime label: when an offline player is active, the primary CTA always reads
+/// "Play" (or "Prepare & play"), never "Sign in to play".
+pub(crate) fn play_label_for_player(
+    press: PlayPress,
+    owner: Option<bool>,
+    has_offline_player: bool,
+) -> &'static str {
+    if has_offline_player {
+        match press {
+            PlayPress::PrepareThenPlay => "Prepare & play",
+            _ => "Play",
+        }
+    } else {
+        play_label(press, owner)
     }
 }
 

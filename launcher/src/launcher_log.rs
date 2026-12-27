@@ -30,13 +30,6 @@ pub(crate) fn learn(accounts: &Accounts) {
     if let Some(lock) = SCRUBBER.get() {
         let mut scrubber = lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut known = std::mem::take(&mut *scrubber);
-        #[cfg(feature = "offline")]
-        for name in &accounts.names {
-            if !known.knows(name) {
-                known = known.term(name.as_str());
-            }
-        }
-        #[cfg(not(feature = "offline"))]
         for account in &accounts.accounts {
             if !known.knows(&account.name) {
                 known = known.term(account.name.as_str());

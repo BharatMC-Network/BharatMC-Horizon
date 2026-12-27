@@ -67,19 +67,16 @@ pub enum Msg {
     /// Whether an account in the launcher owned the game at its last check (the owner gate).
     Owner(bool),
     /// Credential-free result from a background account operation.
-    #[cfg(not(feature = "offline"))]
     AccountStatus(String, u64, crate::account::session::Status),
     /// Like [`Msg::AccountStatus`], and the job saved a changed profile name or skin to
     /// accounts.json, or an explicit Refresh asked to reconcile it, so the window reloads its
     /// account list and profile heads.
-    #[cfg(not(feature = "offline"))]
     AccountRefreshed(String, u64, crate::account::session::Status),
-    #[cfg(not(feature = "offline"))]
     AccountProgress(String, u64, crate::account::session::Phase),
     AccountHead(String, Option<String>, Option<Vec<[u8; 4]>>, bool),
     AccountRemoved(String, u64, Result<bool, String>),
     /// The storage action's notice and a fresh status for the same sign-in.
-    #[cfg(all(target_os = "linux", not(feature = "offline")))]
+    #[cfg(target_os = "linux")]
     AccountStorage(String, u64, String, crate::account::session::Status),
     JarConsent {
         jars: Vec<horizon_platform::mod_package::manifest::JarRef>,

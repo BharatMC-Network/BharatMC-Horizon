@@ -586,12 +586,6 @@ impl Launcher {
     /// The friends let in, as chips with their face (the first is an operator), then a field to add one.
     fn create_friends(&mut self, friends: &[String], cx: &mut Context<Self>) -> Div {
         let t = self.theme;
-        #[cfg(feature = "offline")]
-        let own = self
-            .accounts
-            .selected()
-            .map(|a| (a.name.clone(), account::offline_uuid_undashed(&a.name)));
-        #[cfg(not(feature = "offline"))]
         let own = self
             .accounts
             .selected()

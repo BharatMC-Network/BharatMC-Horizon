@@ -29,12 +29,6 @@ impl Launcher {
         }
         // A signed-in account shows its face (its skin, else its UUID's default).
         let (name, how) = self.who_plays();
-        #[cfg(feature = "offline")]
-        let face = self
-            .accounts
-            .selected()
-            .map(|a| account::offline_uuid_undashed(&a.name));
-        #[cfg(not(feature = "offline"))]
         let face = self.accounts.selected().map(|a| a.uuid.clone());
         let picture = match face {
             Some(uuid) => (self.profile_heads)

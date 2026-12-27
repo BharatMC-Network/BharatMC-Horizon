@@ -8,21 +8,6 @@ use super::*;
 use crate::glass_ui::{self as ui, white, Tone};
 use horizon_theme::glass::{ink, radius};
 
-#[cfg(feature = "offline")]
-impl Launcher {
-    pub(super) fn glass_account(&mut self, _cx: &mut Context<Self>) -> Div {
-        let name = self.accounts.selected_name().unwrap_or("Player").to_owned();
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .p(px(20.))
-            .child(ui::text(18., FontWeight::SEMIBOLD, 1.0).child(name))
-            .child(ui::text(14., FontWeight::NORMAL, 0.65).child("Offline account"))
-    }
-}
-
-#[cfg(not(feature = "offline"))]
 impl Launcher {
     pub(super) fn glass_account(&mut self, cx: &mut Context<Self>) -> Div {
         let wide = self.window_width >= crate::glass_home::WIDE;

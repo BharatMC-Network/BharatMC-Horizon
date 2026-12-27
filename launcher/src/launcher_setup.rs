@@ -297,28 +297,18 @@ impl Launcher {
             palette_leaving: None,
             toast_seen: None,
             accounts: Accounts::load(),
-            #[cfg(all(target_os = "linux", not(feature = "offline")))]
+            #[cfg(target_os = "linux")]
             storage_note: None,
-            #[cfg(not(feature = "offline"))]
             auth_status: HashMap::new(),
-            #[cfg(not(feature = "offline"))]
             auth_progress: HashMap::new(),
             profile_heads: profile_heads::Heads::default(),
-            #[cfg(not(feature = "offline"))]
             auth_checked: None,
-            #[cfg(not(feature = "offline"))]
             sign_in_target: None,
-            #[cfg(not(feature = "offline"))]
             sign_in_restart_failed: None,
-            #[cfg(not(feature = "offline"))]
             auth_busy: HashMap::new(),
-            #[cfg(not(feature = "offline"))]
             auth_next: 0,
-            #[cfg(not(feature = "offline"))]
             pending_recheck: None,
-            #[cfg(not(feature = "offline"))]
             sign_in: None,
-            #[cfg(not(feature = "offline"))]
             sign_in_state: None,
             keychain: None,
             owner: None,
@@ -429,7 +419,6 @@ impl Launcher {
                 }
             });
             this.load_profile_heads();
-            #[cfg(not(feature = "offline"))]
             this.load_auth_statuses(true);
             this.held_preview_from_env();
             this.check_held();
@@ -554,7 +543,6 @@ impl Launcher {
         self.accounts = Accounts::load();
         // Each check reads the keychain (a prompt on macOS): page switches check every account
         // at most once a minute, and an account added meanwhile at once.
-        #[cfg(not(feature = "offline"))]
         if self
             .auth_checked
             .is_none_or(|t| t.elapsed() >= Duration::from_secs(60))
@@ -763,7 +751,6 @@ impl Launcher {
 
     /// Why the launcher couldn't restart: under Update, and under a sign-in that waits for it.
     pub(crate) fn launcher_restart_failed(&mut self, why: String) {
-        #[cfg(not(feature = "offline"))]
         if self.sign_in_needs_restart() {
             self.sign_in_restart_failed = Some(why.clone());
         }

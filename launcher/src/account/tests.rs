@@ -4378,4 +4378,32 @@ mod mac_file {
         assert_eq!(session.1.minecraft_token, "new");
         remove_secrets_dir(&path);
     }
+
+    #[test]
+    fn notch_offline_uuid_matches_vanilla() {
+        assert_eq!(offline_uuid("Notch"), "b50ad385829d3141a2167e7d7539ba7f");
+    }
+
+    #[test]
+    fn hybrid_accounts_round_trip() {
+        let dir = crate::test_lock::dir("hybrid-accounts");
+        let path = dir.join("accounts.json");
+        let mut accounts = Accounts::default();
+        accounts.accounts.push(notch());
+        accounts.add_offline("Alex_01").unwrap();
+        assert_eq!(
+            accounts.active_player(),
+            Some(Player::Offline("Alex_01".into()))
+        );
+        accounts.save_to(&path).unwrap();
+
+        let loaded = Accounts::load_from(&path);
+        assert_eq!(loaded.accounts.len(), 1);
+        assert_eq!(loaded.offline, vec!["Alex_01"]);
+        assert_eq!(
+            loaded.active_player(),
+            Some(Player::Offline("Alex_01".into()))
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -1549,13 +1549,9 @@ impl Lan {
     /// (`lod_net`): their requests are answered on their connections' threads.
     pub fn start_far(
         sync: Arc<data::SyncData>,
-        #[allow(unused_mut)] mut config: NetConfig,
+        config: NetConfig,
         far: Option<crate::lod_net::Front>,
     ) -> io::Result<Self> {
-        #[cfg(feature = "offline")]
-        {
-            config.online = None;
-        }
         let (tx, events) = event_channel();
         let (listen, port, announce) = (config.listen, config.port, config.announce);
         let hide_online_players = config.hide_online_players;
