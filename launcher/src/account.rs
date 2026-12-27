@@ -3871,6 +3871,5 @@ fn java_player_with(
     })
 }
 
-
 #[cfg(all(test, not(feature = "offline")))]
 mod tests;
