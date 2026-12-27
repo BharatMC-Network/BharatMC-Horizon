@@ -59,7 +59,7 @@ jobs:
             .
             launcher
       - run: |
-          cargo test --manifest-path launcher/Cargo.toml --features offline
+          cargo test --manifest-path launcher/Cargo.toml --features offline,bundle
           cargo test -p horizon-release-sign
 
   build:
@@ -189,7 +189,6 @@ jobs:
 
   server-gate:
     name: server gate
-    needs: [build]
     if: github.ref != 'refs/tags/resources'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -203,14 +202,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: offline
+          shared-key: offline-server
           save-if: "true"
           workspaces: |
             .
             launcher
       - name: Build server & run offline UUID/name tests
         run: |
-          cargo build --profile fast -p horizon-game --no-default-features --features offline
+          cargo build -p horizon-game --no-default-features --features offline
           cargo test -p horizon-protocol --lib offline_uuid
           cargo test -p horizon-client --lib --features offline offline_name
       - name: Fetch 26.4.1 resources & run dedicated server status ping gate
@@ -226,7 +225,7 @@ jobs:
           fi
           printf "eula=true\n" > scratch_srv/eula.txt
           printf "online-mode=false\nserver-port=25566\n" > scratch_srv/server.properties
-          client="$PWD/target/fast/horizon-client"
+          client="$PWD/target/debug/horizon-client"
           (cd scratch_srv && "$client" --resources "$res" --dedicated --nogui --port 25566 > srv.log 2>&1) &
           srv_pid=$!
           trap 'kill $srv_pid 2>/dev/null || true' EXIT
@@ -349,7 +348,7 @@ jobs:
           tag="offline-${GITHUB_SHA::7}"
           bash tools/ci/sign_release.sh "$tag" dist/horizon-offline-windows-x64.zip dist/horizon-offline-linux-x64.tar.zst
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
-      - name: Create draft pre-release
+      - name: Publish pre-release & assert anonymous reachability
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -361,8 +360,12 @@ jobs:
             dist/horizon-offline-linux-x64.tar.zst \
             dist/SHA256SUMS \
             dist/SHA256SUMS.sig \
-            --draft --prerelease --title "Offline build $RELEASE_TAG" --notes "Automated offline draft pre-release."
+            --prerelease --title "Offline build $RELEASE_TAG" --notes "Automated offline pre-release."
           gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'
+          gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,isLatest --jq 'if (.isDraft != false or .isPrerelease != true or .isLatest != false) then error("Release must be published pre-release and not Latest") else . end'
+          code=$(curl -sL -o /dev/null -w '%{http_code}' -H 'Authorization:' \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/horizon-offline-windows-x64.zip")
+          test "$code" = "200" || { echo "build release exe zip is not publicly reachable: $code"; exit 1; }
 
   matrix:
     name: matrix ${{ matrix.os }} [${{ matrix.features || 'default' }}]
@@ -501,15 +504,27 @@ jobs:
           ./target/release/horizon-prepare --prepare --minecraft-dir "$PWD/mc_dir" --server-jar "$PWD/mc_dir/versions/26.4.1/server.jar" --root "$PWD" --output "$PWD/res_26_4_1" --complete
           ./target/release/horizon-prepare --check --root "$PWD" --output "$PWD/res_26_4_1"
           tar --zstd -cf out/26.4.1.tar.zst -C "$PWD/res_26_4_1" .
-          sha=$(sha256sum out/26.4.1.tar.zst | awk '{print $1}')
-          size=$(stat -c%s out/26.4.1.tar.zst)
-          printf '{"url":"https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst","sha256":"%s","size":%s}\n' "$sha" "$size" > out/26.4.1.json
-      - name: Upload to resources release
+          python3 tools/bundle_index.py \
+            --version 26.4.1 \
+            --archive out/26.4.1.tar.zst \
+            --index out/26.4.1.json \
+            --url "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst"
+          python3 tools/bundle_index.py \
+            --check \
+            --version 26.4.1 \
+            --archive out/26.4.1.tar.zst \
+            --index out/26.4.1.json \
+            --url "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources/26.4.1.tar.zst"
+      - name: Upload to resources release & assert anonymous reachability
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view resources >/dev/null 2>&1; then
             gh release upload resources out/26.4.1.tar.zst out/26.4.1.json --clobber
+            gh release edit resources --draft=false --prerelease
           else
-            gh release create resources out/26.4.1.tar.zst out/26.4.1.json --title "26.4.1 Resources" --notes "Prebuilt 26.4.1 resource bundle."
+            gh release create resources out/26.4.1.tar.zst out/26.4.1.json --prerelease --title "26.4.1 Resources" --notes "Prebuilt 26.4.1 resource bundle."
           fi
+          code=$(curl -sL -o /dev/null -w '%{http_code}' -H 'Authorization:' \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/resources/26.4.1.json")
+          test "$code" = "200" || { echo "resources release is not publicly reachable: $code"; exit 1; }

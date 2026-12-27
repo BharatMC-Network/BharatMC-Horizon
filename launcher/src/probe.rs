@@ -316,4 +316,35 @@ mod tests {
         )
         .is_none());
     }
+
+    #[test]
+    fn fixture_accepts_valid_and_rejects_truncated_or_modded_jar() {
+        let tmp = tempfile::tempdir().unwrap();
+        let valid = tmp.path().join("valid");
+        let truncated = tmp.path().join("truncated");
+        let modded = tmp.path().join("modded");
+
+        let client_bytes = b"PK\x03\x04vanilla-26.4.1-client-jar-payload";
+        write_install(&valid, client_bytes, &[("a/lib1.jar", b"lib1")]);
+        write_install(&truncated, client_bytes, &[("a/lib1.jar", b"lib1")]);
+        write_install(&modded, client_bytes, &[("a/lib1.jar", b"lib1")]);
+
+        // Truncate jar in `truncated`
+        fs::write(
+            truncated.join("versions/26.4.1/26.4.1.jar"),
+            &client_bytes[..10],
+        )
+        .unwrap();
+        // Replace jar with modded payload in `modded`
+        fs::write(
+            modded.join("versions/26.4.1/26.4.1.jar"),
+            b"PK\x03\x04fabric-loader-modded-client-jar-payload",
+        )
+        .unwrap();
+
+        let cancel = AtomicBool::new(false);
+        assert!(evaluate_candidate(&valid, "26.4.1", None, false, &cancel).is_some());
+        assert!(evaluate_candidate(&truncated, "26.4.1", None, false, &cancel).is_none());
+        assert!(evaluate_candidate(&modded, "26.4.1", None, false, &cancel).is_none());
+    }
 }
