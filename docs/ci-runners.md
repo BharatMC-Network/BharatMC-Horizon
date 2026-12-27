@@ -15,7 +15,7 @@ we have to the max") every job that can runs on our own machines, and GitHub's p
 | `playhorizon-ci-1`, `playhorizon-ci-2` | playhorizon | `playhorizon-ci` | Nothing routed since 2026-11-03 (they took `checks` of this repository's own pull requests with the old `SELF_HOSTED_CI=all`) |
 | `playhorizon-horizon` | playhorizon, when registered | `horizon-game` | Pull-request parity ([release-flow.md](release-flow.md#the-parity-job)): automatic only with `SELF_HOSTED_PARITY=true`, otherwise only a `run-parity`/`frame-identity` label queues it; no current repository runner advertises this label |
 | `z2-parity-main` | z2-mini Linux, dedicated service user | `horizon-parity-main` | `parity-main` every night and on trusted manual dispatches on `main` |
-| `ludovics-mac-mini*` | Mac mini, gone since 2026-12 | `horizon-release`, `horizon-nightly` | The nightly audit and any remaining Mac-only job wait for a Mac; the game's macOS builds run on GitHub's `macos-15` |
+| `ludovics-mac-mini*` | Mac mini, gone since 2026-12 | `horizon-release`, `horizon-nightly` | The nightly audit and any remaining Mac-only job wait for a Mac; the game and SDK use `blacksmith-12vcpu-macos-15` |
 
 The parity service has a private, read-only copy of the imported Minecraft data. Its systemd unit hides all user homes,
 has no access to SSH, Bitwarden or agent-vault files, denies private and tailnet network ranges, and runs a root-owned
@@ -49,11 +49,19 @@ maintainers' vanilla data.
   back to `ubuntu-22.04`, together with the runner pins and allowlists in tests/test_nightly.py that require the
   Blacksmith label, then cancelling any Nightly already queued on the retired pool and starting a new one from the
   corrected revision: a queued run keeps its old workflow revision, and the train starts no new build while one
-  waits), Windows on `windows-latest` (no Windows machine), macOS on `macos-15` (no Mac since
-  2026-12). The secret-holding `exporters` and `smoke` jobs stay on GitHub's `ubuntu-24.04` for the vanilla data's two
+  waits), Windows x64 (game, Polytone and both GNU SDKs) on `blacksmith-32vcpu-windows-2025` and
+  both Mac architectures on `blacksmith-12vcpu-macos-15`. Windows ARM64 stays on GitHub's `windows-11-vs2026-arm`.
+  The Intel SDK runs x86-64 rustc under Rosetta and checks its host before compiling. The Intel game uses the
+  ARM compiler with an x86-64 target. Both start their Intel binaries under Rosetta.
+  The secret-holding `exporters` and `smoke` jobs stay on GitHub's `ubuntu-24.04` for the vanilla data's two
   secrets, by [hosted parity](#hosted-parity)'s rules ([the game build's data](#the-game-builds-data)); `smoke` still
   executes the Blacksmith-built Linux archive against the private resources, so Blacksmith is trusted for the
   archive's contents, not only for producing the release bytes.
+
+- **SDK index**: `sdk-publish.yml` builds the API source, compares the compiled layouts and checks the archives on
+  `blacksmith-32vcpu-ubuntu-2404` after the platform builds. Its token only reads, and it has no signing credentials
+  or shared build cache. This runner produces the SDK release candidate, so it is trusted for the contents just as
+  the platform builders are. Signing, verification and publication stay on GitHub's runners.
 
 - **Native Clippy**: `checks` lints `horizon-client --no-default-features`, `horizon-threads`, `horizon-perf-format`,
   `horizon-perf-share` and `horizon-server` on Blacksmith's `blacksmith-8vcpu-windows-2025` and
@@ -160,10 +168,10 @@ git push origin --delete try/<name>                           # when done
   on 2026-11-19, the tree check of the whole history the slowest part. The Windows job took 85 on 2026-12-23: 46 for the
   game, 5 for the folder, 8 for the Wasm cache tests, 24 for the launcher's; another run had not finished at 90. Its
   limit is 150 minutes.
-- **Windows x64** (`-f windows=true`, `windows-x64`, on `windows-latest` as the release build): the game built as
+- **Windows x64** (`-f windows=true`, `windows-x64`, on GitHub's `windows-latest`): the game built as
   `game-build.yml` builds it, uploaded as the artifact `horizon-windows-x64` (kept 3 days): `horizon-client.exe`,
   `horizon-ctl.exe`, `horizon-prepare.exe`, `horizon-server.exe`, `horizon-wasm-std.wasm` and DXC. No exporters (they
-  are compiled from Minecraft's jars on the Mac mini), so point it at resources an installed Horizon already prepared
+  are compiled from Minecraft's jars in the Nightly's Linux job), so point it at resources an installed Horizon already prepared
   (`--resources`). Then the Wasm cache and launcher tests run. It builds from scratch, with no Rust cache read or
   saved. The repository is public: anyone signed in to GitHub can download the artifact for its 3 days, so a try run
   is no private channel.
@@ -423,14 +431,15 @@ shrunk). It takes the data by the rules above and adds none:
 ### The daily tests
 
 `.github/workflows/daily-tests.yml` runs horizon-client's tests marked `daily` (tools/ci/ignored-tests/README.md) every
-night when `main` moved, on eight of GitHub's own runners, which are free for a public repository. It is no check of a
+night when `main` moved, on twelve of GitHub's own runners, which are free for a public repository. It is no check of a
 pull request, the merge queue or a Nightly. It takes the data by the fuzzer's rules above, with these differences:
 
 - **Main only.** It starts on its schedule or by hand (`gh workflow run daily-tests.yml`), and the plan job fails unless
   the run is on `refs/heads/main` of this repository. The jobs with the data and with the issue check that again. As
   above, write access is the guard against a branch that edits the workflow file itself.
 - **One process per test.** `tools/ci/daily_each.py` runs the program the build job made: a test that crashes, hangs or
-  fills the memory costs its own result only. One that fails runs once more, alone, before it counts.
+  fills the memory costs its own result only. One that fails runs once more, alone, before it counts. Each job's log
+  ends with its slowest tests and their seconds.
 - **Built here only.** `verify` and `tools/pr_ready.py` (except its Parity step) set `HORIZON_SKIP_DAILY_TESTS=1`:
   horizon-client's daily tests are then type-checked but not built (`crates/horizon-test-macros`), and one run from such
   a build fails and names the variable. Everything else builds them, a plain `cargo test` too.
