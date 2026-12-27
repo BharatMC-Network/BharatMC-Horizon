@@ -122,39 +122,6 @@ jobs:
           cp "$bin" LICENSE README.md dist/
           powershell -NoProfile -Command "Compress-Archive -Path dist/horizon-launcher.exe,dist/LICENSE,dist/README.md -DestinationPath horizon-offline-windows-x64.zip -Force"
 
-      - name: Windows launch gate
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          RUSTFLAGS: -C target-feature=+crt-static
-        run: |
-          cargo build --profile fast -p horizon-game --features offline
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p horizon-protocol --lib offline_uuid
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p horizon-client --lib --features offline offline_name
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $client = "target/fast/horizon-client.exe"
-          if (-not (Test-Path $client)) {
-            Write-Error "Missing $client"
-            exit 1
-          }
-          New-Item -ItemType Directory -Force -Path scratch_srv, scratch_c1, scratch_c2 | Out-Null
-          Set-Content -Path scratch_srv/eula.txt -Value "eula=true"
-          Set-Content -Path scratch_srv/server.properties -Value "online-mode=false`nserver-port=25566"
-          $srv = Start-Process -FilePath $client -ArgumentList "--resources","scratch_srv","--dedicated","--nogui","--port","25566" -RedirectStandardOutput "scratch_srv/srv.out.log" -RedirectStandardError "scratch_srv/srv.err.log" -PassThru
-          Start-Sleep -Seconds 3
-          foreach ($pair in @(@("scratch_c1","Alpha"), @("scratch_c2","Beta"))) {
-            $dir = $pair[0]; $name = $pair[1]
-            $p = Start-Process -FilePath $client -ArgumentList "--resources",$dir,"--game-dir",$dir,"--headless","--offscreen","--server","127.0.0.1:25566","--name",$name,"--timeout","5" -RedirectStandardOutput "$dir/out.log" -RedirectStandardError "$dir/err.log" -PassThru
-            if (-not $p.WaitForExit(15000)) {
-              $p.Kill()
-            }
-          }
-          if (-not $srv.HasExited) {
-            $srv.Kill()
-          }
-
       - name: Build Linux release
         if: runner.os == 'Linux'
         run: |
@@ -185,9 +152,51 @@ jobs:
           path: horizon-offline-linux-x64.tar.zst
           retention-days: 14
 
+  launch-gate:
+    name: launch gate windows-latest
+    if: github.ref != 'refs/tags/resources'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: offline-game
+          save-if: "true"
+      - name: Windows launch gate
+        shell: pwsh
+        run: |
+          cargo build --profile fast -p horizon-game --features offline
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test -p horizon-protocol --lib offline_uuid
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test -p horizon-client --lib --features offline offline_name
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $client = "target/fast/horizon-client.exe"
+          if (-not (Test-Path $client)) {
+            Write-Error "Missing $client"
+            exit 1
+          }
+          New-Item -ItemType Directory -Force -Path scratch_srv, scratch_c1, scratch_c2 | Out-Null
+          Set-Content -Path scratch_srv/eula.txt -Value "eula=true"
+          Set-Content -Path scratch_srv/server.properties -Value "online-mode=false`nserver-port=25566"
+          $srv = Start-Process -FilePath $client -ArgumentList "--resources","scratch_srv","--dedicated","--nogui","--port","25566" -RedirectStandardOutput "scratch_srv/srv.out.log" -RedirectStandardError "scratch_srv/srv.err.log" -PassThru
+          Start-Sleep -Seconds 3
+          foreach ($pair in @(@("scratch_c1","Alpha"), @("scratch_c2","Beta"))) {
+            $dir = $pair[0]; $name = $pair[1]
+            $p = Start-Process -FilePath $client -ArgumentList "--resources",$dir,"--game-dir",$dir,"--headless","--offscreen","--server","127.0.0.1:25566","--name",$name,"--timeout","5" -RedirectStandardOutput "$dir/out.log" -RedirectStandardError "$dir/err.log" -PassThru
+            if (-not $p.WaitForExit(15000)) {
+              $p.Kill()
+            }
+          }
+          if (-not $srv.HasExited) {
+            $srv.Kill()
+          }
+
   draft-release:
     name: draft release
-    needs: [build]
+    needs: [fmt, test, build, launch-gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
