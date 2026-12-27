@@ -1408,35 +1408,52 @@ fn join_server_waiting(
     fresh_socket: bool,
     rate_limit_waits: &mut usize,
 ) -> Result<Option<crate::auth::JoinError>, Reason> {
-    let Some(account) = auth else {
-        // No account: nothing joins, LAN included.
-        return Err(Reason::keyed("horizon.multiplayer.not_signed_in", lang));
-    };
-    loop {
-        if cancelled.load(Ordering::Acquire) {
-            return Err(aborted(lang));
-        }
-        match crate::auth::join_server(account, hash) {
-            Ok(()) => return Ok(None),
-            Err(error) => {
-                let retry_after = error.retry_after();
-                if matches!(error, crate::auth::JoinError::RateLimited { .. })
-                    && !continues_after_failed_join(lan, true)
-                    && let Some(delay) = next_rate_limit_wait(retry_after, *rate_limit_waits)
-                {
-                    if fresh_socket {
-                        return Ok(Some(error));
+    #[cfg(feature = "offline")]
+    {
+        let _ = (
+            auth,
+            hash,
+            lan,
+            lang,
+            send,
+            cancelled,
+            fresh_socket,
+            rate_limit_waits,
+        );
+        return Ok(None);
+    }
+    #[cfg(not(feature = "offline"))]
+    {
+        let Some(account) = auth else {
+            // No account: nothing joins, LAN included.
+            return Err(Reason::keyed("horizon.multiplayer.not_signed_in", lang));
+        };
+        loop {
+            if cancelled.load(Ordering::Acquire) {
+                return Err(aborted(lang));
+            }
+            match crate::auth::join_server(account, hash) {
+                Ok(()) => return Ok(None),
+                Err(error) => {
+                    let retry_after = error.retry_after();
+                    if matches!(error, crate::auth::JoinError::RateLimited { .. })
+                        && !continues_after_failed_join(lan, true)
+                        && let Some(delay) = next_rate_limit_wait(retry_after, *rate_limit_waits)
+                    {
+                        if fresh_socket {
+                            return Ok(Some(error));
+                        }
+                        wait_out_rate_limit(lang, send, delay, cancelled)?;
+                        *rate_limit_waits += 1;
+                        continue;
                     }
-                    wait_out_rate_limit(lang, send, delay, cancelled)?;
-                    *rate_limit_waits += 1;
-                    continue;
+                    let reason = Reason::login_failure(error, lang);
+                    if !continues_after_failed_join(lan, true) {
+                        return Err(reason);
+                    }
+                    log::warn!("Authentication failed: {}", reason.text);
+                    return Ok(None);
                 }
-                let reason = Reason::login_failure(error, lang);
-                if !continues_after_failed_join(lan, true) {
-                    return Err(reason);
-                }
-                log::warn!("Authentication failed: {}", reason.text);
-                return Ok(None);
             }
         }
     }

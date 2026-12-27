@@ -132,6 +132,8 @@ wgpu = { version = "31.0.1", default-features = false, features = ["gles"] }
 # Do not enable (including via --all-features); integration is tracked in arismoko/horizon#3491.
 upstream-parallel-mobs = ["horizon-gameplay/upstream-parallel-mobs"]
 default = ["audio", "controllers", "horizon-extras"]
+# Offline-only build: no Microsoft/session-service authentication.
+offline = ["horizon-client-lib/offline"]
 # Scoped trait-mod installation for a mod's own tests.
 testing = []
 # The deterministic mob-tick microbenchmark harness (game/mobs/mob_tick_bench.rs):

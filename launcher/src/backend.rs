@@ -2647,24 +2647,34 @@ fn download_for_owner(
     cancel: &AtomicBool,
     log: &dyn Fn(String),
 ) -> OwnerDownload {
-    let mut accounts = account::Accounts::load();
-    // Any account that owns the game may download it, not only the one that plays; a kept
-    // trusted answer lets Play start but does not authorize a download, so ask afresh.
-    let pass = account::launch_fresh(
-        &account::Endpoints::live(),
-        account::client_id().as_deref(),
-        account::store(),
-        &mut accounts,
-    );
-    if let Err(e) = accounts.save_renewed() {
-        log(format!("Horizon: the accounts are not saved: {e}"));
+    #[cfg(feature = "offline")]
+    {
+        match download_for(pins, dir, fetch, cancel, log) {
+            Ok(()) => OwnerDownload::Ok,
+            Err(e) => OwnerDownload::Failed(e),
+        }
     }
-    let verified = matches!(pass, Ok(account::Launch { owner: Some(_), .. }));
-    let signed_in = !accounts.accounts.is_empty();
-    match download_for(pins, dir, pass, signed_in, fetch, cancel, log) {
-        Ok(()) => OwnerDownload::Ok,
-        Err(e) if verified => OwnerDownload::Failed(e),
-        Err(e) => OwnerDownload::Unavailable(e),
+    #[cfg(not(feature = "offline"))]
+    {
+        let mut accounts = account::Accounts::load();
+        // Any account that owns the game may download it, not only the one that plays; a kept
+        // trusted answer lets Play start but does not authorize a download, so ask afresh.
+        let pass = account::launch_fresh(
+            &account::Endpoints::live(),
+            account::client_id().as_deref(),
+            account::store(),
+            &mut accounts,
+        );
+        if let Err(e) = accounts.save_renewed() {
+            log(format!("Horizon: the accounts are not saved: {e}"));
+        }
+        let verified = matches!(pass, Ok(account::Launch { owner: Some(_), .. }));
+        let signed_in = !accounts.accounts.is_empty();
+        match download_for(pins, dir, pass, signed_in, fetch, cancel, log) {
+            Ok(()) => OwnerDownload::Ok,
+            Err(e) if verified => OwnerDownload::Failed(e),
+            Err(e) => OwnerDownload::Unavailable(e),
+        }
     }
 }
 
@@ -2782,6 +2792,20 @@ pub fn java_game(
 
 /// What [`download_for_owner`] does with the owner gate's answer: Mojang's files only for its
 /// `owner`, an account the services said owns the game just now.
+#[cfg(feature = "offline")]
+fn download_for(
+    pins: &sources::Pins,
+    dir: &Path,
+    _fetch: sources::Fetch,
+    cancel: &AtomicBool,
+    log: &dyn Fn(String),
+) -> Result<(), String> {
+    let v = &pins.version;
+    sources::Source::Mojang::provision(v, dir, cancel, log)
+        .map_err(|e| format!("\n  • Horizon tried to download {v} from Mojang, but: {e}"))
+}
+
+#[cfg(not(feature = "offline"))]
 fn download_for(
     pins: &sources::Pins,
     dir: &Path,
@@ -2869,6 +2893,12 @@ fn java(
     };
     if stop.requested() {
         return Err(prepare_job::cancelled());
+    }
+    #[cfg(feature = "offline")]
+    if major == 25 {
+        if let Ok(home) = crate::java::resolve_java25(log) {
+            return Ok(home);
+        }
     }
     let component = read_json(manifest)
         .and_then(|json| json["javaVersion"]["component"].as_str().map(String::from))
@@ -3846,6 +3876,12 @@ pub fn client_command(tag: &str) -> Command {
         .env_remove("HORIZON_LAUNCHER_EXE")
         .arg("--resources")
         .arg(resources(tag));
+    #[cfg(feature = "offline")]
+    {
+        let accounts = account::Accounts::load();
+        let name = accounts.selected_name().unwrap_or("Player");
+        cmd.arg("--name").arg(name);
+    }
     // PipeWire remembers volume and mute per application name. The game's own name is
     // "PipeWire ALSA [horizon-client]", shared with development and test runs, where
     // muting it once left every later game silent: played from here it is "Horizon".
@@ -4337,6 +4373,14 @@ pub fn join_friend(cmd: &mut Command, code: &str) -> Result<(), String> {
     cmd.arg("--server")
         .arg(format!("{}{code}", horizon_friends::ADDRESS_PREFIX));
     Ok(())
+}
+
+/// Start the game straight into a server: `--server <addr>`.
+pub fn join_server(cmd: &mut Command, addr: &str) {
+    let addr = addr.trim();
+    if !addr.is_empty() {
+        cmd.arg("--server").arg(addr);
+    }
 }
 
 /// The dedicated server's command in `folder`, once prepared and the EULA is agreed to.

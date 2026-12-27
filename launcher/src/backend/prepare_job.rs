@@ -194,6 +194,23 @@ fn run(
     output: Option<&mut Lines<'_>>,
     stop: &Stop<'_>,
 ) -> Result<ExitStatus, String> {
+    #[cfg(feature = "bundle")]
+    {
+        let version = super::game_version(tag);
+        let res_dir = super::resources(tag);
+        let base = crate::bundle::bundle_base();
+        match crate::bundle::fetch_and_unpack(&base, &version, &res_dir, stop.downloads(), log) {
+            Ok(()) => {
+                log("Prebuilt resource bundle unpacked; skipping jar pipeline".into());
+                return Ok(ExitStatus::default());
+            }
+            Err(e) => {
+                log(format!(
+                    "Prebuilt bundle unavailable ({e}); falling back to jar pipeline"
+                ));
+            }
+        }
+    }
     let (cmd, minecraft) = super::preparer(tag, minecraft, from, log, stop)?;
     if stop.requested() {
         return Err(cancelled());

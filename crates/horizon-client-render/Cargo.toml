@@ -88,6 +88,8 @@ audio = ["dep:cpal"]
 test-support = []
 # The `scene_replay` example's allocator counts allocations (horizon-threads' `alloc-count`).
 alloc-count = ["horizon-threads/alloc-count"]
+# Offline-only build: no Microsoft/session-service authentication.
+offline = []
 
 [lints]
 workspace = true

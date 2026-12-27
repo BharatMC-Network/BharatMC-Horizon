@@ -25,8 +25,62 @@ pub(crate) struct Ready {
     pub(crate) run: Option<String>,
 }
 
+#[cfg(feature = "offline")]
+pub(crate) fn command(plan: Plan, found: &mut PlayFound) -> Result<Ready, String> {
+    let Plan {
+        tag,
+        instance_id,
+        pack,
+        joining,
+        quick_play,
+    } = plan;
+    let mut cmd = backend::client_command(&tag);
+    found.owner = Some(true);
+    let instance = match (&pack, instance_id.as_deref()) {
+        (Some(work), _) => instances::pack_for_launch(work),
+        (None, Some(id)) => instances::for_launch_id(id),
+        (None, None) => {
+            Err(tr("This instance no longer exists. Choose another instance to play.").into())
+        }
+    }
+    .and_then(|instance| {
+        if instance.resolve_version(None)? != tag {
+            return Err(tr("The instance's version changed. Press Play again.").into());
+        }
+        Ok(instance)
+    })?;
+    let run = Some(instance.id.clone());
+    let mut after = std::process::Command::new("");
+    if let Some(code) = joining {
+        if let Err(e) = backend::join_friend(&mut after, &code) {
+            found.notice = Some(e);
+        }
+    }
+    if let Some((flag, value)) = quick_play {
+        after.arg(flag).arg(value);
+    }
+    backend::append_game_args(&mut after);
+    let after: Vec<_> = after.get_args().map(ToOwned::to_owned).collect();
+    found.vars = instance.vars(cmd.get_program());
+    let vars = found.vars.clone();
+    let launch = instance.launch.clone();
+    let profile = move |cmd: &mut std::process::Command| {
+        instances::apply(cmd, &instance)?;
+        cmd.args(after);
+        cmd.envs(vars.iter().map(|(k, v)| (k, v)));
+        Ok(())
+    };
+    Ok(Ready {
+        cmd,
+        launch,
+        profile: Box::new(profile),
+        run,
+    })
+}
+
 /// The game's command for `plan` with the owner gate's `session`; what the window shows and
 /// keeps goes in `found`. An error is what the window says instead of starting.
+#[cfg(not(feature = "offline"))]
 pub(crate) fn command(
     plan: Plan,
     session: std::result::Result<Option<account::GameSession>, account::NoOwner>,

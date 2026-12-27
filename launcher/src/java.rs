@@ -296,6 +296,171 @@ pub fn install(need: &Need, log: &dyn Fn(String)) -> Result<Runtime, String> {
         .ok_or_else(|| format!("Mojang's {} has no usable java", need.component))
 }
 
+#[cfg(feature = "offline")]
+pub fn resolve_java25(log: &dyn Fn(String)) -> Result<PathBuf, String> {
+    if let Some(override_path) = std::env::var_os("HORIZON_JAVA").filter(|v| !v.is_empty()) {
+        let p = PathBuf::from(&override_path);
+        if let Some(rt) = runtime(p.clone(), Source::Installed) {
+            return Ok(rt.home);
+        }
+        if p.is_file() {
+            if let Some(home) = p.parent().and_then(Path::parent) {
+                if let Some(rt) = runtime(home.to_path_buf(), Source::Installed) {
+                    return Ok(rt.home);
+                }
+            }
+        }
+        return Err(format!(
+            "HORIZON_JAVA={} is not a valid Java 25 home or binary. Point it to a JDK/JRE 25 directory.",
+            p.display()
+        ));
+    }
+
+    if let Some(rt) = installed().into_iter().find(|r| r.major == 25) {
+        return Ok(rt.home);
+    }
+
+    let cache_dir = backend::data_dir().join("java").join("25");
+    if let Some(rt) = find_cached_java25(&cache_dir) {
+        return Ok(rt.home);
+    }
+
+    download_adoptium_java25(&cache_dir, log)
+}
+
+#[cfg(feature = "offline")]
+fn find_cached_java25(cache_dir: &Path) -> Option<Runtime> {
+    if let Some(rt) = runtime(cache_dir.to_path_buf(), Source::Installed).filter(|r| r.major == 25) {
+        return Some(rt);
+    }
+    let entries = fs::read_dir(cache_dir).ok()?;
+    for entry in entries.flatten() {
+        let p = entry.path();
+        for candidate in [p.clone(), p.join("Contents/Home")] {
+            if let Some(rt) = runtime(candidate, Source::Installed).filter(|r| r.major == 25) {
+                return Some(rt);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(feature = "offline")]
+fn adoptium_os_arch() -> Result<(&'static str, &'static str), String> {
+    let os = match std::env::consts::OS {
+        "windows" => "windows",
+        "macos" => "mac",
+        "linux" => "linux",
+        other => {
+            return Err(format!(
+                "Unsupported OS {other} for Adoptium Java 25 download. Install Java 25 and set HORIZON_JAVA."
+            ))
+        }
+    };
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "aarch64",
+        "x86" => "x86",
+        other => {
+            return Err(format!(
+                "Unsupported architecture {other} for Adoptium Java 25 download. Install Java 25 and set HORIZON_JAVA."
+            ))
+        }
+    };
+    Ok((os, arch))
+}
+
+#[cfg(feature = "offline")]
+fn download_adoptium_java25(cache_dir: &Path, log: &dyn Fn(String)) -> Result<PathBuf, String> {
+    use std::io::Read;
+    let (os, arch) = adoptium_os_arch()?;
+    let url = format!(
+        "https://api.adoptium.net/v3/binary/latest/25/ga/{os}/{arch}/jre/hotspot/normal/eclipse"
+    );
+    log(format!("Downloading Java 25 from Adoptium ({url})"));
+    fs::create_dir_all(cache_dir).map_err(|e| {
+        format!(
+            "Failed to create Java cache directory {}: {e}",
+            cache_dir.display()
+        )
+    })?;
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(120))
+        .timeout_connect(std::time::Duration::from_secs(15))
+        .build();
+    let resp = agent.get(&url).call().map_err(|e| {
+        format!(
+            "Failed to download Java 25 from Adoptium ({url}): {e}. Install Java 25 manually or set HORIZON_JAVA."
+        )
+    })?;
+    let part = cache_dir.join("adoptium-25.part");
+    let mut out = fs::File::create(&part)
+        .map_err(|e| format!("Failed to create {}: {e}", part.display()))?;
+    let mut reader = resp.into_reader();
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = reader.read(&mut buf).map_err(|e| {
+            format!("Failed reading Java 25 download from {url}: {e}")
+        })?;
+        if n == 0 {
+            break;
+        }
+        std::io::Write::write_all(&mut out, &buf[..n])
+            .map_err(|e| format!("Failed writing {}: {e}", part.display()))?;
+    }
+    drop(out);
+
+    if os == "windows" {
+        let file = fs::File::open(&part)
+            .map_err(|e| format!("Failed to open {}: {e}", part.display()))?;
+        let mut archive = zip::ZipArchive::new(file)
+            .map_err(|e| format!("Invalid Java 25 zip from {url}: {e}"))?;
+        for i in 0..archive.len() {
+            let mut entry = archive
+                .by_index(i)
+                .map_err(|e| format!("Failed reading Java 25 zip entry: {e}"))?;
+            let rel = Path::new(entry.name());
+            if !rel
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_)))
+            {
+                continue;
+            }
+            let dst = cache_dir.join(rel);
+            if entry.is_dir() {
+                fs::create_dir_all(&dst)
+                    .map_err(|e| format!("Failed to create {}: {e}", dst.display()))?;
+            } else {
+                if let Some(parent) = dst.parent() {
+                    fs::create_dir_all(parent)
+                        .map_err(|e| format!("Failed to create {}: {e}", parent.display()))?;
+                }
+                let mut f = fs::File::create(&dst)
+                    .map_err(|e| format!("Failed to create {}: {e}", dst.display()))?;
+                std::io::copy(&mut entry, &mut f)
+                    .map_err(|e| format!("Failed to extract {}: {e}", dst.display()))?;
+            }
+        }
+    } else {
+        let file = fs::File::open(&part)
+            .map_err(|e| format!("Failed to open {}: {e}", part.display()))?;
+        let gz = flate2::read::GzDecoder::new(file);
+        let mut archive = tar::Archive::new(gz);
+        archive
+            .unpack(cache_dir)
+            .map_err(|e| format!("Failed to unpack Java 25 tarball from {url}: {e}"))?;
+    }
+    let _ = fs::remove_file(&part);
+    find_cached_java25(cache_dir)
+        .map(|rt| rt.home)
+        .ok_or_else(|| {
+            format!(
+                "Downloaded Java 25 from {url} into {}, but no usable java binary was found. Set HORIZON_JAVA manually.",
+                cache_dir.display()
+            )
+        })
+}
+
 #[cfg(test)]
 #[path = "java/tests.rs"]
 mod tests;

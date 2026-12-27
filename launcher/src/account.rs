@@ -12,8 +12,236 @@
 //!
 //! The Azure app (client ID) is Horizon's own and is configuration: `HORIZON_MSA_CLIENT_ID` at
 //! build time, or at run time to override it. Without one, sign-in says it is not configured.
-pub mod session;
-mod storage;
+
+#[cfg(feature = "offline")]
+mod offline {
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+
+    #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    pub struct Account {
+        pub name: String,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum Player {
+        Offline(Account),
+    }
+
+    #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    pub struct Look {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub skin: Option<(String, String)>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cape: Option<String>,
+    }
+
+    #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    pub struct Accounts {
+        #[serde(default)]
+        pub names: Vec<String>,
+        #[serde(default)]
+        pub selected: Option<String>,
+        #[serde(default)]
+        pub looks: HashMap<String, Look>,
+    }
+
+    /// 3..=16 bytes, `[A-Za-z0-9_]` only.
+    pub fn valid_offline_name(name: &str) -> bool {
+        (3..=16).contains(&name.len())
+            && name
+                .bytes()
+                .all(|b| matches!(b, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_'))
+    }
+
+    /// Offline UUID: MD5 of `"OfflinePlayer:" + name`, UTF-8, version 3, variant 10.
+    pub fn offline_uuid(name: &str) -> u128 {
+        horizon_platform::protocol::offline_uuid(name)
+    }
+
+    pub fn offline_uuid_string(name: &str) -> String {
+        let u = offline_uuid(name);
+        let h = format!("{u:032x}");
+        format!(
+            "{}-{}-{}-{}-{}",
+            &h[..8],
+            &h[8..12],
+            &h[12..16],
+            &h[16..20],
+            &h[20..]
+        )
+    }
+
+    pub fn offline_uuid_undashed(name: &str) -> String {
+        format!("{:032x}", offline_uuid(name))
+    }
+
+    impl Accounts {
+        pub(crate) fn path() -> PathBuf {
+            crate::backend::data_dir().join("accounts.json")
+        }
+
+        pub fn load() -> Self {
+            Self::load_from(&Self::path())
+        }
+
+        pub fn save(&self) -> Result<(), String> {
+            self.save_to(&Self::path())
+        }
+
+        pub(crate) fn load_from(path: &Path) -> Self {
+            Self::read_from(path).unwrap_or_default()
+        }
+
+        fn read_from(path: &Path) -> Result<Self, String> {
+            match std::fs::read_to_string(path) {
+                Ok(text) => {
+                    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+                Err(e) => Err(format!("{}: {e}", path.display())),
+            }
+        }
+
+        pub(crate) fn save_to(&self, path: &Path) -> Result<(), String> {
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            }
+            let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+            let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
+            if let Err(e) =
+                std::fs::write(&tmp, text + "\n").and_then(|()| std::fs::rename(&tmp, path))
+            {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(e.to_string());
+            }
+            Ok(())
+        }
+
+        pub fn save_renewed(&self) -> Result<(), String> {
+            Ok(())
+        }
+
+        pub fn add(&mut self, name: &str) -> Result<(), String> {
+            if !valid_offline_name(name) {
+                return Err(
+                    "Player name must be 3 to 16 characters using A-Z, a-z, 0-9, or _.".into(),
+                );
+            }
+            if self.names.iter().any(|n| n.eq_ignore_ascii_case(name)) {
+                return Err(format!("Account '{name}' already exists."));
+            }
+            self.names.push(name.to_owned());
+            if self.selected.is_none() {
+                self.selected = Some(name.to_owned());
+            }
+            Ok(())
+        }
+
+        pub fn remove(&mut self, name: &str) {
+            self.names.retain(|n| !n.eq_ignore_ascii_case(name));
+            if self
+                .selected
+                .as_deref()
+                .is_some_and(|s| s.eq_ignore_ascii_case(name))
+            {
+                self.selected = self.names.first().cloned();
+            }
+        }
+
+        pub fn select(&mut self, name: &str) -> Result<(), String> {
+            let found = self
+                .names
+                .iter()
+                .find(|n| n.eq_ignore_ascii_case(name))
+                .cloned()
+                .ok_or_else(|| format!("Unknown account '{name}'."))?;
+            self.selected = Some(found);
+            Ok(())
+        }
+
+        pub fn selected_name(&self) -> Option<&str> {
+            self.selected
+                .as_deref()
+                .filter(|s| self.names.iter().any(|n| n.eq_ignore_ascii_case(s)))
+                .or_else(|| self.names.first().map(String::as_str))
+        }
+
+        pub fn selected(&self) -> Option<Account> {
+            self.selected_name().map(|n| Account { name: n.to_owned() })
+        }
+    }
+
+    pub fn take_unsaved() -> Option<String> {
+        None
+    }
+
+    pub fn discard_unread_sessions() {}
+
+    pub fn java_player() -> Result<crate::java_launch::Player, String> {
+        let accounts = Accounts::load();
+        let name = accounts.selected_name().unwrap_or("Player").to_owned();
+        let uuid = offline_uuid_undashed(&name);
+        Ok(crate::java_launch::Player {
+            name,
+            uuid,
+            token: "0".into(),
+            xuid: String::new(),
+        })
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn offline_uuid_matches_vanilla_notch() {
+            assert_eq!(
+                offline_uuid_string("Notch"),
+                "b50ad385-829d-3141-a216-7e7d7539ba7f"
+            );
+        }
+
+        #[test]
+        fn valid_offline_name_rules() {
+            assert!(valid_offline_name("Notch"));
+            assert!(valid_offline_name("A_b_3"));
+            assert!(valid_offline_name("1234567890123456"));
+            assert!(!valid_offline_name(""));
+            assert!(!valid_offline_name("ab"));
+            assert!(!valid_offline_name("12345678901234567"));
+            assert!(!valid_offline_name("bad name"));
+            assert!(!valid_offline_name("bad-name"));
+        }
+
+        #[test]
+        fn accounts_json_round_trip_and_case_insensitive_dupes() {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("accounts.json");
+            let mut accounts = Accounts::default();
+            accounts.add("Steve").unwrap();
+            assert!(accounts.add("steve").is_err());
+            accounts.add("Alex_1").unwrap();
+            accounts.save_to(&path).unwrap();
+
+            let loaded = Accounts::load_from(&path);
+            assert_eq!(loaded, accounts);
+            assert_eq!(loaded.selected_name(), Some("Steve"));
+            let raw = std::fs::read_to_string(&path).unwrap();
+            assert!(!raw.contains("uuid"));
+        }
+    }
+}
+
+#[cfg(feature = "offline")]
+pub use offline::*;
+
+#[cfg(not(feature = "offline"))]
+mod online {
+    #[path = "account/session.rs"]
+    pub mod session;
+    #[path = "account/storage.rs"]
+    mod storage;
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -3462,4 +3690,9 @@ fn java_player_with(
 }
 
 #[cfg(test)]
+#[path = "account/tests.rs"]
 mod tests;
+}
+
+#[cfg(not(feature = "offline"))]
+pub use online::*;

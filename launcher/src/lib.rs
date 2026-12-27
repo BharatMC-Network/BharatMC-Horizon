@@ -85,6 +85,8 @@ pub mod storage;
 pub mod cache_cleanup;
 
 pub mod bug_report;
+#[cfg(feature = "bundle")]
+pub mod bundle;
 
 #[cfg(test)]
 mod test_lock;

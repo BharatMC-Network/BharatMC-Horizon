@@ -145,6 +145,8 @@ test-anticheat-clock = []
 # Region writes that fail or wait, for the game tests only.
 test-failing-writes = []
 default = ["audio", "controllers"]
+# Offline-only build: no Microsoft/session-service authentication.
+offline = ["horizon-client-render/offline"]
 # Dev-only: the ignored tracker-send benchmark uses the executable's allocator.
 tracker-send-bench = []
 # Sound output. The server builds without it.

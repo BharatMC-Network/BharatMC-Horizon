@@ -55,6 +55,16 @@
 - **Your own copy of Minecraft: Java Edition.** Horizon ships no Minecraft files. It builds them from the game you bought, so install version 26.4.1 and start it once.
 - **Windows, macOS or Linux:** Windows on x64 or ARM64, macOS 12 or later, Linux on x86-64.
 
+<h2 align="center">Offline-only build (<code>--features offline</code>)</h2>
+
+Building with `--features offline` (or `--features offline,bundle` for prebuilt resource bundles) produces an offline-only build that launches without a Microsoft account and downloads game files from Mojang's unauthenticated CDN (with BMCLAPI mirror fallback).
+
+Known limitations of the `offline` build:
+- Online-mode servers (such as Hypixel and Realms) are refused. Expected.
+- Skins come from the server (e.g. `/skin` via SkinsRestorer), not from Mojang.
+- Secure chat is off.
+- Only `26.4.1` is playable; the version manifest is fetched, but a version picker is not built.
+
 <h2 align="center">Made by the Horizon Team</h2>
 
 <table align="center">
