@@ -1056,7 +1056,9 @@ mod tests {
     /// Home's one button never says Play over a click that prepares, or that cannot play.
     #[test]
     fn play_says_what_it_will_do() {
-        use super::{home_cta_state, play_label, play_press, topbar_account_widget, TopbarAccountWidget};
+        use super::{play_label, play_press};
+        use crate::frame::{topbar_account_widget, TopbarAccountWidget};
+        use crate::glass_home::home_cta_state;
         use horizon_launcher::account::Player;
         let say = |prepared, owner| play_label(play_press(prepared, owner, false), owner);
         assert_eq!(say(true, Some(true)), "Play");
@@ -1074,7 +1076,11 @@ mod tests {
             }
         );
         assert_eq!(
-            home_cta_state(Some(&offline), play_press(false, Some(false), false), Some(false)),
+            home_cta_state(
+                Some(&offline),
+                play_press(false, Some(false), false),
+                Some(false)
+            ),
             "Play"
         );
 
@@ -1084,7 +1090,11 @@ mod tests {
             TopbarAccountWidget::MicrosoftSignedIn
         );
         assert_eq!(
-            home_cta_state(Some(&ms), play_press(false, Some(false), false), Some(false)),
+            home_cta_state(
+                Some(&ms),
+                play_press(false, Some(false), false),
+                Some(false)
+            ),
             "Sign in to play"
         );
         assert_eq!(
