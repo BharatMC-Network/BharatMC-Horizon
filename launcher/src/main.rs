@@ -749,7 +749,14 @@ struct Launcher {
 
 actions!(
     horizon_launcher,
-    [Quit, CloseWindow, OpenDiscord, OpenWebsite, OpenWiki, OpenStore]
+    [
+        Quit,
+        CloseWindow,
+        OpenDiscord,
+        OpenWebsite,
+        OpenWiki,
+        OpenStore
+    ]
 );
 
 /// What closing the last window does: stop a start whose game isn't running yet and the servers

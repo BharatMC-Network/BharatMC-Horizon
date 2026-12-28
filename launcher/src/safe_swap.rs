@@ -257,7 +257,10 @@ mod tests {
     #[test]
     fn windows_and_unix_paths_match_spec() {
         let win = Path::new("C:/app/horizon-launcher.exe");
-        assert_eq!(new_exe_path(win), Path::new("C:/app/horizon-launcher.new.exe"));
+        assert_eq!(
+            new_exe_path(win),
+            Path::new("C:/app/horizon-launcher.new.exe")
+        );
         assert_eq!(
             part_exe_path(win),
             Path::new("C:/app/horizon-launcher.new.exe.part")

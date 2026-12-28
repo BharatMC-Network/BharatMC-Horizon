@@ -4765,7 +4765,7 @@ pub(crate) mod tests {
             fs::write(resources.join("horizon-resources.json"), b"{}").unwrap();
             write_registry_report(&resources);
         };
-        let (old, new) = ("v2026.11.01", "v2026.11.02");
+        let (old, new) = ("v1.0.0", "v1.0.1");
         // (a) A fresh install: the release is the build's base, chosen as the launcher chooses.
         install_release(old);
         let base = base_for(None, &backend::installed(), false).unwrap();

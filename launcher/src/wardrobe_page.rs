@@ -891,9 +891,7 @@ impl Launcher {
                 .map(|s| (s, false)),
             status: match state.as_str() {
                 "offline" => Status::Offline,
-                "failed" => {
-                    Status::Failed("bharatmc.net · 503 · 2026-11-02 21:40".into())
-                }
+                "failed" => Status::Failed("bharatmc.net · 503 · 2026-11-02 21:40".into()),
                 _ => Status::Ready,
             },
             busy: false,
