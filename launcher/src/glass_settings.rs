@@ -587,10 +587,8 @@ impl Launcher {
             ui::Tone::Busy
         } else if self.update_error.is_some() {
             ui::Tone::Warn
-        } else if self.checked.is_some() {
-            ui::Tone::Live
         } else {
-            ui::Tone::Busy
+            ui::Tone::Live
         };
         let ink = match tone {
             ui::Tone::Live => ui::live(),

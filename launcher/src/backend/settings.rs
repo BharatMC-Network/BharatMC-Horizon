@@ -200,6 +200,9 @@ pub struct Settings {
     /// A hosted server's port is opened on the router by itself while it runs (`router_port`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub router_port: bool,
+    /// Unix timestamp (seconds) of the last completed/started update check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_update_check: Option<u64>,
 }
 
 /// Writes `bytes` to `path`, owner-only on Unix (`0600`): `settings.json` can hold a proxy's

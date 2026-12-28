@@ -122,6 +122,28 @@ fn run_launcher() {
         );
         std::process::exit(0);
     }
+    #[cfg(feature = "stub-dist")]
+    if std::env::args().any(|a| a == "--print-updates-state") {
+        let raw = std::env::var("HORIZON_STUB_DIST").unwrap_or_else(|e| {
+            eprintln!("HORIZON_STUB_DIST missing: {e}");
+            std::process::exit(2);
+        });
+        let list: horizon_release_sign::dist::Releases =
+            serde_json::from_str(&raw).unwrap_or_else(|e| {
+                eprintln!("Invalid HORIZON_STUB_DIST JSON: {e}");
+                std::process::exit(2);
+            });
+        let updates = backend::updates_from_releases(&list);
+        println!(
+            "{}",
+            serde_json::json!({
+                "version": backend::VERSION,
+                "launcher_update": updates.launcher.as_ref().map(|r| r.tag.as_str()),
+                "horizon_update": updates.horizon.as_ref().map(|r| r.tag.as_str()),
+            })
+        );
+        std::process::exit(0);
+    }
     #[cfg(windows)]
     if let Some(code) = horizon_launcher::installer::run_quiet() {
         std::process::exit(code);

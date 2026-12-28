@@ -43,10 +43,10 @@ pub fn trusted_keys() -> Vec<PublicKey> {
     trusted_keys_for("horizon-rust/horizon")
 }
 
-/// Repository-scoped release trust: `release-keys.txt` for horizon-rust/horizon. Any other repository has no
-/// trusted keys, so its downloads fail closed.
-pub fn trusted_keys_for(repository: &str) -> Vec<PublicKey> {
-    parse_keys(repository_keys(repository, KEYS)).unwrap_or_default()
+/// Repository-scoped release trust: only `OFFLINE_KEYS` is trusted for every repository,
+/// so upstream-signed artifacts are always refused.
+pub fn trusted_keys_for(_repository: &str) -> Vec<PublicKey> {
+    parse_keys(OFFLINE_KEYS).unwrap_or_default()
 }
 
 /// The environment variable that adds one more trusted SDK key: exactly one base64 Ed25519 public key, what
@@ -92,25 +92,37 @@ fn extra_sdk_keys() -> Vec<PublicKey> {
     Vec::new()
 }
 
-fn repository_keys<'a>(repository: &str, keys: &'a str) -> &'a str {
-    match repository {
-        "horizon-rust/horizon" => keys,
-        "BharatMC-Network/BharatMC-Horizon" => OFFLINE_KEYS,
-        _ => "",
-    }
-}
-
 #[cfg(test)]
 mod offline_key_tests {
     use super::*;
 
     #[test]
-    fn offline_repo_uses_own_key_and_refuses_upstream_and_unconfigured() {
+    fn offline_keys_are_enforced_for_every_repo_and_upstream_signed_is_rejected() {
         let offline = trusted_keys_for("BharatMC-Network/BharatMC-Horizon");
-        let upstream = trusted_keys_for("horizon-rust/horizon");
+        let upstream_repo = trusted_keys_for("horizon-rust/horizon");
+        let other_repo = trusted_keys_for("someone/else");
         assert_eq!(offline.len(), 1);
-        assert!(offline.iter().all(|k| !upstream.contains(k)));
-        assert!(trusted_keys_for("unconfigured/repo").is_empty());
+        assert_eq!(offline, upstream_repo);
+        assert_eq!(offline, other_repo);
+
+        // Upstream-tagged, upstream-signed release must be rejected.
+        let (upstream_signer, _) = SigningKey::generate().unwrap();
+        let upstream_pub = parse_keys(&upstream_signer.public_base64()).unwrap()[0];
+        assert!(!offline.contains(&upstream_pub));
+
+        let tag = "v0.2.150";
+        let asset = "horizon-windows-x64.zip";
+        let sums = format!("{}  {asset}\n", "ab".repeat(32));
+        let sig = upstream_signer.sign(tag, sums.as_bytes());
+        assert!(verify(tag, sums.as_bytes(), &sig, &trusted_keys_for("horizon-rust/horizon")).is_err());
+        assert!(signed_digest(
+            tag,
+            asset,
+            Some(sums.as_bytes()),
+            Some(&sig),
+            &trusted_keys_for("BharatMC-Network/BharatMC-Horizon"),
+        )
+        .is_err());
     }
 }
 

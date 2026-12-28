@@ -18,10 +18,7 @@ mod prepare_store;
 use prepare_store::{prepare_minecraft_dir, OwnerDownload, PrepareMinecraft};
 
 /// Authority for game, launcher and native SDK release reads on this fork.
-#[cfg(feature = "offline")]
 pub const REPO: &str = "BharatMC-Network/BharatMC-Horizon";
-#[cfg(not(feature = "offline"))]
-pub const REPO: &str = "horizon-rust/horizon";
 
 /// Where a crash is reported.
 pub fn issues_url() -> String {
@@ -30,22 +27,12 @@ pub fn issues_url() -> String {
 pub const README_URL: &str = horizon_addresses::LAUNCHER_README;
 /// The players' page on connecting an AI agent (the website's docs/agents.md).
 pub const AGENT_DOCS_URL: &str = "https://playhorizon.dev/docs/agents";
-/// This launcher's version: the release workflow sets `HORIZON_LAUNCHER_VERSION` from the
-/// tag it builds (no version-bump commits); other builds say Cargo.toml's.
-pub const VERSION: &str = version_or(option_env!("HORIZON_LAUNCHER_VERSION"));
-/// Launcher releases are tagged `launcher@X.Y.Z` from 0.2 on (docs/versioning.md), and Horizon's
-/// own `vX.Y.Z`. Before 0.2 they were `launcher-vX.Y.Z` and `vYYYY.MM.DD[.N]`: every 0.2 tag is
-/// newer than every one of those ([`release_order`]).
+/// This launcher's version: always `CARGO_PKG_VERSION`.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Launcher releases are tagged `vX.Y.Z` (`^v\d+\.\d+\.\d+$`).
 pub const LAUNCHER_TAG_PREFIX: &str = "launcher@";
 /// The launcher tags from before 0.2 (`launcher-v0.16.0`).
 pub const OLD_LAUNCHER_TAG_PREFIX: &str = "launcher-v";
-
-const fn version_or(injected: Option<&'static str>) -> &'static str {
-    match injected {
-        Some(v) if !v.is_empty() => v,
-        _ => env!("CARGO_PKG_VERSION"),
-    }
-}
 
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Release {
@@ -584,22 +571,35 @@ pub(crate) fn rate_limited(code: u16, header: impl Fn(&str) -> Option<String>) -
                 || header("retry-after").is_some()))
 }
 
-/// A Horizon game tag: `v` then a digit (`v2026.10.13`). Launcher tags never match.
+/// True only for tags matching `^v\d+\.\d+\.\d+$`.
+pub fn is_semver_v_tag(tag: &str) -> bool {
+    let Some(rest) = tag.strip_prefix('v') else {
+        return false;
+    };
+    let mut parts = rest.split('.');
+    let (Some(a), Some(b), Some(c)) = (parts.next(), parts.next(), parts.next()) else {
+        return false;
+    };
+    parts.next().is_none()
+        && !a.is_empty()
+        && !b.is_empty()
+        && !c.is_empty()
+        && [a, b, c]
+            .into_iter()
+            .all(|p| p.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// A Horizon release tag matching `^v\d+\.\d+\.\d+$`.
 pub fn is_game_tag(tag: &str) -> bool {
-    tag.strip_prefix('v')
-        .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+    is_semver_v_tag(tag)
 }
 
-/// The launcher version in a `launcher@X.Y.Z` (or `launcher-vX.Y.Z`) tag, or None for any other tag.
+/// The launcher version in a `vX.Y.Z` tag (`^v\d+\.\d+\.\d+$`), or None for any other tag.
 pub fn launcher_version(tag: &str) -> Option<&str> {
-    tag.strip_prefix(LAUNCHER_TAG_PREFIX)
-        .or_else(|| tag.strip_prefix(OLD_LAUNCHER_TAG_PREFIX))
-        .filter(|v| v.starts_with(|c: char| c.is_ascii_digit()))
+    is_semver_v_tag(tag).then(|| &tag[1..])
 }
 
-/// The tag this launcher was released as. launcher.yml gives it (`HORIZON_LAUNCHER_TAG`); a release
-/// built before it did gave only the version, of a `launcher-v` tag; a build from source is
-/// Cargo.toml's version on the 0.2 line.
+/// The tag this launcher was released as (`vX.Y.Z`).
 pub fn own_tag() -> String {
     own_tag_of(
         option_env!("HORIZON_LAUNCHER_TAG"),
@@ -613,8 +613,8 @@ fn own_tag_of(tag: Option<&str>, injected: Option<&str>) -> String {
         injected.filter(|v| !v.is_empty()),
     ) {
         (Some(tag), _) => tag.to_string(),
-        (None, Some(version)) => format!("{OLD_LAUNCHER_TAG_PREFIX}{version}"),
-        (None, None) => format!("{LAUNCHER_TAG_PREFIX}{}", env!("CARGO_PKG_VERSION")),
+        (None, Some(version)) => format!("v{version}"),
+        (None, None) => format!("v{}", env!("CARGO_PKG_VERSION")),
     }
 }
 
@@ -871,13 +871,7 @@ fn game_releases_with(
     asset: Option<&str>,
     fallback: Option<&str>,
 ) -> Vec<Release> {
-    let keep = |tag: &str| {
-        let is_offline_tag = tag
-            .strip_prefix("offline-v")
-            .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
-        (is_game_tag(tag) || horizon_release_sign::is_nightly(tag) || is_offline_tag)
-            && crate::browser::safe_name(tag).is_some()
-    };
+    let keep = |tag: &str| is_semver_v_tag(tag) && crate::browser::safe_name(tag).is_some();
     let mut out = parse_releases(list, asset, keep);
     if fallback.is_some() {
         // The same releases in the same order: only the asset looked for differs.
@@ -929,8 +923,32 @@ pub fn installable_updates(releases: &[Release]) -> Vec<Release> {
     releases.iter().filter(|r| !r.prerelease).cloned().collect()
 }
 
-/// How often a launcher left open looks for new releases: they come out several times a day.
-pub const CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+/// How often a launcher checks for updates automatically (once per 24 hours).
+pub const CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// `HORIZON_NO_UPDATE=1` disables update checks and self-update replacement entirely.
+pub fn update_check_disabled() -> bool {
+    std::env::var_os("HORIZON_NO_UPDATE")
+        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+}
+
+/// Current Unix timestamp in seconds.
+pub fn now_unix_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Whether an automatic update check is due given `last_check_unix` (24h cadence).
+pub fn update_check_due(last_check_unix: Option<u64>, now_unix: u64) -> bool {
+    if update_check_disabled() {
+        return false;
+    }
+    match last_check_unix {
+        None => true,
+        Some(last) => now_unix.saturating_sub(last) >= CHECK_EVERY.as_secs(),
+    }
+}
 
 /// The community, sponsor and website links and the official server's address, from
 /// `launcher/links.json` on main, so they can change without a launcher release. An empty address
@@ -4564,12 +4582,30 @@ pub fn releases_and_updates(
     fresh: bool,
     on_releases: impl FnOnce(Result<ReleaseCatalog, String>),
 ) -> Result<Updates, String> {
+    if update_check_disabled() {
+        return Ok(Updates {
+            horizon: None,
+            launcher: None,
+        });
+    }
     releases_and_updates_with(
         || release_list_with(fresh),
         installed,
         launcher_releases_in,
         on_releases,
     )
+}
+
+/// Evaluates available game and launcher updates directly from a parsed releases list.
+pub fn updates_from_releases(list: &horizon_release_sign::dist::Releases) -> Updates {
+    let releases = game_releases(list);
+    let installed_versions = installed();
+    let horizon = horizon_update(&releases, &installed_versions)
+        .or_else(|| architecture_update(&releases, &installed_versions));
+    Updates {
+        horizon,
+        launcher: launcher_update(&launcher_releases_in(list)),
+    }
 }
 
 fn releases_and_updates_with(
@@ -4816,9 +4852,11 @@ fn launcher_asset_running_from(appimage: bool) -> Option<&'static str> {
     }
 }
 
-/// Development builds and `HORIZON_LAUNCHER_NO_SELF_UPDATE` never replace themselves.
+/// Development builds, `HORIZON_LAUNCHER_NO_SELF_UPDATE`, and `HORIZON_NO_UPDATE=1` never replace themselves.
 pub fn self_update_allowed() -> bool {
-    !cfg!(debug_assertions) && std::env::var_os("HORIZON_LAUNCHER_NO_SELF_UPDATE").is_none()
+    !cfg!(debug_assertions)
+        && std::env::var_os("HORIZON_LAUNCHER_NO_SELF_UPDATE").is_none()
+        && !update_check_disabled()
 }
 
 /// The version in `horizon-launcher --version`'s output (`horizon-launcher 0.1.5`).
@@ -5467,6 +5505,12 @@ pub(crate) fn launcher_pinned(
         let [sums, signature] = [&files[0], &files[1]].map(|f| f.clone().unwrap_or_default());
         let text = String::from_utf8_lossy(&signature);
         entry.check_launcher_sums(file, &sums, &text, &snapshot.roles)?;
+        horizon_release_sign::verify(
+            &entry.tag,
+            &sums,
+            &text,
+            &horizon_release_sign::trusted_keys_for(REPO),
+        )?;
         Ok([sums, signature])
     })?
     .ok_or_else(|| format!("{tag} is on none of Horizon's download hosts."))?;
@@ -5515,11 +5559,13 @@ pub(crate) fn offered_stage(
     let read = |name| fs::read(stage.join(name)).map_err(|e| e.to_string());
     let signature = read(horizon_release_sign::SIGNATURE)?;
     let sums = read(horizon_release_sign::SUMS)?;
-    entry.check_launcher_sums(
-        file,
+    let sig_text = String::from_utf8_lossy(&signature);
+    entry.check_launcher_sums(file, &sums, &sig_text, &snapshot.roles)?;
+    horizon_release_sign::verify(
+        &entry.tag,
         &sums,
-        &String::from_utf8_lossy(&signature),
-        &snapshot.roles,
+        &sig_text,
+        &horizon_release_sign::trusted_keys_for(REPO),
     )?;
     Ok(Staged {
         sha256: file.sha256.clone(),
@@ -7750,19 +7796,28 @@ pub fn {f}("
 
     #[test]
     fn tags_never_mix() {
-        assert!(is_game_tag("v2026.10.13"));
+        assert!(is_game_tag("v1.0.0"));
+        assert!(is_game_tag("v9.9.9"));
+        assert!(!is_game_tag("v2026.10.13"));
         assert!(!is_game_tag("launcher-v0.2.0"));
-        assert!(!is_game_tag("vnext"));
-        assert_eq!(launcher_version("launcher-v0.2.0"), Some("0.2.0"));
-        assert_eq!(launcher_version("launcher@0.2.0"), Some("0.2.0"));
         assert!(!is_game_tag("launcher@0.2.0"));
-        assert!(is_game_tag("v0.2.0"));
-        assert!(is_launcher_tag("launcher@0.2.0"));
+        assert!(!is_game_tag("offline-v0.2.2"));
+        assert!(!is_game_tag("0.2.150"));
+        assert!(!is_game_tag("vnext"));
+        assert_eq!(launcher_version("v1.0.0"), Some("1.0.0"));
+        assert_eq!(launcher_version("v9.9.9"), Some("9.9.9"));
+        assert_eq!(launcher_version("launcher-v0.2.0"), None);
+        assert_eq!(launcher_version("launcher@0.2.0"), None);
+        assert_eq!(launcher_version("offline-v0.2.2"), None);
+        assert_eq!(launcher_version("0.2.150"), None);
         assert_eq!(launcher_version("v2026.10.13"), None);
         assert_eq!(launcher_version("launcher-vx"), None);
         let list = serde_json::json!([
-            {"tag_name": "v2026.10.12", "assets": [{"name": "horizon-linux-x86_64.tar.gz", "browser_download_url": "u", "size": 1}]},
+            {"tag_name": "v1.0.0", "assets": [{"name": "horizon-linux-x86_64.tar.gz", "browser_download_url": "u", "size": 1}]},
+            {"tag_name": "v9.0.0", "assets": [{"name": "horizon-launcher-linux-x86_64.tar.gz", "browser_download_url": "u", "size": 1}]},
             {"tag_name": "launcher-v9.0.0", "assets": [{"name": "horizon-launcher-linux-x86_64.tar.gz", "browser_download_url": "u", "size": 1}]},
+            {"tag_name": "offline-v0.2.2", "assets": [{"name": "horizon-launcher-linux-x86_64.tar.gz", "browser_download_url": "u", "size": 1}]},
+            {"tag_name": "0.2.150", "assets": [{"name": "horizon-launcher-linux-x86_64.tar.gz", "browser_download_url": "u", "size": 1}]},
             {"tag_name": "v2026.10.13", "assets": []},
             {"tag_name": "launcher-v0.0.1", "draft": true, "assets": []},
         ]);
@@ -7770,12 +7825,40 @@ pub fn {f}("
             .into_iter()
             .map(|r| r.tag)
             .collect();
-        assert_eq!(game, ["v2026.10.13", "v2026.10.12"]);
+        assert_eq!(game, ["v9.0.0", "v1.0.0"]);
         let launcher: Vec<_> = parse_releases(&listed(&list), LAUNCHER_ASSET, is_launcher_tag)
             .into_iter()
             .map(|r| r.tag)
             .collect();
-        assert_eq!(launcher, ["launcher-v9.0.0"]);
+        assert_eq!(launcher, ["v9.0.0", "v1.0.0"]);
+    }
+
+    #[test]
+    fn update_check_24h_throttle_and_version_filtering() {
+        assert!(update_check_due(None, 1_000_000));
+        assert!(!update_check_due(Some(1_000_000), 1_000_000 + 3600));
+        assert!(update_check_due(Some(1_000_000), 1_000_000 + 24 * 3600));
+
+        // Fake v9.9.9 from our repo is offered; upstream 0.2.150 / launcher@0.2.150 is ignored.
+        let asset = LAUNCHER_ASSET.unwrap_or("horizon-launcher-linux-x86_64.tar.gz");
+        let list = serde_json::json!([
+            {"tag_name": "v9.9.9", "assets": [{"name": asset, "browser_download_url": "u", "size": 1}]},
+            {"tag_name": "launcher@0.2.150", "assets": [{"name": asset, "browser_download_url": "u", "size": 1}]},
+            {"tag_name": "0.2.150", "assets": [{"name": asset, "browser_download_url": "u", "size": 1}]},
+        ]);
+        let updates = updates_from_releases(&listed(&list));
+        assert_eq!(
+            updates.launcher.as_ref().map(|r| r.tag.as_str()),
+            Some("v9.9.9")
+        );
+
+        let upstream_only = serde_json::json!([
+            {"tag_name": "launcher@0.2.150", "assets": [{"name": asset, "browser_download_url": "u", "size": 1}]},
+            {"tag_name": "0.2.150", "assets": [{"name": asset, "browser_download_url": "u", "size": 1}]},
+            {"tag_name": "v0.2.150", "assets": [{"name": asset, "browser_download_url": "u", "size": 1}]},
+        ]);
+        let updates = updates_from_releases(&listed(&upstream_only));
+        assert!(updates.launcher.is_none());
     }
 
     /// Rolling a release back (`gh release edit <tag> --draft`, docs/release-flow.md) makes the
@@ -7784,24 +7867,24 @@ pub fn {f}("
     fn withdrawn_release_is_never_offered() {
         let asset = ASSET.unwrap_or("horizon-linux-x86_64.tar.gz");
         let list = serde_json::json!([
-            {"tag_name": "v2026.10.15.1", "draft": true, "assets": [{"name": asset, "browser_download_url": "bad", "size": 1}]},
-            {"tag_name": "v2026.10.15", "assets": [{"name": asset, "browser_download_url": "good", "size": 1}]},
-            {"tag_name": "v2026.10.14", "assets": [{"name": asset, "browser_download_url": "old", "size": 1}]},
+            {"tag_name": "v1.0.15", "draft": true, "assets": [{"name": asset, "browser_download_url": "bad", "size": 1}]},
+            {"tag_name": "v1.0.14", "assets": [{"name": asset, "browser_download_url": "good", "size": 1}]},
+            {"tag_name": "v1.0.13", "assets": [{"name": asset, "browser_download_url": "old", "size": 1}]},
         ]);
         let releases = parse_releases(&listed(&list), Some(asset), is_game_tag);
-        assert!(releases.iter().all(|r| r.tag != "v2026.10.15.1"));
+        assert!(releases.iter().all(|r| r.tag != "v1.0.15"));
         assert_eq!(
             latest(&releases).map(|r| r.tag.as_str()),
-            Some("v2026.10.15")
+            Some("v1.0.14")
         );
         let offered = |installed: &[&str]| {
             let installed: Vec<String> = installed.iter().map(|t| t.to_string()).collect();
             horizon_update(&releases, &installed).map(|r| r.tag)
         };
-        assert_eq!(offered(&["v2026.10.14"]), Some("v2026.10.15".into()));
-        assert_eq!(offered(&[]), Some("v2026.10.15".into()));
+        assert_eq!(offered(&["v1.0.13"]), Some("v1.0.14".into()));
+        assert_eq!(offered(&[]), Some("v1.0.14".into()));
         // Who installed the withdrawn one is not told to "update" to an older version.
-        assert_eq!(offered(&["v2026.10.15.1", "v2026.10.14"]), None);
+        assert_eq!(offered(&["v1.0.15", "v1.0.13"]), None);
     }
 
     #[test]
@@ -7962,16 +8045,9 @@ pub fn {f}("
     }
 
     #[test]
-    fn the_version_is_the_one_the_release_workflow_injects() {
-        assert_eq!(version_or(Some("0.4.2")), "0.4.2");
-        assert_eq!(version_or(Some("")), env!("CARGO_PKG_VERSION"));
-        assert_eq!(version_or(None), env!("CARGO_PKG_VERSION"));
-        assert_eq!(
-            VERSION,
-            option_env!("HORIZON_LAUNCHER_VERSION")
-                .filter(|v| !v.is_empty())
-                .unwrap_or(env!("CARGO_PKG_VERSION"))
-        );
+    fn the_version_is_always_cargo_pkg_version() {
+        assert_eq!(VERSION, env!("CARGO_PKG_VERSION"));
+        assert_eq!(own_tag_of(None, None), format!("v{}", env!("CARGO_PKG_VERSION")));
         // Self-update compares releases with that version: this launcher's own release is no update.
         let r = |tag: String| Release {
             tag,

@@ -422,7 +422,16 @@ impl Launcher {
             this.load_auth_statuses(true);
             this.held_preview_from_env();
             this.check_held();
-            this.fetch_startup_releases();
+            if !backend::update_check_disabled()
+                && backend::update_check_due(
+                    this.settings.last_update_check,
+                    backend::now_unix_secs(),
+                )
+            {
+                this.fetch_startup_releases();
+            } else if this.settings.last_update_check.is_some() {
+                this.checked = Some(Instant::now());
+            }
             this.mods_auto_update();
             this.fetch_links();
             this.watch_shop(cx);
@@ -644,11 +653,13 @@ impl Launcher {
     pub(crate) fn check_updates(&mut self, fresh: bool) {
         // One check at a time: a second start would let the first answer
         // clear `checking_updates` while this one is still running.
-        if self.checking_updates {
+        if self.checking_updates || backend::update_check_disabled() {
             return;
         }
         self.checked = Some(Instant::now());
         self.checking_updates = true;
+        self.settings.last_update_check = Some(backend::now_unix_secs());
+        self.save_settings();
         let tx = self.tx.clone();
         // A failed Stable download is offered again only after a list read from the network.
         let failed = self.stable_failed.is_some();
@@ -818,11 +829,13 @@ impl Launcher {
     }
 
     pub(crate) fn fetch_startup_releases(&mut self) {
-        if self.checking_updates {
+        if self.checking_updates || backend::update_check_disabled() {
             return;
         }
         self.checked = Some(Instant::now());
         self.checking_updates = true;
+        self.settings.last_update_check = Some(backend::now_unix_secs());
+        self.save_settings();
         let tx = self.tx.clone();
         let generation = self.stable_generation;
         std::thread::spawn(move || {

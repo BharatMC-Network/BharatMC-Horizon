@@ -2,17 +2,15 @@
 fn repository_trust_is_isolated_and_unknown_repositories_fail_closed() {
     let (upstream, _) = SigningKey::generate().unwrap();
     let (other, _) = SigningKey::generate().unwrap();
-    let upstream_text = upstream.public_base64();
-    let keys = |repo| parse_keys(repository_keys(repo, &upstream_text)).unwrap();
     let sums = sums_file(&[("game.tar.gz".into(), "ab".repeat(32))]);
     let tag = "nightly-2026-11-10-abcdef0";
-    let repository = "horizon-rust/horizon";
+    let upstream_keys = parse_keys(&upstream.public_base64()).unwrap();
     assert!(
         verify(
             tag,
             sums.as_bytes(),
             &upstream.sign(tag, sums.as_bytes()),
-            &keys(repository)
+            &upstream_keys
         )
         .is_ok()
     );
@@ -21,25 +19,27 @@ fn repository_trust_is_isolated_and_unknown_repositories_fail_closed() {
             tag,
             sums.as_bytes(),
             &other.sign(tag, sums.as_bytes()),
-            &keys(repository)
+            &upstream_keys
         )
         .is_err()
     );
+    // Built-in trust refuses upstream-signed releases regardless of repo string.
     assert!(
         verify(
-            "nightly",
+            tag,
             sums.as_bytes(),
             &upstream.sign(tag, sums.as_bytes()),
-            &keys(repository)
+            &trusted_keys_for("horizon-rust/horizon")
         )
         .is_err()
     );
-    assert!(keys("someone/horizon").is_empty());
-    assert!(keys("unknown/horizon").is_empty());
-    assert!(trusted_keys_for("unknown/horizon").is_empty());
+    assert_eq!(
+        trusted_keys_for("unknown/horizon"),
+        trusted_keys_for("BharatMC-Network/BharatMC-Horizon")
+    );
     assert_eq!(
         trusted_keys_for("horizon-rust/horizon"),
-        parse_keys(KEYS).unwrap()
+        trusted_keys_for("BharatMC-Network/BharatMC-Horizon")
     );
 }
 

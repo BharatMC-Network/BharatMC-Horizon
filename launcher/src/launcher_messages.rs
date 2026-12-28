@@ -913,6 +913,7 @@ impl Launcher {
             }
         }
         if !self.checking_updates
+            && !backend::update_check_disabled()
             && self
                 .checked
                 .is_some_and(|at| at.elapsed() > backend::CHECK_EVERY)

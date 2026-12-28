@@ -1269,8 +1269,7 @@ fn horizon_row_status(
         None if checking => tr("Checking…").to_string(),
         None => match error {
             Some(e) => e.to_string(),
-            None if checked => tr("Up to date").to_string(),
-            None => tr("Checking…").to_string(),
+            None => tr("Up to date").to_string(),
         },
     }
 }
