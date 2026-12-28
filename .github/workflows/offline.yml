@@ -342,7 +342,7 @@ jobs:
           run_client() {
             local name="$1" dir="$2" attempt=1
             while [ "$attempt" -le 2 ]; do
-              timeout 25 "$client" --resources "$res" --game-dir "$dir" --headless --offscreen --server 127.0.0.1:25566 --name "$name" --timeout 8 > "$dir/client.log" 2>&1 || true
+              timeout 25 "$client" --resources "$res" --game-dir "$dir" --headless --offscreen --server 127.0.0.1:25566 --name "$name" > "$dir/client.log" 2>&1 || true
               if grep -q "$name" scratch_srv/srv.log; then
                 return 0
               fi
