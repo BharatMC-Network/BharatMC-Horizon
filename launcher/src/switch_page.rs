@@ -47,8 +47,17 @@ fn account_menu_subtitle_color(needs_sign_in: bool, t: &Theme) -> Hsla {
 impl Launcher {
     /// The chip's two lines: the name that plays, and how.
     pub(super) fn who_plays(&self) -> (String, &'static str) {
-        match self.accounts.selected() {
-            Some(a) => (a.name.clone(), tr("Microsoft account")),
+        match self.accounts.active_player() {
+            Some(horizon_launcher::account::Player::Microsoft(uuid)) => (
+                self.accounts
+                    .accounts
+                    .iter()
+                    .find(|a| a.uuid == uuid)
+                    .map(|a| a.name.clone())
+                    .unwrap_or_default(),
+                tr("Microsoft account"),
+            ),
+            Some(horizon_launcher::account::Player::Offline(name)) => (name, tr("Offline")),
             None => (String::new(), tr("Sign in with Microsoft")),
         }
     }

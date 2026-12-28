@@ -994,11 +994,15 @@ impl Launcher {
         let strip = self.nav_strip.render(tabs, &t, performance, window);
 
         let (name, how) = self.who_plays();
-        let face = self.accounts.selected().map(|a| a.uuid.clone());
+        let active = self.accounts.active_player();
+        let face = match &active {
+            Some(horizon_launcher::account::Player::Microsoft(uuid)) => Some(uuid.clone()),
+            _ => None,
+        };
         let open = self.account_menu;
         // Signed out, the chip is only the face: the Sign in with Microsoft button beside it
         // says it once, and the page tabs keep their room.
-        let signed_in = face.is_some() && !tight;
+        let signed_in = active.is_some() && !tight;
         let chip =
             div()
                 .id("account")
@@ -1305,6 +1309,97 @@ impl Launcher {
                     id,
                 ),
                 &t,
+            ));
+        }
+        for (i, offline_name) in self.accounts.offline.iter().cloned().enumerate() {
+            let chosen = matches!(
+                self.accounts.active_player(),
+                Some(horizon_launcher::account::Player::Offline(ref n))
+                    if n.eq_ignore_ascii_case(&offline_name)
+            );
+            let id = SharedString::from(format!("account-pick-offline-{i}"));
+            let pick = offline_name.clone();
+            menu = menu.child(keyboard(
+                track_hover(
+                    div()
+                        .id(id.clone())
+                        .relative()
+                        .flex()
+                        .items_center()
+                        .gap(px(12.))
+                        .h(px(48.))
+                        .px(px(10.))
+                        .rounded(px(radius::CONTROL))
+                        .cursor_pointer()
+                        .child(hover_layer(&id, white(0.07), radius::CONTROL, 0.))
+                        .child(
+                            div()
+                                .relative()
+                                .size(px(30.))
+                                .child(self.profile_heads.draw(None, 30., 8., self.scale, &t)),
+                        )
+                        .child(
+                            div()
+                                .relative()
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .min_w_0()
+                                .child(
+                                    ui::text(14., FontWeight::MEDIUM, ink::FULL)
+                                        .truncate()
+                                        .child(offline_name),
+                                )
+                                .child(
+                                    ui::text(12., FontWeight::NORMAL, ink::FAINT)
+                                        .truncate()
+                                        .child(tr("Offline")),
+                                ),
+                        )
+                        .when(chosen, |d| {
+                            d.child(ui::icon("tick-02", 16., ui::color(soft)).relative())
+                        })
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            let mut accounts = Accounts::load();
+                            if accounts.select_offline(&pick) {
+                                let _ = accounts.save();
+                                this.accounts = accounts;
+                            }
+                            this.account_menu = false;
+                            cx.notify();
+                        })),
+                    id,
+                ),
+                &t,
+            ));
+        }
+        menu = menu.child(div().mt(px(4.)).child(
+            ui::menu_row("account-add-offline", "user-add-01", tr("Add offline name…"), false, &t)
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    let mut accounts = Accounts::load();
+                    let name = horizon_launcher::account::generate_offline_name();
+                    if accounts.add_offline(&name).is_ok() {
+                        let _ = accounts.save();
+                        this.accounts = accounts;
+                    }
+                    this.account_menu = false;
+                    cx.notify();
+                })),
+        ));
+        if horizon_launcher::account::client_id().is_some() {
+            menu = menu.child(div().mt(px(4.)).child(
+                ui::menu_row(
+                    "account-sign-in-ms",
+                    "user",
+                    tr("Sign in with Microsoft"),
+                    false,
+                    &t,
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.account_menu = false;
+                    this.start_sign_in();
+                    cx.notify();
+                })),
             ));
         }
         menu = menu.child(div().mt(px(4.)).child(

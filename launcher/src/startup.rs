@@ -91,6 +91,38 @@ fn run_launcher() {
     }
     // Windows setup: `setup --quiet` / `uninstall --quiet` run here without a window, and never
     // reach the CLI parser below (so neither the MCP tools nor the completions list them).
+    if std::env::args().any(|a| a == "--print-home-state") {
+        let accounts = Accounts::load();
+        let active = accounts.active_player();
+        let has_offline =
+            matches!(active, Some(horizon_launcher::account::Player::Offline(_)));
+        let owner = if has_offline { Some(true) } else { Some(false) };
+        let press = play_press(false, owner, false);
+        let cta = crate::glass_home::home_cta_state(active.as_ref(), press, owner);
+        let topbar = match crate::frame::topbar_account_widget(active) {
+            crate::frame::TopbarAccountWidget::MicrosoftSignedIn => "Microsoft".to_owned(),
+            crate::frame::TopbarAccountWidget::OfflinePlayer { label, .. } => {
+                format!("Offline:{label}")
+            }
+            crate::frame::TopbarAccountWidget::SignedOut { label, .. } => {
+                format!("SignedOut:{label}")
+            }
+        };
+        let title = titlebar::options()
+            .title
+            .map(|s| s.to_string())
+            .unwrap_or_default();
+        println!(
+            "{}",
+            serde_json::json!({
+                "version": backend::VERSION,
+                "title": title,
+                "topbar": topbar,
+                "cta": cta,
+            })
+        );
+        std::process::exit(0);
+    }
     #[cfg(windows)]
     if let Some(code) = horizon_launcher::installer::run_quiet() {
         std::process::exit(code);

@@ -764,7 +764,10 @@ impl Launcher {
                 )
             }
             None => {
-                let owner = if horizon_launcher::developer_offline::selected() {
+                let active = self.accounts.active_player();
+                let has_offline =
+                    matches!(active, Some(horizon_launcher::account::Player::Offline(_)));
+                let owner = if horizon_launcher::developer_offline::selected() || has_offline {
                     Some(true)
                 } else {
                     self.owner
