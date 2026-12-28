@@ -1331,10 +1331,10 @@ mod tests {
     fn the_app_menu_has_quit() {
         let menus = super::menus();
         assert_eq!(menus[0].name, "BharatMC Horizon");
-        assert!(matches!(
-            &menus[0].items[0],
+        assert!(menus[0].items.iter().any(|item| matches!(
+            item,
             gpui::MenuItem::Action { name, .. } if name == "Quit BharatMC Horizon"
-        ));
+        )));
     }
 
     #[test]

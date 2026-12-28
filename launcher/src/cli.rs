@@ -4909,14 +4909,14 @@ mod tests {
         // The export mode picks the newest installed release or Nightly, never a native build
         // (`native-*`), and `--update` changes nothing when it already is the newest.
         let installed = vec![
-            "v2026.10.13".to_string(),
-            "v2026.09.01".to_string(),
+            "v1.0.13".to_string(),
+            "v1.0.1".to_string(),
             "native-2b03c1".to_string(),
         ];
         for update in [false, true] {
             assert_eq!(
                 native_mods::base_for(None, &installed, update).as_deref(),
-                Some("v2026.10.13")
+                Some("v1.0.13")
             );
         }
         assert_eq!(native_mods::base_for(None, &[], false), None);
