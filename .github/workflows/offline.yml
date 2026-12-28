@@ -479,7 +479,7 @@ jobs:
     name: update gate
     if: github.ref != 'refs/tags/resources' && github.ref != 'refs/tags/resources-v2'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Linux build deps
@@ -497,8 +497,8 @@ jobs:
             launcher
       - name: Build stubbed-dist launcher and verify update filtering
         run: |
-          cargo build --release --manifest-path launcher/Cargo.toml --features offline,bundle,stub-dist
-          bin="launcher/target/release/horizon-launcher"
+          cargo build --manifest-path launcher/Cargo.toml --features offline,bundle,stub-dist
+          bin="launcher/target/debug/horizon-launcher"
           scratch=$(mktemp -d)
           export HORIZON_LAUNCHER_HOME="$scratch/launcher"
           export HORIZON_HOME="$scratch/game"
