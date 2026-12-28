@@ -74,7 +74,7 @@ fn sha256_file(path: &Path) -> Result<String, String> {
         }
         hasher.update(&buf[..n]);
     }
-    Ok(hasher.finish_hex())
+    Ok(hasher.hex())
 }
 
 fn verify_file_against_proof(
@@ -91,7 +91,7 @@ fn verify_file_against_proof(
         .find_map(|(name, hex)| (name == asset).then_some(hex))
         .ok_or_else(|| format!("{asset} missing from signed SHA256SUMS for {tag}"))?;
     let actual = sha256_file(path)?;
-    horizon_release_sign::check(asset, expected, &actual).map_err(one_line)
+    horizon_release_sign::check(asset, &expected, &actual).map_err(one_line)
 }
 
 /// Stages `bytes` to `.new[.exe].part`, verifies signature (`keys`) and SHA-256 (`sums`), and

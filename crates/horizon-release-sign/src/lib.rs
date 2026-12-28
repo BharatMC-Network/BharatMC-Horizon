@@ -123,14 +123,16 @@ mod offline_key_tests {
             )
             .is_err()
         );
-        assert!(signed_digest(
-            tag,
-            asset,
-            Some(sums.as_bytes()),
-            Some(&sig),
-            &trusted_keys_for("BharatMC-Network/BharatMC-Horizon"),
-        )
-        .is_err());
+        assert!(
+            signed_digest(
+                tag,
+                asset,
+                Some(sums.as_bytes()),
+                Some(&sig),
+                &trusted_keys_for("BharatMC-Network/BharatMC-Horizon"),
+            )
+            .is_err()
+        );
     }
 }
 
