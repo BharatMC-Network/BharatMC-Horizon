@@ -2707,39 +2707,7 @@ impl Accounts {
         let _ = self.save();
         name
     }
-    #[cfg(test)]
-mod offline_rename_tests {
-    use super::*;
-
-    #[test]
-    fn rename_offline_migrates_look_updates_uuid_and_validates() {
-        let mut accounts = Accounts::default();
-        accounts.add_offline("Player1234").unwrap();
-        accounts.add_offline("OtherUser").unwrap();
-        accounts
-            .looks
-            .insert("Player1234".into(), serde_json::json!({"skin": "classic"}));
-
-        let old_uuid = offline_uuid("Player1234");
-        assert!(accounts.rename_offline("Player1234", "ab").is_err());
-        assert!(accounts
-            .rename_offline("Player1234", "12345678901234567")
-            .is_err());
-        assert!(accounts.rename_offline("Player1234", "otheruser").is_err());
-
-        accounts.rename_offline("Player1234", "BharatPlayer").unwrap();
-        assert!(accounts.offline.contains(&"BharatPlayer".to_string()));
-        assert!(!accounts.offline.contains(&"Player1234".to_string()));
-        assert!(!accounts.looks.contains_key("Player1234"));
-        assert_eq!(
-            accounts.looks.get("BharatPlayer"),
-            Some(&serde_json::json!({"skin": "classic"}))
-        );
-        assert_ne!(offline_uuid("BharatPlayer"), old_uuid);
-    }
-}
-
-/// Find an account by name (any case) or UUID (with or without dashes).
+    /// Find an account by name (any case) or UUID (with or without dashes).
     pub fn find(&self, who: &str) -> Option<&Account> {
         let undashed = who.replace('-', "").to_lowercase();
         self.accounts
@@ -3684,6 +3652,40 @@ fn java_player_with(
         token: secrets.minecraft_token,
         xuid: secrets.xuid.unwrap_or_default(),
     })
+}
+
+#[cfg(test)]
+mod offline_rename_tests {
+    use super::*;
+
+    #[test]
+    fn rename_offline_migrates_look_updates_uuid_and_validates() {
+        let mut accounts = Accounts::default();
+        accounts.add_offline("Player1234").unwrap();
+        accounts.add_offline("OtherUser").unwrap();
+        accounts
+            .looks
+            .insert("Player1234".into(), serde_json::json!({"skin": "classic"}));
+
+        let old_uuid = offline_uuid("Player1234");
+        assert!(accounts.rename_offline("Player1234", "ab").is_err());
+        assert!(accounts
+            .rename_offline("Player1234", "12345678901234567")
+            .is_err());
+        assert!(accounts.rename_offline("Player1234", "otheruser").is_err());
+
+        accounts
+            .rename_offline("Player1234", "BharatPlayer")
+            .unwrap();
+        assert!(accounts.offline.contains(&"BharatPlayer".to_string()));
+        assert!(!accounts.offline.contains(&"Player1234".to_string()));
+        assert!(!accounts.looks.contains_key("Player1234"));
+        assert_eq!(
+            accounts.looks.get("BharatPlayer"),
+            Some(&serde_json::json!({"skin": "classic"}))
+        );
+        assert_ne!(offline_uuid("BharatPlayer"), old_uuid);
+    }
 }
 
 #[cfg(test)]
