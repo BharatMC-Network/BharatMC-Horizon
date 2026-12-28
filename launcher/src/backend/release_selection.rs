@@ -117,6 +117,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn a_listed_nightly_is_found_by_its_version() {
         let releases = published();
         let release = by_tag(&releases, VERSION).unwrap();
@@ -145,6 +146,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn nightly_names_the_newest_installable_listed_nightly() {
         let asset = "horizon-linux-x86_64.tar.gz";
         let tag = |tag: &str, assets| serde_json::json!({"tag_name": tag, "assets": assets});

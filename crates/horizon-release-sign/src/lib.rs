@@ -114,7 +114,15 @@ mod offline_key_tests {
         let asset = "horizon-windows-x64.zip";
         let sums = format!("{}  {asset}\n", "ab".repeat(32));
         let sig = upstream_signer.sign(tag, sums.as_bytes());
-        assert!(verify(tag, sums.as_bytes(), &sig, &trusted_keys_for("horizon-rust/horizon")).is_err());
+        assert!(
+            verify(
+                tag,
+                sums.as_bytes(),
+                &sig,
+                &trusted_keys_for("horizon-rust/horizon")
+            )
+            .is_err()
+        );
         assert!(signed_digest(
             tag,
             asset,

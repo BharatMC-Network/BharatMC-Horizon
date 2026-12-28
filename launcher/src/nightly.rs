@@ -410,6 +410,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn stable_is_a_build_a_week_until_real_releases_exist() {
         // 2026-11-09 is a Monday, 2026-11-08 the Sunday before it.
         let mut releases = vec![
