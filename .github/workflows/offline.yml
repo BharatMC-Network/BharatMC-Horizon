@@ -63,6 +63,7 @@ jobs:
           cargo test -p horizon-release-sign
           cargo test -p horizon-protocol --lib offline_uuid
           cargo test -p horizon-client --lib --features offline offline_name
+          cargo test -p horizon-client --lib online_mode_lan_follows_host_account
 
   build:
     name: build ${{ matrix.os }}
@@ -320,11 +321,13 @@ jobs:
           curl -fsSL -o 26.4.1.tar.zst "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources-v2/26.4.1.tar.zst"
           tar --zstd -xf 26.4.1.tar.zst -C "$res"
           printf "eula=true\n" > scratch_srv/eula.txt
-          printf "online-mode=false\nserver-port=25566\n" > scratch_srv/server.properties
+          printf "online-mode=false\nwhite-list=false\nlevel-type=flat\nspawn-protection=0\nmax-players=4\nserver-port=25566\n" > scratch_srv/server.properties
           client="$PWD/target/debug/horizon-client"
-          (cd scratch_srv && "$client" --resources "$res" --dedicated --nogui --port 25566 > srv.log 2>&1) &
+          mkfifo scratch_srv/srv.in
+          (cd scratch_srv && "$client" --resources "$res" --dedicated --nogui --port 25566 < srv.in > srv.log 2>&1) &
           srv_pid=$!
-          trap 'kill $srv_pid 2>/dev/null || true' EXIT
+          exec 3> scratch_srv/srv.in
+          trap 'exec 3>&-; kill $srv_pid 2>/dev/null || true' EXIT
           python3 - <<'PY'
           import socket, time
           deadline = time.time() + 60.0
@@ -339,40 +342,60 @@ jobs:
           PY
           n1="Player$((RANDOM % 9000 + 1000))"
           n2="Guest$((RANDOM % 9000 + 1000))"
-          run_client() {
+          join_client() {
             local name="$1" dir="$2" attempt=1
             while [ "$attempt" -le 2 ]; do
-              timeout 25 "$client" --resources "$res" --game-dir "$dir" --headless --offscreen --server 127.0.0.1:25566 --name "$name" > "$dir/client.log" 2>&1 || true
-              if grep -q "$name" scratch_srv/srv.log; then
-                return 0
-              fi
+              rm -f "$dir/client.log"
+              timeout 65 "$client" --resources "$res" --game-dir "$dir" --headless --offscreen --server 127.0.0.1:25566 --name "$name" > "$dir/client.log" 2>&1 &
+              local cpid=$!
+              local waited=0
+              while [ "$waited" -lt 60 ]; do
+                if grep -q "${name} joined the game" scratch_srv/srv.log; then
+                  if grep -q "not_signed_in" "$dir/client.log"; then
+                    echo "::error::Client $name logged not_signed_in"
+                    cat "$dir/client.log"
+                    kill "$cpid" 2>/dev/null || true
+                    exit 1
+                  fi
+                  return 0
+                fi
+                sleep 1
+                waited=$((waited + 1))
+              done
+              kill "$cpid" 2>/dev/null || true
+              wait "$cpid" 2>/dev/null || true
               attempt=$((attempt + 1))
               sleep 2
             done
-            echo "::error::Client $name did not appear in server log after 2 attempts"
+            echo "::error::Client $name did not join the game within 60s after 2 attempts"
             cat scratch_srv/srv.log || true
             cat "$dir/client.log" || true
             exit 1
           }
-          run_client "$n1" "$PWD/scratch_c1"
-          run_client "$n2" "$PWD/scratch_c2"
+          join_client "$n1" "$PWD/scratch_c1"
+          join_client "$n2" "$PWD/scratch_c2"
+          printf "list uuids\n" >&3
+          sleep 2
           python3 - "$n1" "$n2" <<'PY'
-          import hashlib, re, sys
+          import re, sys
           n1, n2 = sys.argv[1], sys.argv[2]
           log = open("scratch_srv/srv.log").read()
-          print(f"Server log lines mentioning {n1}/{n2}:")
-          for line in log.splitlines():
-              if n1 in line or n2 in line:
-                  print(" ", line)
-          def offline_uuid(name):
-              d = bytearray(hashlib.md5(f"OfflinePlayer:{name}".encode()).digest())
-              d[6] = (d[6] & 0x0f) | 0x30
-              d[8] = (d[8] & 0x3f) | 0x80
-              h = d.hex()
-              return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
-          u1, u2 = offline_uuid(n1), offline_uuid(n2)
-          assert u1 != u2, f"UUID collision: {u1} == {u2}"
-          print(f"Verified distinct offline UUIDs: {n1}={u1}, {n2}={u2}")
+          assert f"{n1} joined the game" in log, f"{n1} missing joined the game"
+          assert f"{n2} joined the game" in log, f"{n2} missing joined the game"
+          list_lines = [l for l in log.splitlines() if "players online" in l or (n1 in l and n2 in l)]
+          print("Player list output:")
+          for l in list_lines:
+              print(" ", l)
+          assert any(n1 in l and n2 in l for l in list_lines), f"Both {n1} and {n2} not in list output"
+          uuids = {}
+          for name in (n1, n2):
+              m = re.search(rf"{re.escape(name)}\s*\(([0-9a-fA-F-]+)\)", "\n".join(list_lines))
+              if not m:
+                  m = re.search(rf"UUID of player {re.escape(name)} is ([0-9a-fA-F-]+)", log)
+              assert m, f"Could not find UUID for {name} in server log"
+              uuids[name] = m.group(1)
+          assert uuids[n1] != uuids[n2], f"UUID collision: {uuids}"
+          print(f"Verified in-world join + distinct UUIDs from list/server: {n1}={uuids[n1]}, {n2}={uuids[n2]}")
           PY
 
   draft-release:
@@ -390,7 +413,7 @@ jobs:
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
-          tag="offline-v0.2.0"
+          tag="offline-v0.2.1"
           bash tools/ci/sign_release.sh "$tag" dist/horizon-offline-windows-x64.zip dist/horizon-offline-linux-x64.tar.zst
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - name: Publish pre-release & assert anonymous reachability
@@ -423,7 +446,7 @@ jobs:
           test "$code" = "200" || { echo "build release exe zip is not publicly reachable: $code"; exit 1; }
 
   verify:
-    name: verify published offline-v0.2.0
+    name: verify published offline-v0.2.1
     needs: [draft-release]
     if: always() && (github.event_name == 'workflow_dispatch' || needs.draft-release.result == 'success')
     runs-on: ubuntu-24.04
@@ -432,7 +455,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify zip/tar.zst hygiene, SHA256SUMS, and Ed25519 signature against release-keys.txt
         run: |
-          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/offline-v0.2.0"
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/offline-v0.2.1"
           curl -sSLo horizon-offline-windows-x64.zip -H 'Authorization:' "$base/horizon-offline-windows-x64.zip"
           curl -sSLo horizon-offline-linux-x64.tar.zst -H 'Authorization:' "$base/horizon-offline-linux-x64.tar.zst"
           curl -sSLo SHA256SUMS -H 'Authorization:' "$base/SHA256SUMS"
@@ -462,7 +485,7 @@ jobs:
           ]
           assert pub_lines, "No public key in release-keys.txt"
           pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(pub_lines[0]))
-          msg = b"horizon release offline-v0.2.0\n" + pathlib.Path("SHA256SUMS").read_bytes()
+          msg = b"horizon release offline-v0.2.1\n" + pathlib.Path("SHA256SUMS").read_bytes()
           sig = base64.b64decode(pathlib.Path("SHA256SUMS.sig").read_text().strip().splitlines()[0])
           pub.verify(sig, msg)
           print("Verified offline-v0.1.0 SHA256SUMS.sig against release-keys.txt!")

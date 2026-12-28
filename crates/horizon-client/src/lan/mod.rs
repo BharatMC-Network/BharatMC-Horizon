@@ -261,7 +261,11 @@ impl OnlineMode {
     /// friends world authenticates its guests when the host is signed in;
     /// an offline name hosts in offline mode.
     pub fn lan() -> Option<Arc<Self>> {
-        crate::auth::current()?;
+        Self::lan_for(crate::auth::current().as_deref())
+    }
+
+    pub fn lan_for(session: Option<&crate::auth::AuthSession>) -> Option<Arc<Self>> {
+        session?;
         Self::generate(false)
             .map_err(|e| log::warn!("LAN stays in offline mode: {e}"))
             .ok()
@@ -4454,5 +4458,12 @@ mod tests {
         assert!(shared.waiting.lock().unwrap().is_empty());
         drop((held, newcomer));
         assert_eq!(shared.connections.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    fn online_mode_lan_follows_host_account() {
+        assert!(OnlineMode::lan_for(None).is_none());
+        let session = crate::auth::AuthSession::new("Notch", 1, "tok");
+        assert!(OnlineMode::lan_for(Some(&session)).is_some());
     }
 }
