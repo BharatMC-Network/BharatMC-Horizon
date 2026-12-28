@@ -168,7 +168,10 @@ fn run_launcher() {
             &swap_keys,
         ) {
             Ok(path) => {
-                println!("{}", serde_json::json!({"staged": path.display().to_string()}));
+                println!(
+                    "{}",
+                    serde_json::json!({"staged": path.display().to_string()})
+                );
                 std::process::exit(0);
             }
             Err(err) => {
@@ -189,8 +192,8 @@ fn run_launcher() {
                 eprintln!("HORIZON_STUB_DIST missing: {e}");
                 std::process::exit(2);
             });
-            let list: horizon_release_sign::dist::Releases =
-                serde_json::from_str(&raw).unwrap_or_else(|e| {
+            let list: horizon_release_sign::dist::Releases = serde_json::from_str(&raw)
+                .unwrap_or_else(|e| {
                     eprintln!("Invalid HORIZON_STUB_DIST JSON: {e}");
                     std::process::exit(2);
                 });

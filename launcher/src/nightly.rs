@@ -411,19 +411,9 @@ mod tests {
 
     #[test]
     fn stable_is_a_build_a_week_until_real_releases_exist() {
-        // With vX.Y.Z releases present, stable selects the newest release.
-        let mut releases = vec![
-            build("v0.2.97", false, true),
-            build("v0.2.96", false, true),
-        ];
-        releases.insert(0, build("v1.0.0", false, true));
-        assert_eq!(
-            stable_builds(&releases),
-            [StableBuild {
-                tag: "v1.0.0".into(),
-                week: None
-            }]
-        );
+        // Nightly channel is disabled and v* launcher/game tags are handled by game_releases.
+        let releases = vec![build("v1.0.0", false, true), build("v0.2.97", false, true)];
+        assert!(stable_builds(&releases).is_empty());
     }
 
     #[test]

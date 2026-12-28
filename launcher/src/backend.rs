@@ -584,6 +584,7 @@ pub fn is_semver_v_tag(tag: &str) -> bool {
         && !a.is_empty()
         && !b.is_empty()
         && !c.is_empty()
+        && a.parse::<u64>().is_ok_and(|major| major < FIRST_YEAR)
         && [a, b, c]
             .into_iter()
             .all(|p| p.bytes().all(|b| b.is_ascii_digit()))
@@ -6007,16 +6008,16 @@ mod tests {
             keys.launcher.sign("v2.0.1", sums.as_bytes()),
         ] {
             let base = serve(&sums, signature);
-            assert!(pinned(&at(&sums, &base), "launcher@0.2.0", TAG).is_err());
+            assert!(pinned(&at(&sums, &base), "v0.2.0", TAG).is_err());
         }
         // A base whose pair doesn't verify gives way to the next.
         let both = snapshot(&sums, vec![unpinned, good]);
-        assert!(pinned(&both, "launcher@0.2.0", TAG).is_ok());
+        assert!(pinned(&both, "v0.2.0", TAG).is_ok());
         // Only a strictly newer launcher, and only one the list offers.
-        for own in ["launcher@0.3.0", "launcher@0.4.0"] {
+        for own in ["v2.0.0", "v3.0.0"] {
             assert!(pinned(&listed, own, TAG).is_err(), "{own}");
         }
-        assert!(pinned(&listed, "launcher@0.2.0", "launcher@0.3.1").is_err());
+        assert!(pinned(&listed, "v0.2.0", "v2.0.1").is_err());
     }
 
     /// A listed build installs only from the `SHA256SUMS` the list pins, at the list's SHA-256
@@ -6107,7 +6108,10 @@ mod tests {
         assert_eq!(shown, [("v1.1.0", false, None), ("v1.0.0", false, None)]);
         assert_eq!(
             releases[0].asset,
-            Some(("https://dl.example/v1.1.0/horizon-linux-x86_64.tar.gz".into(), 1))
+            Some((
+                "https://dl.example/v1.1.0/horizon-linux-x86_64.tar.gz".into(),
+                1
+            ))
         );
         assert_eq!(installable_updates(&releases).len(), 2);
     }
@@ -7814,10 +7818,7 @@ pub fn {f}("
         ]);
         let releases = parse_releases(&listed(&list), Some(asset), is_game_tag);
         assert!(releases.iter().all(|r| r.tag != "v1.0.15"));
-        assert_eq!(
-            latest(&releases).map(|r| r.tag.as_str()),
-            Some("v1.0.14")
-        );
+        assert_eq!(latest(&releases).map(|r| r.tag.as_str()), Some("v1.0.14"));
         let offered = |installed: &[&str]| {
             let installed: Vec<String> = installed.iter().map(|t| t.to_string()).collect();
             horizon_update(&releases, &installed).map(|r| r.tag)
@@ -7988,7 +7989,10 @@ pub fn {f}("
     #[test]
     fn the_version_is_always_cargo_pkg_version() {
         assert_eq!(VERSION, env!("CARGO_PKG_VERSION"));
-        assert_eq!(own_tag_of(None, None), format!("v{}", env!("CARGO_PKG_VERSION")));
+        assert_eq!(
+            own_tag_of(None, None),
+            format!("v{}", env!("CARGO_PKG_VERSION"))
+        );
         // Self-update compares releases with that version: this launcher's own release is no update.
         let r = |tag: String| Release {
             tag,

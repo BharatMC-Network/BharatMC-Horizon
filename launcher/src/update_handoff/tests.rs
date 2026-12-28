@@ -63,18 +63,8 @@ fn a_staged_update_the_list_no_longer_offers_is_not_installed() {
     );
     assert!(refused.is_err());
     // The list now pins other bytes, or no longer names it; or it isn't newer than this one.
-    assert!(check(
-        keys.snapshot(tags("b".repeat(64))),
-        &staged,
-        "v0.1.0"
-    )
-    .is_err());
-    assert!(check(
-        keys.snapshot(serde_json::json!([])),
-        &staged,
-        "v0.1.0"
-    )
-    .is_err());
+    assert!(check(keys.snapshot(tags("b".repeat(64))), &staged, "v0.1.0").is_err());
+    assert!(check(keys.snapshot(serde_json::json!([])), &staged, "v0.1.0").is_err());
     let pinned = || keys.snapshot(tags(sha256_hex(b"launcher")));
     assert!(check(pinned(), &staged, TAG).is_err());
     // A payload outside a stage this launcher made.

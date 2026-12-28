@@ -169,7 +169,10 @@ mod tests {
                 tag("v1.0.0", serde_json::json!([{"name": asset, "size": 1}])),
                 tag("v1.1.0", serde_json::json!([{"name": asset, "size": 1}])),
                 tag(VERSION, serde_json::json!([{"name": asset, "size": 1}])),
-                tag("launcher@0.2.150", serde_json::json!([{"name": asset, "size": 1}])),
+                tag(
+                    "launcher@0.2.150",
+                    serde_json::json!([{"name": asset, "size": 1}])
+                ),
             ])),
             Some(asset),
             None,

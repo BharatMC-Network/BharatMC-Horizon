@@ -224,7 +224,10 @@ mod tests {
             part_exe_path(win),
             Path::new("C:/app/horizon-launcher.new.exe.part")
         );
-        assert_eq!(old_exe_path(win), Path::new("C:/app/horizon-launcher.old.exe"));
+        assert_eq!(
+            old_exe_path(win),
+            Path::new("C:/app/horizon-launcher.old.exe")
+        );
 
         let unix = Path::new("/app/horizon-launcher");
         assert_eq!(new_exe_path(unix), Path::new("/app/horizon-launcher.new"));
@@ -282,7 +285,16 @@ mod tests {
 
         // Valid v9.9.9 stages .new and swaps on startup.
         let good_sig = our_key.sign("v9.9.9", sums.as_bytes());
-        stage(&exe, "v9.9.9", asset, payload, sums.as_bytes(), &good_sig, &keys).unwrap();
+        stage(
+            &exe,
+            "v9.9.9",
+            asset,
+            payload,
+            sums.as_bytes(),
+            &good_sig,
+            &keys,
+        )
+        .unwrap();
         assert!(new_exe_path(&exe).exists());
         assert!(!part_exe_path(&exe).exists());
 
