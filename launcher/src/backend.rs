@@ -3150,7 +3150,7 @@ fn preparer(
         // Prefer the version JSON shipped inside the bundle/resources folder when present and valid.
         let bundled_manifest = dir
             .join("versions")
-            .join(version)
+            .join(&version)
             .join(format!("{version}.json"));
         let bytes = if bundled_manifest.is_file() {
             fs::read(&bundled_manifest)

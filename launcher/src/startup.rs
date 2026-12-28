@@ -395,33 +395,7 @@ fn run_launcher() {
             });
             cx.set_menus(menus());
             // The setup exe (and `horizon-launcher.exe uninstall`) opens its own window instead.
-            if std::env::args().any(|a| a == "--check-manifest") {
-        let args: Vec<String> = std::env::args().collect();
-        let Some(pos) = args.iter().position(|a| a == "--check-manifest") else {
-            std::process::exit(2);
-        };
-        let (Some(path), Some(client_sha1)) = (args.get(pos + 1), args.get(pos + 2)) else {
-            eprintln!("Usage: --check-manifest <path> <client_sha1>");
-            std::process::exit(2);
-        };
-        let bytes = std::fs::read(path).unwrap_or_else(|e| {
-            eprintln!("Failed to read {path}: {e}");
-            std::process::exit(1);
-        });
-        let pins = horizon_launcher::sources::Pins {
-            version: "26.4.1".into(),
-            client_sha1: client_sha1.clone(),
-            manifests: vec!["0".repeat(40)],
-        };
-        if horizon_launcher::sources::manifest_matches_pin(&pins, &bytes) {
-            println!("Manifest pin accepted: {path}");
-            std::process::exit(0);
-        } else {
-            eprintln!("{path} is not the pinned 26.4.1 version file");
-            std::process::exit(1);
-        }
-    }
-    #[cfg(windows)]
+            #[cfg(windows)]
             if let Some(mode) = setup_window {
                 setup_page::open(mode, cx);
                 return;

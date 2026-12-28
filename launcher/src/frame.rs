@@ -1378,19 +1378,13 @@ impl Launcher {
         {
             menu = menu.child(
                 div().mt(px(4.)).child(
-                    ui::menu_row(
-                        "account-rename-offline",
-                        "pencil",
-                        tr("Rename…"),
-                        false,
-                        &t,
-                    )
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.start_offline_rename(active_offline.clone());
-                        this.account_menu = false;
-                        this.go(Page::Settings);
-                        cx.notify();
-                    })),
+                    ui::menu_row("account-rename-offline", "pencil", tr("Rename…"), false, &t)
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.start_offline_rename(active_offline.clone());
+                            this.account_menu = false;
+                            this.go(Page::Settings);
+                            cx.notify();
+                        })),
                 ),
             );
         }

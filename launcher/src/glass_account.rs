@@ -348,11 +348,13 @@ impl Launcher {
                                 false,
                                 &t,
                             )
-                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                                this.start_offline_rename(rename_name.clone());
-                                window.focus(&this.offline_rename_focus, cx);
-                                cx.notify();
-                            })),
+                            .on_click(cx.listener(
+                                move |this, _: &ClickEvent, window, cx| {
+                                    this.start_offline_rename(rename_name.clone());
+                                    window.focus(&this.offline_rename_focus, cx);
+                                    cx.notify();
+                                },
+                            )),
                         ),
                 );
             }
