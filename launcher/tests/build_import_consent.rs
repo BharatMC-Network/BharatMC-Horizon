@@ -34,7 +34,7 @@ fn versions(home: &Path) -> serde_json::Value {
 fn an_unsigned_build_is_installed_only_with_explicit_trust() {
     let home = tempfile::tempdir().unwrap();
     let home = home.path();
-    let base = home.join("launcher/versions/v2026.12.05");
+    let base = home.join("launcher/versions/v1.0.5");
     fs::create_dir_all(&base).unwrap();
     fs::write(base.join("research-lock.json"), b"lock").unwrap();
     fs::write(base.join(".installed"), b"").unwrap();
@@ -42,7 +42,7 @@ fn an_unsigned_build_is_installed_only_with_explicit_trust() {
     fs::write(&program, game_program::program(b"")).unwrap();
     let program = program.to_str().unwrap();
     let before = versions(home);
-    assert_eq!(before["installed"], serde_json::json!(["v2026.12.05"]));
+    assert_eq!(before["installed"], serde_json::json!(["v1.0.5"]));
 
     for args in [
         &["instance", "import", program][..],
