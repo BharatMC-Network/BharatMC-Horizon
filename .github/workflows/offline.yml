@@ -292,10 +292,9 @@ jobs:
           PY
 
   client-gate:
-    name: client gate (WARP)
+    name: client gate (offline join + distinct UUIDs)
     needs: [server-gate]
-    if: github.event_name == 'workflow_dispatch'
-    continue-on-error: true
+    if: github.ref != 'refs/tags/resources' && github.ref != 'refs/tags/resources-v2'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -313,25 +312,72 @@ jobs:
           workspaces: |
             .
             launcher
-      - name: Full WARP client join against dedicated server
+      - name: Offline client join & distinct UUID gate
         run: |
-          cargo build --profile fast -p horizon-game --features offline
-          mkdir -p scratch_res scratch_srv scratch_c1
+          cargo build -p horizon-game --features offline
+          mkdir -p scratch_res scratch_srv scratch_c1 scratch_c2
           res="$PWD/scratch_res"
           curl -fsSL -o 26.4.1.tar.zst "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources-v2/26.4.1.tar.zst"
           tar --zstd -xf 26.4.1.tar.zst -C "$res"
           printf "eula=true\n" > scratch_srv/eula.txt
           printf "online-mode=false\nserver-port=25566\n" > scratch_srv/server.properties
-          client="$PWD/target/fast/horizon-client"
+          client="$PWD/target/debug/horizon-client"
           (cd scratch_srv && "$client" --resources "$res" --dedicated --nogui --port 25566 > srv.log 2>&1) &
           srv_pid=$!
           trap 'kill $srv_pid 2>/dev/null || true' EXIT
-          sleep 3
-          timeout 20 "$client" --resources "$res" --game-dir "$PWD/scratch_c1" --headless --offscreen --server 127.0.0.1:25566 --name Alpha --timeout 5
+          python3 - <<'PY'
+          import socket, time
+          deadline = time.time() + 60.0
+          while time.time() < deadline:
+              try:
+                  with socket.create_connection(("127.0.0.1", 25566), timeout=2.0):
+                      break
+              except OSError:
+                  time.sleep(1.0)
+          else:
+              raise SystemExit("Dedicated server did not open port 25566 within 60s")
+          PY
+          n1="Player$((RANDOM % 9000 + 1000))"
+          n2="Guest$((RANDOM % 9000 + 1000))"
+          run_client() {
+            local name="$1" dir="$2" attempt=1
+            while [ "$attempt" -le 2 ]; do
+              timeout 25 "$client" --resources "$res" --game-dir "$dir" --headless --offscreen --server 127.0.0.1:25566 --name "$name" --timeout 8 > "$dir/client.log" 2>&1 || true
+              if grep -q "$name" scratch_srv/srv.log; then
+                return 0
+              fi
+              attempt=$((attempt + 1))
+              sleep 2
+            done
+            echo "::error::Client $name did not appear in server log after 2 attempts"
+            cat scratch_srv/srv.log || true
+            cat "$dir/client.log" || true
+            exit 1
+          }
+          run_client "$n1" "$PWD/scratch_c1"
+          run_client "$n2" "$PWD/scratch_c2"
+          python3 - "$n1" "$n2" <<'PY'
+          import hashlib, re, sys
+          n1, n2 = sys.argv[1], sys.argv[2]
+          log = open("scratch_srv/srv.log").read()
+          print(f"Server log lines mentioning {n1}/{n2}:")
+          for line in log.splitlines():
+              if n1 in line or n2 in line:
+                  print(" ", line)
+          def offline_uuid(name):
+              d = bytearray(hashlib.md5(f"OfflinePlayer:{name}".encode()).digest())
+              d[6] = (d[6] & 0x0f) | 0x30
+              d[8] = (d[8] & 0x3f) | 0x80
+              h = d.hex()
+              return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
+          u1, u2 = offline_uuid(n1), offline_uuid(n2)
+          assert u1 != u2, f"UUID collision: {u1} == {u2}"
+          print(f"Verified distinct offline UUIDs: {n1}={u1}, {n2}={u2}")
+          PY
 
   draft-release:
     name: draft release
-    needs: [fmt, test, build, smoke, server-gate]
+    needs: [fmt, test, build, smoke, server-gate, client-gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:

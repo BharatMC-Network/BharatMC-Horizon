@@ -1059,11 +1059,11 @@ impl Launcher {
             .children(self.glass_account_menu(cx));
 
         // Signing in with Microsoft, or showing the active offline player name.
-        let sign_in = match self.accounts.active_player() {
-            Some(horizon_launcher::account::Player::Microsoft(_)) => None,
-            Some(horizon_launcher::account::Player::Offline(name)) => Some(keyboard(
+        let sign_in = match topbar_account_widget(self.accounts.active_player()) {
+            TopbarAccountWidget::MicrosoftSignedIn => None,
+            TopbarAccountWidget::OfflinePlayer { id, label } => Some(keyboard(
                 div()
-                    .id("topbar-offline-player")
+                    .id(id)
                     .relative()
                     .flex()
                     .items_center()
@@ -1075,18 +1075,18 @@ impl Launcher {
                     .hover(|s| s.bg(white(fill::BUTTON_HOVER)))
                     .cursor_pointer()
                     .when(!tight, |d| {
-                        d.child(ui::text(14., FontWeight::MEDIUM, ink::FULL).child(name.clone()))
+                        d.child(ui::text(14., FontWeight::MEDIUM, ink::FULL).child(label.clone()))
                     })
-                    .when(tight, |d| d.tooltip(ui::tip(name)))
+                    .when(tight, |d| d.tooltip(ui::tip(label)))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.go(Page::Settings);
                         cx.notify();
                     })),
                 &t,
             )),
-            None => Some(keyboard(
+            TopbarAccountWidget::SignedOut { id, label } => Some(keyboard(
                 div()
-                    .id("topbar-sign-in")
+                    .id(id)
                     .relative()
                     .flex()
                     .items_center()
@@ -1099,12 +1099,9 @@ impl Launcher {
                     .cursor_pointer()
                     .child(microsoft::logo(16.))
                     .when(!tight, |d| {
-                        d.child(
-                            ui::text(14., FontWeight::MEDIUM, ink::FULL)
-                                .child(tr("Sign in with Microsoft")),
-                        )
+                        d.child(ui::text(14., FontWeight::MEDIUM, ink::FULL).child(tr(label)))
                     })
-                    .when(tight, |d| d.tooltip(ui::tip(tr("Sign in with Microsoft"))))
+                    .when(tight, |d| d.tooltip(ui::tip(tr(label))))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.start_sign_in();
                         cx.notify();
@@ -1498,5 +1495,38 @@ impl Launcher {
                 .with_priority(1)
                 .into_any_element(),
         )
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum TopbarAccountWidget {
+    MicrosoftSignedIn,
+    OfflinePlayer {
+        id: &'static str,
+        label: String,
+    },
+    SignedOut {
+        id: &'static str,
+        label: &'static str,
+    },
+}
+
+pub(crate) fn topbar_account_widget(
+    active: Option<horizon_launcher::account::Player>,
+) -> TopbarAccountWidget {
+    match active {
+        Some(horizon_launcher::account::Player::Microsoft(_)) => {
+            TopbarAccountWidget::MicrosoftSignedIn
+        }
+        Some(horizon_launcher::account::Player::Offline(name)) => {
+            TopbarAccountWidget::OfflinePlayer {
+                id: "topbar-offline-player",
+                label: name,
+            }
+        }
+        None => TopbarAccountWidget::SignedOut {
+            id: "topbar-sign-in",
+            label: "Sign in with Microsoft",
+        },
     }
 }

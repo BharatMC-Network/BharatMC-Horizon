@@ -847,8 +847,8 @@ fn page_after_startup(page: Page, data_folder_failed: bool) -> Page {
 fn menus() -> Vec<Menu> {
     vec![
         Menu {
-            name: "Horizon Launcher".into(),
-            items: vec![MenuItem::action(tr("Quit Horizon Launcher"), Quit)],
+            name: "BharatMC Horizon".into(),
+            items: vec![MenuItem::action(tr("Quit BharatMC Horizon"), Quit)],
             disabled: false,
         },
         Menu {
@@ -1056,15 +1056,48 @@ mod tests {
     /// Home's one button never says Play over a click that prepares, or that cannot play.
     #[test]
     fn play_says_what_it_will_do() {
-        use super::{play_label, play_label_for_player, play_press};
+        use super::{home_cta_state, play_label, play_press, topbar_account_widget, TopbarAccountWidget};
+        use horizon_launcher::account::Player;
         let say = |prepared, owner| play_label(play_press(prepared, owner, false), owner);
         assert_eq!(say(true, Some(true)), "Play");
         assert_eq!(say(false, Some(true)), "Prepare & play");
         assert_eq!(say(false, Some(false)), "Sign in to play");
         assert_eq!(say(false, None), "Play");
+
+        // Rendered widget state for both account types + signed out.
+        let offline = Player::Offline("Alex_01".into());
         assert_eq!(
-            play_label_for_player(play_press(false, Some(false), false), Some(false), true),
+            topbar_account_widget(Some(offline.clone())),
+            TopbarAccountWidget::OfflinePlayer {
+                id: "topbar-offline-player",
+                label: "Alex_01".into(),
+            }
+        );
+        assert_eq!(
+            home_cta_state(Some(&offline), play_press(false, Some(false), false), Some(false)),
             "Play"
+        );
+
+        let ms = Player::Microsoft("069a79f444e94726a5befca90e38aaf5".into());
+        assert_eq!(
+            topbar_account_widget(Some(ms.clone())),
+            TopbarAccountWidget::MicrosoftSignedIn
+        );
+        assert_eq!(
+            home_cta_state(Some(&ms), play_press(false, Some(false), false), Some(false)),
+            "Sign in to play"
+        );
+        assert_eq!(
+            home_cta_state(Some(&ms), play_press(true, Some(true), false), Some(true)),
+            "Play"
+        );
+
+        assert_eq!(
+            topbar_account_widget(None),
+            TopbarAccountWidget::SignedOut {
+                id: "topbar-sign-in",
+                label: "Sign in with Microsoft",
+            }
         );
     }
 
@@ -1270,10 +1303,10 @@ mod tests {
     #[test]
     fn the_app_menu_has_quit() {
         let menus = super::menus();
-        assert_eq!(menus[0].name, "Horizon Launcher");
+        assert_eq!(menus[0].name, "BharatMC Horizon");
         assert!(matches!(
             &menus[0].items[0],
-            gpui::MenuItem::Action { name, .. } if name == "Quit Horizon Launcher"
+            gpui::MenuItem::Action { name, .. } if name == "Quit BharatMC Horizon"
         ));
     }
 

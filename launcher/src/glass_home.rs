@@ -785,11 +785,8 @@ impl Launcher {
                     Some(_) => (tr("Update"), "download-04"),
                     None if build_first => (tr("Build and play"), "hammer"),
                     None => {
-                        let has_offline = matches!(
-                            self.accounts.active_player(),
-                            Some(horizon_launcher::account::Player::Offline(_))
-                        );
-                        (tr(play_label_for_player(press, owner, has_offline)), "play")
+                        let active = self.accounts.active_player();
+                        (tr(home_cta_state(active.as_ref(), press, owner)), "play")
                     }
                 };
                 let main = crate::track_hover(
@@ -1978,4 +1975,13 @@ mod tests {
             );
         }
     }
+}
+
+pub(crate) fn home_cta_state(
+    active: Option<&horizon_launcher::account::Player>,
+    press: PlayPress,
+    owner: Option<bool>,
+) -> &'static str {
+    let has_offline = matches!(active, Some(horizon_launcher::account::Player::Offline(_)));
+    play_label_for_player(press, owner, has_offline)
 }

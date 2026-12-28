@@ -779,7 +779,7 @@ impl Launcher {
     fn version_row(&self, t: &Theme) -> Div {
         let nightly = tr("Nightly").to_string();
         let line = trf(
-            "Launcher {launcher}, game {game}",
+            "BharatMC Horizon {launcher}, game {game}",
             &[
                 ("launcher", backend::VERSION),
                 (
