@@ -2006,7 +2006,7 @@ fn files_and_images_may_come_from_the_lists_bases_only() {
         "https://second.example.org/r/.\\../x/a.hmod",
         "https://bharatmc.net.evil.example/a.hmod",
         "http://bharatmc.net/mods/a.hmod",
-        "https://bharatmc.net/a.hmod",
+        "https://other.example/a.hmod",
     ] {
         assert!(
             download::refuse_from(&file(bad), &listed).is_some(),

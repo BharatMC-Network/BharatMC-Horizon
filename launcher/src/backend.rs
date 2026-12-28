@@ -6900,12 +6900,12 @@ pub fn {f}("
         let (arm, x64) = ("horizon-windows-arm64.zip", "horizon-windows-x64.zip");
         let asset = |name: &str, url: &str| serde_json::json!({"name": name, "browser_download_url": url, "size": 1});
         let list = serde_json::json!([
-            {"tag_name": "v2026.11.05", "assets": [
-                asset(x64, "https://example.test/v2026.11.05/horizon-windows-x64.zip"),
-                asset(arm, "https://example.test/v2026.11.05/horizon-windows-arm64.zip")]},
-            {"tag_name": "v2026.11.04", "assets": [
-                asset(x64, "https://example.test/v2026.11.04/horizon-windows-x64.zip")]},
-            {"tag_name": "v2026.11.03", "assets": []},
+            {"tag_name": "v1.0.5", "assets": [
+                asset(x64, "https://example.test/v1.0.5/horizon-windows-x64.zip"),
+                asset(arm, "https://example.test/v1.0.5/horizon-windows-arm64.zip")]},
+            {"tag_name": "v1.0.4", "assets": [
+                asset(x64, "https://example.test/v1.0.4/horizon-windows-x64.zip")]},
+            {"tag_name": "v1.0.3", "assets": []},
         ]);
         let releases = game_releases_with(&listed(&list), Some(arm), Some(x64));
         let urls: Vec<_> = releases
@@ -7021,9 +7021,9 @@ pub fn {f}("
         let x64 = "horizon-windows-x64.zip";
         let asset = |name: &str| serde_json::json!({"name": name, "browser_download_url": format!("https://example.test/{name}"), "size": 1});
         let list = serde_json::json!([
-            {"tag_name": "v2026.11.05", "assets": [asset(x64), asset(arm)]},
-            {"tag_name": "v2026.11.04", "assets": [asset(x64)]},
-            {"tag_name": "v2026.11.03", "assets": []}
+            {"tag_name": "v1.0.5", "assets": [asset(x64), asset(arm)]},
+            {"tag_name": "v1.0.4", "assets": [asset(x64)]},
+            {"tag_name": "v1.0.3", "assets": []}
         ]);
 
         let arm_choice = game_releases_with(&listed(&list), Some(arm), Some(x64));
@@ -7065,15 +7065,15 @@ pub fn {f}("
     fn a_base_with_the_file_in_its_query_still_installs() {
         let name = "horizon-linux-x86_64.tar.gz";
         let mut releases = listed(&serde_json::json!([
-            {"tag_name": "v2026.11.05", "assets": [{"name": name, "size": 1}]}
+            {"tag_name": "v1.0.5", "assets": [{"name": name, "size": 1}]}
         ]));
         releases.bases = vec!["https://m.example/download/{tag}?file={file}".into()];
         let shown = game_releases_with(&releases, Some(name), None);
         assert_eq!(
             shown[0].asset.as_ref().unwrap().0,
-            format!("https://m.example/download/v2026.11.05?file={name}")
+            format!("https://m.example/download/v1.0.5?file={name}")
         );
-        let entry = releases.tag("v2026.11.05").unwrap();
+        let entry = releases.tag("v1.0.5").unwrap();
         assert_eq!(listed_asset(entry, Some(name), None), Some(name));
     }
 
@@ -8456,18 +8456,18 @@ pub fn {f}("
             nightly: None,
             minecraft: None,
         };
-        let releases = [r("v2026.10.13"), r("v2026.10.12")];
+        let releases = [r("v1.0.13"), r("v1.0.12")];
         assert_eq!(
-            horizon_update(&releases, &["v2026.10.12".into()]).map(|r| r.tag),
-            Some("v2026.10.13".into())
+            horizon_update(&releases, &["v1.0.12".into()]).map(|r| r.tag),
+            Some("v1.0.13".into())
         );
-        assert!(horizon_update(&releases, &["v2026.10.13".into()]).is_none());
-        assert!(launcher_update(&[r("launcher-v0.0.1")]).is_none());
-        assert!(launcher_update(&[r("launcher@99.0.0")]).is_some());
-        assert!(launcher_update_from(&[r("launcher-v99.0.0")], "launcher-v0.16.0").is_some());
-        let installed = ["v2026.10.12".to_string(), "v2026.10.1".to_string()];
-        assert!(select_after_update(Some("v2026.10.12"), &installed));
-        assert!(!select_after_update(Some("v2026.10.1"), &installed));
+        assert!(horizon_update(&releases, &["v1.0.13".into()]).is_none());
+        assert!(launcher_update(&[r("v0.0.1")]).is_none());
+        assert!(launcher_update(&[r("v99.0.0")]).is_some());
+        assert!(launcher_update_from(&[r("v99.0.0")], "v0.16.0").is_some());
+        let installed = ["v1.0.12".to_string(), "v1.0.1".to_string()];
+        assert!(select_after_update(Some("v1.0.12"), &installed));
+        assert!(!select_after_update(Some("v1.0.1"), &installed));
         assert!(select_after_update(None, &installed));
         // A Nightly follows updates only from the newest one: an older pick is a rollback.
         let nightlies = [
@@ -8870,9 +8870,9 @@ pub fn {f}("
         };
         assert!(!Settings::parse(&serde_json::to_string(&off).unwrap()).auto_install());
         // The selection rule is unchanged: the new version is selected only from the newest.
-        let installed = ["v2026.10.12".to_string(), "v2026.10.1".to_string()];
-        assert!(select_after_update(Some("v2026.10.12"), &installed));
-        assert!(!select_after_update(Some("v2026.10.1"), &installed));
+        let installed = ["v1.0.12".to_string(), "v1.0.1".to_string()];
+        assert!(select_after_update(Some("v1.0.12"), &installed));
+        assert!(!select_after_update(Some("v1.0.1"), &installed));
     }
 
     /// A launcher on `0.2.80-rc.1` updates to `0.2.80`: the installer doesn't take the
@@ -8968,15 +8968,9 @@ pub fn {f}("
     #[test]
     fn links_fall_back_to_the_built_in_ones() {
         let defaults = Links::default();
-        assert_eq!(defaults.discord, "https://discord.gg/playhorizon");
-        assert_eq!(
-            defaults.sponsor,
-            "https://github.com/BharatMC-Network/BharatMC-Horizon"
-        );
-        assert_eq!(
-            defaults.website,
-            "https://github.com/BharatMC-Network/BharatMC-Horizon"
-        );
+        assert_eq!(defaults.discord, "https://discord.gg/bharatmc");
+        assert_eq!(defaults.sponsor, "https://bharatmc.net/store");
+        assert_eq!(defaults.website, "https://bharatmc.net");
         assert_eq!(
             Links::parse(r#"{"roadmap":"https://example.org/tasks","docs":" "}"#),
             Links {

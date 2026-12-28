@@ -8182,34 +8182,28 @@ pub(crate) mod tests {
     #[test]
     fn a_rebuild_stays_on_the_instances_horizon_until_an_update() {
         let installed: Vec<String> = [
-            "nightly-2026-10-29-4baa571",
-            "v2026.10.20",
+            "v1.0.29",
+            "v1.0.20",
             "native-83f15fa-0123456789ab",
-            "v2026.10.13",
+            "v1.0.13",
         ]
         .map(String::from)
         .to_vec();
         let base = |current: Option<&str>, update| base_for(current, &installed, update);
         let native = "native-83f15fa-0123456789ab";
         assert_eq!(base(Some(native), false).as_deref(), Some(native));
-        assert_eq!(
-            base(Some("v2026.10.13"), false).as_deref(),
-            Some("v2026.10.13")
-        );
-        let newest = Some("nightly-2026-10-29-4baa571");
+        assert_eq!(base(Some("v1.0.13"), false).as_deref(), Some("v1.0.13"));
+        let newest = Some("v1.0.29");
         assert_eq!(base(Some(native), true).as_deref(), newest);
         assert_eq!(base(None, false).as_deref(), newest);
         assert_eq!(base(Some("native-gone"), false).as_deref(), newest);
         assert_eq!(base_for(Some(native), &[native.into()], true), None);
-        // Update offers the newest release or Nightly, when newer than the build's own.
-        assert_eq!(newer_than("v2026.10.20", &installed).as_deref(), newest);
-        assert_eq!(newer_than("nightly-2026-10-29-4baa571", &installed), None);
-        let releases = ["v2026.10.20".to_string(), "v2026.10.13".to_string()];
-        assert_eq!(newer_than("v2026.10.20", &releases), None);
-        assert_eq!(
-            newer_than("v2026.10.13", &releases).as_deref(),
-            Some("v2026.10.20")
-        );
+        // Update offers the newest release, when newer than the build's own.
+        assert_eq!(newer_than("v1.0.20", &installed).as_deref(), newest);
+        assert_eq!(newer_than("v1.0.29", &installed), None);
+        let releases = ["v1.0.20".to_string(), "v1.0.13".to_string()];
+        assert_eq!(newer_than("v1.0.20", &releases), None);
+        assert_eq!(newer_than("v1.0.13", &releases).as_deref(), Some("v1.0.20"));
     }
 
     #[test]
