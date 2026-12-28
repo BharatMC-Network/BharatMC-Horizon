@@ -3161,14 +3161,25 @@ fn preparer(
         };
         let bytes = match bytes {
             Some(b) => b,
-            None => fs::read(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?,
+            None => fs::read(&manifest).unwrap_or_default(),
         };
-        if !sources::manifest_matches_pin(&pins, &bytes) {
-            return Err(format!(
-                "{} is not the pinned {version} version file",
-                manifest.display()
+        let bytes = if sources::manifest_matches_pin(&pins, &bytes) {
+            bytes
+        } else {
+            // Self-heal by downloading the pinned manifest once from Mojang.
+            log(format!(
+                "Refreshing {version} version manifest from Mojang"
             ));
-        }
+            let http = crate::downloads::shared()?.session();
+            let fetch = |url: &str| http.get_bytes(url, None);
+            let healed = sources::fetch_manifest(&pins, &manifest, &fetch, log)?;
+            let canonical = dir
+                .join(".local/minecraft")
+                .join(&version)
+                .join("manifest.json");
+            let _ = sources::write_file(&canonical, &healed);
+            healed
+        };
         let json: serde_json::Value =
             serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", manifest.display()))?;
         let server = &json["downloads"]["server"];

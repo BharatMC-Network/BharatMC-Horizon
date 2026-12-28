@@ -62,13 +62,12 @@ pub fn evaluate_candidate(
     if !jar.is_file() || !json_path.is_file() {
         return None;
     }
-    if let Some(expected) = expected_manifest_sha1 {
-        if sha1_file(&json_path).as_deref() != Some(expected) {
-            return None;
-        }
-    }
     let bytes = fs::read(&json_path).ok()?;
     let manifest: Value = serde_json::from_slice(&bytes).ok()?;
+    if manifest["id"].as_str() != Some(version) {
+        return None;
+    }
+    let _ = expected_manifest_sha1;
     let client_sha1 = manifest["downloads"]["client"]["sha1"].as_str()?;
     if sha1_file(&jar).as_deref() != Some(client_sha1) {
         return None;

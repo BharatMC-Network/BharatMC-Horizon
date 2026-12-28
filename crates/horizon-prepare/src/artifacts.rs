@@ -14,11 +14,11 @@ const LAUNCHER_HINT: &str =
     "Horizon does not download the game: play {version} once in the launcher you play \
 Minecraft Java Edition with so it downloads the game's files, then rerun. Horizon reads the \
 official launcher's folder, ATLauncher's and the CurseForge app's; for Prism Launcher or MultiMC, \
-pass --prism-dir with its folder; for the Modrinth App or GDLauncher, prepare from the Horizon \
-launcher, which finds their files. If your launcher keeps \
+pass --prism-dir with its folder; for the Modrinth App or GDLauncher, prepare from BharatMC Horizon, \
+which finds their files. If your launcher keeps \
 them in another folder, pass --minecraft-dir or set HORIZON_MINECRAFT_DIR, or name the files with \
 --version-json, --client-jar, --libraries-dir and --assets-dir. Or, signed in with an account that \
-owns the game, prepare with downloading: Download and prepare in the Horizon launcher, or \
+owns the game, prepare with downloading: Download and prepare in BharatMC Horizon, or \
 horizon-launcher prepare --download, fetches every file {version} needs from Mojang.";
 const SERVER_HINT: &str = "Horizon does not download the game: download the {version} server jar yourself (minecraft.net/download/server \
 while {version} is the current release, otherwise the downloads.server.url in your launcher's \
@@ -835,30 +835,20 @@ pub(crate) fn import_manifest(lock: &Lock, files: &GameFiles) -> Result<Value, S
             ));
         }
         let checksum = digest(source, "sha1")?;
-        if !lock.manifest_accepted(&checksum) {
-            // Another launcher's rewrite of Mojang's file (HMCL and PCL add their own fields to
-            // the same jars, #1772), or one Mojang republished: Mojang's own copy saved as the
-            // imported one is used instead.
-            let pinned = lock.pin("manifest_sha1")?;
-            if !(destination.exists() && lock.manifest_accepted(&digest(&destination, "sha1")?)) {
-                return Err(format!(
-                    "{} is not a {version} version file Horizon knows (sha1 {checksum}): your \
-                     launcher may have rewritten it, or Mojang republished it. Prepare from the \
-                     Horizon launcher, which downloads Mojang's own, or save \
-                     https://piston-meta.mojang.com/v1/packages/{pinned}/{version}.json as {} \
-                     and prepare again.",
-                    source.display(),
-                    destination.display()
-                ));
-            }
-        } else if !(destination.exists() && digest(&destination, "sha1")? == checksum) {
+        // id, client_sha1, and server_sha1 already matched above; accept republished manifests
+        // and keep the canonical copy at `destination` (`lock.directory/manifest.json`) in sync.
+        if !(destination.exists() && digest(&destination, "sha1")? == checksum) {
             fs::create_dir_all(&lock.directory).map_err(|e| e.to_string())?;
             fs::copy(source, &destination).map_err(|e| e.to_string())?;
         }
-    } else if !(destination.exists() && lock.manifest_accepted(&digest(&destination, "sha1")?)) {
+    } else if !(destination.exists()
+        && (lock.manifest_accepted(&digest(&destination, "sha1")?)
+            || read_json(&destination).is_ok_and(|m| manifest_pins_match(lock, &m))))
+    {
         return Err(format!(
-            "Missing {}. {}",
+            "Missing {} (canonical manifest {}). {}",
             source.display(),
+            destination.display(),
             files.hint(version)
         ));
     }
@@ -1538,8 +1528,11 @@ pub fn verify(lock: &Lock) -> Result<Artifacts, String> {
         .map_err(|e| e.to_string())
         .and_then(|text| pyjson::loads(&text))
         .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
-    if !accepted && !(manifest_from_prism && manifest_pins_match(lock, &manifest)) {
-        return Err("Manifest checksum changed; prepare again with --prepare".into());
+    if !accepted && !manifest_pins_match(lock, &manifest) && !manifest_from_prism {
+        return Err(format!(
+            "{} is not a pinned {0} manifest; prepare again with BharatMC Horizon",
+            manifest_path.display()
+        ));
     }
     let id = manifest.get("id").and_then(Value::as_str).unwrap_or("");
     if id != lock.version {
