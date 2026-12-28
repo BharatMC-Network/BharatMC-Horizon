@@ -3,10 +3,9 @@ use super::*;
 /// A handoff runs on its own snapshot: a staged update the list no longer offers with those
 /// bytes is not installed.
 #[test]
-#[ignore = "upstream-only tag scheme (nightly/launcher@)"]
 fn an_update_already_in_place_is_left_alone_before_any_check() {
     let staged = Staged {
-        tag: "launcher@0.3.0".into(),
+        tag: "v0.3.0".into(),
         payload: PathBuf::from("download.tar.gz"),
         sha256: String::new(),
     };
@@ -19,13 +18,12 @@ fn an_update_already_in_place_is_left_alone_before_any_check() {
 }
 
 #[test]
-#[ignore = "upstream-only tag scheme (nightly/launcher@)"]
 fn a_staged_update_the_list_no_longer_offers_is_not_installed() {
     use horizon_release_sign::{sha256_hex, sums_file, SIGNATURE, SUMS};
     let Some(asset) = backend::launcher_asset() else {
         return;
     };
-    const TAG: &str = "launcher@9.0.0";
+    const TAG: &str = "v9.0.0";
     let (keys, rotated) = (
         crate::dist::tests::Keys::new(),
         crate::dist::tests::Keys::new(),
@@ -55,26 +53,26 @@ fn a_staged_update_the_list_no_longer_offers_is_not_installed() {
         backend::offered_stage(&snapshot, work.path(), staged, own)
     };
     let pinned = keys.snapshot(tags(sha256_hex(b"launcher")));
-    let ok = check(pinned, &staged, "launcher@0.1.0").unwrap();
+    let ok = check(pinned, &staged, "v0.1.0").unwrap();
     assert_eq!(ok.sha256, sha256_hex(b"launcher"));
     // The launcher key was rotated after staging: the same pins, another launcher key.
     let refused = check(
         rotated.snapshot(tags(sha256_hex(b"launcher"))),
         &staged,
-        "launcher@0.1.0",
+        "v0.1.0",
     );
     assert!(refused.is_err());
     // The list now pins other bytes, or no longer names it; or it isn't newer than this one.
     assert!(check(
         keys.snapshot(tags("b".repeat(64))),
         &staged,
-        "launcher@0.1.0"
+        "v0.1.0"
     )
     .is_err());
     assert!(check(
         keys.snapshot(serde_json::json!([])),
         &staged,
-        "launcher@0.1.0"
+        "v0.1.0"
     )
     .is_err());
     let pinned = || keys.snapshot(tags(sha256_hex(b"launcher")));
@@ -84,15 +82,14 @@ fn a_staged_update_the_list_no_longer_offers_is_not_installed() {
         payload: work.path().join("download.tar.gz"),
         ..staged.clone()
     };
-    assert!(check(pinned(), &elsewhere, "launcher@0.1.0").is_err());
+    assert!(check(pinned(), &elsewhere, "v0.1.0").is_err());
 }
 
 /// A failure is shown to the launcher it failed to replace, and not to one already at that
 /// release or past it; a file without the tag line, from an older installer, still shows.
 #[test]
-#[ignore = "upstream-only tag scheme (nightly/launcher@)"]
 fn a_failure_is_not_shown_once_its_release_is_in() {
-    let file = "launcher@0.2.41\nCould not replace the launcher: denied";
+    let file = "v0.2.41\nCould not replace the launcher: denied";
     assert_eq!(
         failure_to_show(file, "0.2.40").as_deref(),
         Some("Could not replace the launcher: denied")
@@ -103,7 +100,7 @@ fn a_failure_is_not_shown_once_its_release_is_in() {
         failure_to_show("Could not start it\nsecond line", "9.9.9").as_deref(),
         Some("Could not start it\nsecond line")
     );
-    assert_eq!(failure_to_show("launcher@0.2.41\n  ", "0.2.40"), None);
+    assert_eq!(failure_to_show("v0.2.41\n  ", "0.2.40"), None);
 }
 
 fn staged() -> Staged {
@@ -275,7 +272,7 @@ fn other_command_lines_are_not_the_installer() {
 }
 
 const OLD: Option<&str> = Some("0.2.40");
-const TAG: &str = "launcher@0.2.41";
+const TAG: &str = "v0.2.41";
 const NEW_LAUNCHER: &[u8] = b"the new launcher";
 
 /// A work folder under the temporary folder holding one stage: `horizon-launcher` packed in a
@@ -412,7 +409,6 @@ fn an_appimage_is_checked_as_it_is() {
 /// Closing a window after `horizon-launcher update`: no failure and no downgrade, even when
 /// the stage is unusable by now. A launcher with no readable version gets the update.
 #[test]
-#[ignore = "upstream-only tag scheme (nightly/launcher@)"]
 fn a_launcher_already_current_is_left_alone() {
     let (work, _, staged) = stage("already-current");
     let gone = Staged {
@@ -432,7 +428,6 @@ fn a_launcher_already_current_is_left_alone() {
 /// and the second, which reads nothing before it has the lock, sees the first one's launcher
 /// and changes nothing.
 #[test]
-#[ignore = "upstream-only tag scheme (nightly/launcher@)"]
 fn a_second_installer_waits_and_then_changes_nothing() {
     let (work, _, staged) = stage("two-installers");
     let lock = work.join("horizon-launcher.lock");
@@ -859,7 +854,6 @@ fn the_bridge_gives_up_on_a_version_run_that_does_not_end() {
 /// answers so is still in place, and the older stage never goes over it.
 #[cfg(unix)]
 #[test]
-#[ignore = "upstream-only tag scheme (nightly/launcher@)"]
 fn the_usual_route_reads_the_launcher_in_place_without_the_bridge_limits() {
     use std::os::unix::fs::PermissionsExt;
     let (work, _, staged) = stage("usual-route-newer");
@@ -975,12 +969,11 @@ fn update_now_restarts_the_named_file() {
 /// build in place and is refused, which the launcher in place, this build or a newer one,
 /// doesn't show. The old one still would.
 #[test]
-#[ignore = "upstream-only tag scheme (nightly/launcher@)"]
 fn a_refused_bridge_is_not_shown_once_this_build_is_in() {
-    let file = format!("{MIRROR}\n{MIRROR} was not installed: the launcher it would replace is 0.2.109-mirror.5, not a mirror launcher older than this one.");
-    assert_eq!(failure_to_show(&file, "0.2.109-mirror.5"), None);
-    assert_eq!(failure_to_show(&file, "0.2.109"), None);
-    assert!(failure_to_show(&file, "0.2.109-mirror.4").is_some());
+    let file = "v0.2.109\nv0.2.109 was not installed: already newer.";
+    assert_eq!(failure_to_show(file, "0.2.109"), None);
+    assert_eq!(failure_to_show(file, "1.0.0"), None);
+    assert!(failure_to_show(file, "0.2.108").is_some());
 }
 
 /// A launcher that couldn't be started again after a failed install: both are recorded.

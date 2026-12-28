@@ -123,23 +123,95 @@ fn run_launcher() {
         std::process::exit(0);
     }
     #[cfg(feature = "stub-dist")]
-    if std::env::args().any(|a| a == "--print-updates-state") {
-        let raw = std::env::var("HORIZON_STUB_DIST").unwrap_or_else(|e| {
-            eprintln!("HORIZON_STUB_DIST missing: {e}");
+    let swap_keys: Vec<horizon_release_sign::PublicKey> =
+        if let Ok(pub_b64) = std::env::var("HORIZON_STUB_PUBKEY") {
+            horizon_release_sign::parse_keys(&pub_b64).unwrap_or_default()
+        } else {
+            horizon_release_sign::trusted_keys_for(backend::REPO)
+        };
+    #[cfg(not(feature = "stub-dist"))]
+    let swap_keys = horizon_release_sign::trusted_keys_for(backend::REPO);
+
+    if let Ok(exe) = std::env::current_exe() {
+        match horizon_launcher::safe_swap::prepare_swap_on_startup(&exe, &swap_keys) {
+            Ok(Some(swapped)) => {
+                let code = horizon_launcher::safe_swap::relaunch(&swapped).unwrap_or(1);
+                std::process::exit(code);
+            }
+            Ok(None) => {}
+            Err(err) => eprintln!("Update swap skipped: {err}"),
+        }
+    }
+
+    #[cfg(feature = "stub-dist")]
+    if std::env::args().any(|a| a == "--stage-safe-swap") {
+        let exe = std::env::current_exe().unwrap_or_else(|e| {
+            eprintln!("current_exe failed: {e}");
             std::process::exit(2);
         });
-        let list: horizon_release_sign::dist::Releases =
-            serde_json::from_str(&raw).unwrap_or_else(|e| {
-                eprintln!("Invalid HORIZON_STUB_DIST JSON: {e}");
+        let tag = std::env::var("HORIZON_STUB_SWAP_TAG").unwrap_or_default();
+        let asset = std::env::var("HORIZON_STUB_SWAP_ASSET").unwrap_or_default();
+        let bin_path = std::env::var("HORIZON_STUB_SWAP_BIN").unwrap_or_default();
+        let sums = std::env::var("HORIZON_STUB_SWAP_SUMS").unwrap_or_default();
+        let sig = std::env::var("HORIZON_STUB_SWAP_SIG").unwrap_or_default();
+        let bytes = std::fs::read(&bin_path).unwrap_or_else(|e| {
+            eprintln!("read stub bin failed: {e}");
+            std::process::exit(2);
+        });
+        match horizon_launcher::safe_swap::stage(
+            &exe,
+            &tag,
+            &asset,
+            &bytes,
+            sums.as_bytes(),
+            &sig,
+            &swap_keys,
+        ) {
+            Ok(path) => {
+                println!("{}", serde_json::json!({"staged": path.display().to_string()}));
+                std::process::exit(0);
+            }
+            Err(err) => {
+                eprintln!("{err}");
+                std::process::exit(1);
+            }
+        }
+    }
+
+    #[cfg(feature = "stub-dist")]
+    if std::env::args().any(|a| a == "--print-updates-state") {
+        let mut settings = horizon_launcher::backend::Settings::load();
+        let now = backend::now_unix_secs();
+        let disabled = backend::update_check_disabled();
+        let due = !disabled && backend::update_check_due(settings.last_update_check, now);
+        let (launcher_update, horizon_update, fetched) = if due {
+            let raw = std::env::var("HORIZON_STUB_DIST").unwrap_or_else(|e| {
+                eprintln!("HORIZON_STUB_DIST missing: {e}");
                 std::process::exit(2);
             });
-        let updates = backend::updates_from_releases(&list);
+            let list: horizon_release_sign::dist::Releases =
+                serde_json::from_str(&raw).unwrap_or_else(|e| {
+                    eprintln!("Invalid HORIZON_STUB_DIST JSON: {e}");
+                    std::process::exit(2);
+                });
+            let updates = backend::updates_from_releases(&list);
+            settings.last_update_check = Some(now);
+            let _ = settings.save();
+            (
+                updates.launcher.as_ref().map(|r| r.tag.clone()),
+                updates.horizon.as_ref().map(|r| r.tag.clone()),
+                true,
+            )
+        } else {
+            (None, None, false)
+        };
         println!(
             "{}",
             serde_json::json!({
                 "version": backend::VERSION,
-                "launcher_update": updates.launcher.as_ref().map(|r| r.tag.as_str()),
-                "horizon_update": updates.horizon.as_ref().map(|r| r.tag.as_str()),
+                "fetched": fetched,
+                "launcher_update": launcher_update,
+                "horizon_update": horizon_update,
             })
         );
         std::process::exit(0);

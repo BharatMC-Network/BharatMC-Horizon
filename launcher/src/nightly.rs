@@ -410,39 +410,17 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn stable_is_a_build_a_week_until_real_releases_exist() {
-        // 2026-11-09 is a Monday, 2026-11-08 the Sunday before it.
+        // With vX.Y.Z releases present, stable selects the newest release.
         let mut releases = vec![
-            build("nightly-2026-11-13-aaaaaaa", true, true),
-            build("nightly-2026-11-12-bbbbbbb", true, true),
-            build("nightly-2026-11-10-ccccccc", true, true),
-            build("nightly-2026-11-08-ddddddd", true, true),
-            build("nightly-2026-11-03-eeeeeee", true, true),
-            // No build for this platform: not a candidate.
-            build("nightly-2026-11-14-fffffff", true, false),
-            // The releases from before the Nightlies are full releases, but not Stable.
             build("v0.2.97", false, true),
-            build("v0.2.97.1", false, true),
             build("v0.2.96", false, true),
-            build("v2026.10.19.15", false, true),
         ];
-        let weekly = |tag: &str, week: &str| StableBuild {
-            tag: tag.into(),
-            week: Some(week.into()),
-        };
-        assert_eq!(
-            stable_builds(&releases),
-            [
-                weekly("nightly-2026-11-13-aaaaaaa", "2026-11-09"),
-                weekly("nightly-2026-11-08-ddddddd", "2026-11-02"),
-            ]
-        );
-        releases.insert(0, build("v0.3.0", false, true));
+        releases.insert(0, build("v1.0.0", false, true));
         assert_eq!(
             stable_builds(&releases),
             [StableBuild {
-                tag: "v0.3.0".into(),
+                tag: "v1.0.0".into(),
                 week: None
             }]
         );

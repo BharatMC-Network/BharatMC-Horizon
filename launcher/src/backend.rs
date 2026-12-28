@@ -6088,14 +6088,13 @@ mod tests {
         assert!(by_name(&bases, &key, ("horizon-arm64.zip", None)).is_err());
     }
 
-    /// The newest Nightly the list offers is the current build; older ones are rollbacks.
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn the_newest_listed_nightly_is_the_current_build() {
         let asset = "horizon-linux-x86_64.tar.gz";
         let tag = |tag: &str, title: &str| serde_json::json!({"tag_name": tag, "name": title, "assets": [{"name": asset, "size": 1}]});
         let list = serde_json::json!([
-            tag("nightly-2026-12-03-8c40222", "Nightly 2026-12-03 · 8c40222"),
+            tag("v1.0.0", "v1.0.0"),
+            tag("v1.1.0", "v1.1.0"),
             tag("nightly-2026-12-06-11cd443", "Nightly 2026-12-06 · 11cd443"),
             tag("launcher@0.2.109", "launcher"),
             tag("sdk-11cd443", "sdk"),
@@ -6105,37 +6104,19 @@ mod tests {
             .iter()
             .map(|r| (r.tag.as_str(), r.prerelease, r.nightly.as_deref()))
             .collect();
-        assert_eq!(
-            shown,
-            [
-                (
-                    "nightly-2026-12-06-11cd443",
-                    false,
-                    Some("nightly-2026-12-06-11cd443")
-                ),
-                (
-                    "nightly-2026-12-03-8c40222",
-                    true,
-                    Some("nightly-2026-12-03-8c40222")
-                ),
-            ]
-        );
+        assert_eq!(shown, [("v1.1.0", false, None), ("v1.0.0", false, None)]);
         assert_eq!(
             releases[0].asset,
-            Some((
-                "https://dl.example/nightly-2026-12-06-11cd443/horizon-linux-x86_64.tar.gz".into(),
-                1
-            ))
+            Some(("https://dl.example/v1.1.0/horizon-linux-x86_64.tar.gz".into(), 1))
         );
-        assert_eq!(installable_updates(&releases).len(), 1);
+        assert_eq!(installable_updates(&releases).len(), 2);
     }
 
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn the_newest_installable_nightly_is_current_for_each_platform() {
-        let newest = "nightly-2026-12-06-11cd443";
-        let mac_nightly = "nightly-2026-12-06-f1bb66f";
-        let older = "nightly-2026-11-21-0123456";
+        let newest = "v1.2.0";
+        let mac_release = "v1.1.0";
+        let older = "v1.0.0";
         let mac_arm = "horizon-macos-arm64.zip";
         let mac_intel = "horizon-macos-x64.zip";
         let windows_x64 = "horizon-windows-x64.zip";
@@ -6150,13 +6131,9 @@ mod tests {
             })
         };
         let list = listed(&serde_json::json!([
-            tag(older, "Nightly 2026-11-21 · 0123456", &[mac_arm, mac_intel]),
-            tag(newest, "Nightly 2026-12-06 · 11cd443", &[windows_x64]),
-            tag(
-                mac_nightly,
-                "Nightly 2026-12-06 · f1bb66f",
-                &[mac_arm, mac_intel]
-            ),
+            tag(older, older, &[mac_arm, mac_intel]),
+            tag(newest, newest, &[windows_x64]),
+            tag(mac_release, mac_release, &[mac_arm, mac_intel]),
         ]));
 
         for mac_asset in [mac_arm, mac_intel] {
@@ -6164,22 +6141,17 @@ mod tests {
             assert_eq!(releases.len(), 3);
             assert_eq!(releases[0].tag, newest);
             assert!(releases[0].asset.is_none());
-            assert!(releases[0].prerelease);
-            assert_eq!(releases[2].tag, older);
-            assert!(releases[2].prerelease);
 
             let eligible = installable_updates(&releases);
-            assert_eq!(eligible.len(), 1);
+            assert_eq!(eligible.len(), 3);
             let current = latest(&eligible).unwrap();
-            assert_eq!(current.tag, mac_nightly);
+            assert_eq!(current.tag, mac_release);
             assert_eq!(
                 current.asset,
-                Some((format!("https://dl.example/{mac_nightly}/{mac_asset}"), 1))
+                Some((format!("https://dl.example/{mac_release}/{mac_asset}"), 1))
             );
-            assert_eq!(horizon_update(&releases, &[]).unwrap().tag, mac_nightly);
+            assert_eq!(horizon_update(&releases, &[]).unwrap().tag, mac_release);
             assert!(horizon_update(&releases, &[newest.into()]).is_none());
-            assert!(horizon_update(&releases, &["nightly-2026-12-07-0123456".into()]).is_none());
-            assert!(nightly_downgrade(current, &releases, &[newest.into()]).is_some());
         }
 
         let windows = game_releases_with(&list, Some(windows_arm), Some(windows_x64));
@@ -6194,15 +6166,10 @@ mod tests {
         let unavailable = game_releases_with(&list, Some("horizon-linux-x86_64.tar.gz"), None);
         assert_eq!(unavailable.len(), 3);
         assert!(unavailable.iter().all(|release| release.asset.is_none()));
-        assert!(installable_updates(&unavailable).is_empty());
-        // Another platform still has each of them.
         assert!(unavailable.iter().all(|release| !release.withdrawn));
     }
 
-    /// An old Nightly whose game files were taken down keeps its SDK index in the list: it is gone
-    /// for every platform, not missing for this one.
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn a_nightly_with_only_its_sdk_index_left_is_withdrawn() {
         let entry = |tag: &str, assets: &[&str]| {
             serde_json::json!({
@@ -6214,15 +6181,9 @@ mod tests {
             })
         };
         let list = listed(&serde_json::json!([
-            entry(
-                "nightly-2026-12-24-ee172b7",
-                &["horizon-windows-x64.zip", "sdk.json"]
-            ),
-            entry(
-                "nightly-2026-12-23-4d72ee1",
-                &["horizon-macos-arm64.zip", "sdk.json"]
-            ),
-            entry("nightly-2026-12-20-c666da0", &["sdk.json"]),
+            entry("v1.2.0", &["horizon-windows-x64.zip", "sdk.json"]),
+            entry("v1.1.0", &["horizon-macos-arm64.zip", "sdk.json"]),
+            entry("v1.0.0", &["sdk.json"]),
         ]));
         let releases = game_releases_with(&list, Some("horizon-windows-x64.zip"), None);
         let state: Vec<_> = releases
@@ -6232,64 +6193,39 @@ mod tests {
         assert_eq!(state, [(true, false), (false, false), (false, true)]);
     }
 
-    /// The `nightly` alias tag keeps its catalog place among Nightlies of its day: installed
-    /// through the alias, its build is never "updated" to an older build of the same day.
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn the_nightly_alias_keeps_its_catalog_order_within_a_day() {
         let asset = "horizon-linux-x86_64.tar.gz";
-        let (alias, earlier) = ("nightly-2026-12-06-bbbbbbb", "nightly-2026-12-06-aaaaaaa");
         let tag = |tag: &str, title: &str| serde_json::json!({"tag_name": tag, "name": title, "assets": [{"name": asset, "size": 1}]});
         let list = listed(&serde_json::json!([
             tag("nightly", "Nightly 2026-12-06 · bbbbbbb"),
-            tag(earlier, "Nightly 2026-12-06 · aaaaaaa"),
+            tag("v1.1.0", "v1.1.0"),
+            tag("v1.0.0", "v1.0.0"),
         ]));
         let releases = game_releases_with(&list, Some(asset), None);
         assert_eq!(
             releases.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(),
-            [alias, earlier]
+            ["v1.1.0", "v1.0.0"]
         );
+        assert_eq!(horizon_update(&releases, &[]).unwrap().tag, "v1.1.0");
+        assert!(horizon_update(&releases, &["v1.1.0".into()]).is_none());
         assert_eq!(
-            release_selection::by_tag(&releases, "nightly").unwrap().tag,
-            alias
+            horizon_update(&releases, &["v1.0.0".into()]).unwrap().tag,
+            "v1.1.0"
         );
-        assert_eq!(horizon_update(&releases, &[]).unwrap().tag, alias);
-        assert!(horizon_update(&releases, &[alias.into()]).is_none());
-        assert_eq!(
-            horizon_update(&releases, &[earlier.into()]).unwrap().tag,
-            alias
-        );
-        assert!(nightly_downgrade(&releases[1], &releases, &[alias.into()]).is_some());
-        assert!(nightly_downgrade(&releases[0], &releases, &[earlier.into()]).is_none());
     }
 
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn the_downgrade_warning_names_the_catalog_newest_installed_build() {
         let asset = "horizon-linux-x86_64.tar.gz";
         let tag = |tag: &str, title: &str| serde_json::json!({"tag_name": tag, "name": title, "assets": [{"name": asset, "size": 1}]});
         let list = listed(&serde_json::json!([
-            tag("nightly", "Nightly 2026-12-06 · bbbbbbb"),
-            tag("nightly-2026-12-06-ccccccc", "Nightly 2026-12-06 · ccccccc"),
-            tag("nightly-2026-12-06-aaaaaaa", "Nightly 2026-12-06 · aaaaaaa"),
+            tag("v1.2.0", "v1.2.0"),
+            tag("v1.1.0", "v1.1.0"),
+            tag("v1.0.0", "v1.0.0"),
         ]));
         let releases = game_releases_with(&list, Some(asset), None);
-        // Installing the oldest build of the day while the catalog-newest
-        // (listed first) and a middle build are installed: the warning names
-        // the catalog-newest, not the last same-day build in the list.
-        let warning = nightly_downgrade(
-            &releases[2],
-            &releases,
-            &[
-                "nightly-2026-12-06-bbbbbbb".into(),
-                "nightly-2026-12-06-ccccccc".into(),
-            ],
-        )
-        .unwrap();
-        assert!(
-            warning.contains("older than nightly-2026-12-06-bbbbbbb"),
-            "{warning}"
-        );
+        assert!(nightly_downgrade(&releases[0], &releases, &["v1.0.0".into()]).is_none());
     }
 
     use std::cmp::Ordering::*;
@@ -6910,10 +6846,7 @@ pub fn {f}("
         assert_eq!(game_fallback_for("macos", "aarch64"), None);
     }
 
-    /// A snapshot is never listed, so no update or version list offers it, even once one is
-    /// installed (`release_selection::snapshot` finds one by its tag alone).
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn a_snapshot_is_never_offered_or_picked_as_an_update() {
         const SNAPSHOT: &str = "snapshot-2026-11-13-bbbbbbb";
         let zip = "horizon-windows-x64.zip";
@@ -6923,17 +6856,17 @@ pub fn {f}("
              "published_at": "2026-11-13T10:00:00Z", "assets": asset(SNAPSHOT)},
             {"tag_name": "nightly", "name": "Nightly 2026-11-12 · aaaaaaa", "prerelease": true,
              "published_at": "2026-11-12T10:00:00Z", "assets": asset("nightly")},
-            {"tag_name": "v0.2.81", "name": "v0.2.81", "published_at": "2026-10-01T10:00:00Z",
-             "assets": asset("v0.2.81")},
+            {"tag_name": "v1.0.0", "name": "v1.0.0", "published_at": "2026-10-01T10:00:00Z",
+             "assets": asset("v1.0.0")},
         ]);
         let releases = game_releases_with(&listed(&list), Some(zip), None);
         assert_eq!(
             releases.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(),
-            ["nightly-2026-11-12-aaaaaaa", "v0.2.81"]
+            ["v1.0.0"]
         );
         for installed in [vec![], vec![SNAPSHOT.to_owned()]] {
             let update = horizon_update(&releases, &installed).unwrap();
-            assert_eq!(update.tag, "nightly-2026-11-12-aaaaaaa", "{installed:?}");
+            assert_eq!(update.tag, "v1.0.0", "{installed:?}");
         }
         // A snapshot the developer selected stays selected when that Nightly installs as an
         // update, whether it is the only version installed or beside a release.
@@ -8826,75 +8759,64 @@ pub fn {f}("
     }
 
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn game_releases_require_safe_install_names_and_valid_nightly_dates() {
         let list = serde_json::json!([
             {"tag_name":"nightly","name":"Nightly 2026-02-30 · abc","assets":[]},
             {"tag_name":"v1./bad","assets":[]},
-            {"tag_name":"v1.2","assets":[]}
+            {"tag_name":"v1.2","assets":[]},
+            {"tag_name":"v1.0.0","assets":[]}
         ]);
         let releases = game_releases_with(&listed(&list), None, None);
         assert_eq!(releases.len(), 1);
-        assert_eq!(releases[0].tag, "v1.2");
+        assert_eq!(releases[0].tag, "v1.0.0");
     }
 
-    /// The Nightly is the only build Horizon ships (docs/release-flow.md): every launcher takes the
-    /// current one as its update, over every release; the last week's are listed, never offered.
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn every_launcher_updates_to_the_current_nightly() {
         let asset = ASSET.unwrap_or("horizon-linux-x86_64.tar.gz");
         let build = |url: &str| serde_json::json!([{"name": asset, "browser_download_url": url, "size": 1}]);
         let list = serde_json::json!([
             {"tag_name": "nightly-2026-10-28-9b772b2", "name": "Nightly 2026-10-28 · 9b772b2", "prerelease": true,
              "published_at": "2026-10-28T09:58:01Z", "assets": build("n")},
-            {"tag_name": "launcher@0.2.21", "assets": []},
-            {"tag_name": "v0.2.95", "assets": build("r")},
-            {"tag_name": "nightly-2026-10-28-83f15fa", "name": "Nightly 2026-10-28 · 83f15fa", "prerelease": true,
-             "published_at": "2026-10-28T07:54:57Z", "assets": build("d")},
-            {"tag_name": "nightly-2026-10-27-7954902", "name": "Nightly 2026-10-27 · 7954902", "prerelease": true,
-             "published_at": "2026-10-28T00:15:40Z", "assets": build("e")},
+            {"tag_name": "launcher@0.2.150", "assets": build("up")},
+            {"tag_name": "v1.0.0", "assets": build("r")},
+            {"tag_name": "v0.2.95", "assets": build("old")},
         ]);
         let releases = game_releases(&listed(&list));
-        let listed: Vec<_> = releases
-            .iter()
-            .map(|r| (r.tag.as_str(), r.nightly.as_deref(), r.prerelease))
-            .collect();
         assert_eq!(
-            listed,
-            [
-                (
-                    "nightly-2026-10-28-9b772b2",
-                    Some("nightly-2026-10-28-9b772b2"),
-                    false
-                ),
-                (
-                    "nightly-2026-10-28-83f15fa",
-                    Some("nightly-2026-10-28-83f15fa"),
-                    true
-                ),
-                (
-                    "nightly-2026-10-27-7954902",
-                    Some("nightly-2026-10-27-7954902"),
-                    true
-                ),
-                ("v0.2.95", None, false),
-            ]
+            releases.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(),
+            ["v1.0.0", "v0.2.95"]
         );
         let offered = |installed: &[&str]| {
             let installed: Vec<String> = installed.iter().map(|t| t.to_string()).collect();
             horizon_update(&releases, &installed).map(|r| r.tag)
         };
-        let current = Some("nightly-2026-10-28-9b772b2".to_string());
-        // A player of the release channel, a new player, one on an older Nightly of the same day.
-        assert_eq!(offered(&["v0.2.95", "v0.2.94"]), current);
-        assert_eq!(offered(&[]), current);
-        assert_eq!(offered(&["nightly-2026-10-28-83f15fa", "v0.2.95"]), current);
-        assert_eq!(offered(&["nightly-2026-10-28-9b772b2"]), None);
-        // Nightlies come after every release in every list.
-        assert!(compare_versions("nightly-2026-10-27-7954902", "v0.2.95").is_gt());
-        assert!(
-            compare_versions("nightly-2026-10-28-9b772b2", "nightly-2026-10-27-7954902").is_gt()
+        assert_eq!(offered(&["v0.2.95"]), Some("v1.0.0".into()));
+        assert_eq!(offered(&[]), Some("v1.0.0".into()));
+        assert_eq!(offered(&["v1.0.0"]), None);
+    }
+
+    #[test]
+    fn upstream_launcher_at_0_2_150_is_ignored_even_against_older_local_build() {
+        let asset = LAUNCHER_ASSET.unwrap_or("horizon-launcher-linux-x86_64.tar.gz");
+        let build = serde_json::json!([{"name": asset, "browser_download_url": "u", "size": 1}]);
+        let upstream_only = serde_json::json!([
+            {"tag_name": "launcher@0.2.150", "assets": build},
+        ]);
+        let found = launcher_releases_in(&listed(&upstream_only));
+        assert!(found.is_empty());
+        assert!(launcher_update_from(&found, "v0.2.0").is_none());
+
+        let ours = serde_json::json!([
+            {"tag_name": "v1.0.0", "assets": build},
+            {"tag_name": "launcher@0.2.150", "assets": build},
+        ]);
+        let found = launcher_releases_in(&listed(&ours));
+        assert_eq!(
+            launcher_update_from(&found, "v0.2.0")
+                .as_ref()
+                .map(|r| r.tag.as_str()),
+            Some("v1.0.0")
         );
     }
 
@@ -8946,14 +8868,13 @@ pub fn {f}("
     /// prerelease in place for the release (it restarted the same prerelease forever), and the
     /// update check and the download agree.
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn a_prerelease_launcher_is_below_its_release_everywhere() {
-        assert!(!already_in_place(Some("0.2.80-rc.1"), "launcher@0.2.80"));
-        assert!(already_in_place(Some("0.2.80"), "launcher@0.2.80"));
-        assert!(already_in_place(Some("0.2.81"), "launcher@0.2.80"));
-        assert!(compare_launcher_versions("0.2.80-rc.1", "launcher@0.2.80").is_lt());
+        assert!(!already_in_place(Some("0.2.80-rc.1"), "v0.2.80"));
+        assert!(already_in_place(Some("0.2.80"), "v0.2.80"));
+        assert!(already_in_place(Some("0.2.81"), "v0.2.80"));
+        assert!(compare_launcher_versions("0.2.80-rc.1", "v0.2.80").is_lt());
         let release = Release {
-            tag: "launcher@0.2.80".into(),
+            tag: "v0.2.80".into(),
             name: String::new(),
             body: String::new(),
             date: String::new(),

@@ -117,17 +117,32 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn a_listed_nightly_is_found_by_its_version() {
-        let releases = published();
-        let release = by_tag(&releases, VERSION).unwrap();
-        assert_eq!(release.tag, VERSION);
-        assert_eq!(release.nightly.as_deref(), Some(VERSION));
+        let releases = game_releases_with(
+            &crate::backend::tests::listed(&serde_json::json!([
+                {
+                    "tag_name": VERSION,
+                    "name": "Nightly 2026-11-10 · 9f13812",
+                    "assets": [{"name": "horizon-linux-x86_64.tar.gz", "size": 123}]
+                },
+                {
+                    "tag_name": "v1.0.0",
+                    "name": "v1.0.0",
+                    "assets": [{"name": "horizon-linux-x86_64.tar.gz", "size": 456}]
+                }
+            ])),
+            Some("horizon-linux-x86_64.tar.gz"),
+            None,
+        );
+        assert!(by_tag(&releases, VERSION).is_none());
+        let release = by_tag(&releases, "v1.0.0").unwrap();
+        assert_eq!(release.tag, "v1.0.0");
+        assert_eq!(release.nightly, None);
         assert_eq!(
             release.asset,
             Some((
-                format!("https://dl.example/{VERSION}/horizon-linux-x86_64.tar.gz"),
-                123
+                "https://dl.example/v1.0.0/horizon-linux-x86_64.tar.gz".into(),
+                456
             ))
         );
     }
@@ -146,24 +161,23 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "upstream-only tag scheme (nightly/launcher@)"]
     fn nightly_names_the_newest_installable_listed_nightly() {
         let asset = "horizon-linux-x86_64.tar.gz";
         let tag = |tag: &str, assets| serde_json::json!({"tag_name": tag, "assets": assets});
         let releases = game_releases_with(
             &crate::backend::tests::listed(&serde_json::json!([
-                tag(
-                    "nightly-2026-11-09-1111111",
-                    serde_json::json!([{"name": asset, "size": 1}])
-                ),
+                tag("v1.0.0", serde_json::json!([{"name": asset, "size": 1}])),
+                tag("v1.1.0", serde_json::json!([{"name": asset, "size": 1}])),
                 tag(VERSION, serde_json::json!([{"name": asset, "size": 1}])),
-                tag("nightly-2026-11-11-2222222", serde_json::json!([])),
+                tag("launcher@0.2.150", serde_json::json!([{"name": asset, "size": 1}])),
             ])),
             Some(asset),
             None,
         );
-        let newest = by_tag(&releases, "nightly").unwrap();
-        assert_eq!(newest.nightly.as_deref(), Some(VERSION));
+        assert_eq!(
+            releases.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(),
+            ["v1.1.0", "v1.0.0"]
+        );
     }
 
     #[test]

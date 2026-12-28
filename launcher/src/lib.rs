@@ -43,6 +43,7 @@ pub mod mojang;
 mod native_cache;
 pub mod native_fit;
 pub mod native_mods;
+pub mod safe_swap;
 pub mod native_status;
 pub mod nightly;
 pub mod other_launchers;
