@@ -3167,11 +3167,8 @@ fn preparer(
             bytes
         } else {
             // Self-heal by downloading the pinned manifest once from Mojang.
-            log(format!(
-                "Refreshing {version} version manifest from Mojang"
-            ));
-            let http = crate::downloads::shared()?.session();
-            let fetch = |url: &str| http.get_bytes(url, None);
+            log(format!("Refreshing {version} version manifest from Mojang"));
+            let fetch = |url: &str| crate::downloads::get_bytes(url);
             let healed = sources::fetch_manifest(&pins, &manifest, &fetch, log)?;
             let canonical = dir
                 .join(".local/minecraft")
