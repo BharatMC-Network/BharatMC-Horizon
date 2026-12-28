@@ -143,6 +143,12 @@ impl Launcher {
             settings_query: line_edit::LineEdit::new(String::new(), 80, 40),
             settings_query_focus: cx.focus_handle(),
             settings_query_focused: false,
+            offline_rename_target: None,
+            offline_rename_edit: line_edit::LineEdit::new(String::new(), 16, 16),
+            offline_rename_focus: cx.focus_handle(),
+            offline_rename_focused: false,
+            offline_rename_error: None,
+            offline_rename_notice: None,
             whats_new_open: None,
             versions_open: HashMap::new(),
             settings_marked: 0,
@@ -851,6 +857,38 @@ impl Launcher {
         std::thread::spawn(move || {
             let _ = tx.send(Msg::Links(backend::links()));
         });
+    }
+
+    pub(crate) fn start_offline_rename(&mut self, name: String) {
+        self.offline_rename_target = Some(name.clone());
+        self.offline_rename_edit.set(name);
+        self.offline_rename_error = None;
+    }
+
+    pub(crate) fn commit_offline_rename(&mut self) {
+        let Some(old) = self.offline_rename_target.clone() else {
+            return;
+        };
+        let new = self.offline_rename_edit.text().trim().to_owned();
+        let mut accounts = Accounts::load();
+        match accounts.rename_offline(&old, &new) {
+            Ok(()) => {
+                if let Err(e) = accounts.save() {
+                    self.offline_rename_error = Some(e);
+                    return;
+                }
+                self.accounts = accounts;
+                self.offline_rename_target = None;
+                self.offline_rename_error = None;
+                self.offline_rename_notice = Some(
+                    tr("Renaming changes your UUID; server-side data stays under the old name.")
+                        .to_string(),
+                );
+            }
+            Err(e) => {
+                self.offline_rename_error = Some(e);
+            }
+        }
     }
 }
 

@@ -7,7 +7,8 @@
 
 <p align="center">
   <b>Minecraft 26.4.1, rewritten from scratch in Rust.</b><br>
-  Play on existing worlds and servers.
+  Play on existing worlds and servers.<br>
+  <sub>Microsoft sign-in is compiled in only when <code>HORIZON_MSA_CLIENT_ID</code> is set at build time; the current releases are offline-only.</sub>
 </p>
 
 <p align="center">

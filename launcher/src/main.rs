@@ -292,6 +292,12 @@ struct Launcher {
     settings_query: line_edit::LineEdit,
     settings_query_focus: FocusHandle,
     settings_query_focused: bool,
+    offline_rename_target: Option<String>,
+    offline_rename_edit: line_edit::LineEdit,
+    offline_rename_focus: FocusHandle,
+    offline_rename_focused: bool,
+    offline_rename_error: Option<String>,
+    offline_rename_notice: Option<String>,
     /// The tags whose "What's new" the glass Versions page shows open; None is the newest's.
     whats_new_open: Option<std::collections::HashSet<String>>,
     /// Explicit open/closed choice per Minecraft version on the Versions page (#23669).

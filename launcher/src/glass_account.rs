@@ -11,11 +11,20 @@ use horizon_theme::glass::{ink, radius};
 impl Launcher {
     pub(super) fn glass_account(&mut self, cx: &mut Context<Self>) -> Div {
         let wide = self.window_width >= crate::glass_home::WIDE;
-        // Signed out, "who plays" would only repeat the Microsoft card's call to sign in.
-        if self.accounts.selected().is_none() {
+        // Signed out, "who plays" would only repeat the Microsoft card's call to sign in,
+        // unless offline accounts exist.
+        if self.accounts.selected().is_none() && self.accounts.offline.is_empty() {
             return div().child(self.glass_microsoft_card(cx).w_full());
         }
-        let left = self.glass_who_plays();
+        let offline_card = self.glass_offline_card(cx);
+        let left = div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .when(self.accounts.selected().is_some(), |d| {
+                d.child(self.glass_who_plays())
+            })
+            .child(offline_card);
         let right = self.glass_microsoft_card(cx);
         if wide {
             div()
@@ -120,7 +129,11 @@ impl Launcher {
         } else {
             title
         };
-        let note: AnyElement = if first && configured && self.sign_in_state.is_none() {
+        let note: AnyElement = if !configured {
+            div()
+                .child(tr("Not configured in this build"))
+                .into_any_element()
+        } else if first && self.sign_in_state.is_none() {
             div()
                 .child(tr(
                     "Sign in with the account that owns Minecraft: Java Edition. Your name and \
@@ -204,5 +217,160 @@ impl Launcher {
                         )),
                 )
             })
+    }
+
+    /// Offline accounts card with per-row pencil rename button and UUID-change notice.
+    fn glass_offline_card(&mut self, cx: &mut Context<Self>) -> Div {
+        let t = self.theme;
+        let active = self.accounts.active_player();
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .rounded(px(14.))
+            .bg(white(0.04))
+            .p(px(14.))
+            .child(ui::text(13., FontWeight::SEMIBOLD, ink::FULL).child(tr("Offline accounts")));
+
+        for (i, name) in self.accounts.offline.clone().into_iter().enumerate() {
+            let is_renaming = self
+                .offline_rename_target
+                .as_deref()
+                .is_some_and(|n| n.eq_ignore_ascii_case(&name));
+            let is_selected = matches!(
+                active,
+                Some(horizon_launcher::account::Player::Offline(ref cur))
+                    if cur.eq_ignore_ascii_case(&name)
+            );
+            if is_renaming {
+                let focused = self.offline_rename_focused;
+                let edit_box = div()
+                    .id(("offline-rename-input", i))
+                    .track_focus(&self.offline_rename_focus)
+                    .flex()
+                    .items_center()
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(32.))
+                    .px(px(10.))
+                    .rounded(px(radius::CONTROL))
+                    .bg(white(0.08))
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        window.focus(&this.offline_rename_focus, cx);
+                        cx.notify();
+                    }))
+                    .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+                        match line_edit::handle(&mut this.offline_rename_edit, ev, cx) {
+                            line_edit::Key::Pass => return,
+                            line_edit::Key::Enter => this.commit_offline_rename(),
+                            line_edit::Key::Escape => {
+                                this.offline_rename_target = None;
+                                this.offline_rename_error = None;
+                            }
+                            _ => {}
+                        }
+                        cx.stop_propagation();
+                        cx.notify();
+                    }))
+                    .child(line_edit::content_with(
+                        &self.offline_rename_edit,
+                        &t,
+                        focused,
+                        false,
+                        false,
+                        tr("Offline name").into(),
+                    ));
+                list = list.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(line_edit::mouse(edit_box, cx, |this| {
+                            &mut this.offline_rename_edit
+                        }))
+                        .child(
+                            button("offline-rename-save", "Save", Kind::Primary, &t).on_click(
+                                cx.listener(|this, _: &ClickEvent, _, cx| {
+                                    this.commit_offline_rename();
+                                    cx.notify();
+                                }),
+                            ),
+                        )
+                        .child(
+                            button("offline-rename-cancel", "Cancel", Kind::Secondary, &t)
+                                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                    this.offline_rename_target = None;
+                                    this.offline_rename_error = None;
+                                    cx.notify();
+                                })),
+                        ),
+                );
+            } else {
+                let rename_name = name.clone();
+                let pick_name = name.clone();
+                list = list.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .px(px(8.))
+                        .py(px(6.))
+                        .rounded(px(radius::CONTROL))
+                        .when(is_selected, |d| d.bg(white(0.06)))
+                        .child(
+                            div()
+                                .id(("offline-row-select", i))
+                                .flex_1()
+                                .min_w_0()
+                                .cursor_pointer()
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                    let mut accounts = Accounts::load();
+                                    if accounts.select_offline(&pick_name) {
+                                        let _ = accounts.save();
+                                        this.accounts = accounts;
+                                    }
+                                    cx.notify();
+                                }))
+                                .child(
+                                    ui::text(14., FontWeight::MEDIUM, ink::FULL)
+                                        .truncate()
+                                        .child(name),
+                                ),
+                        )
+                        .child(
+                            ui::icon_button(
+                                SharedString::from(format!("offline-rename-{i}")),
+                                tr("Rename…"),
+                                "pencil",
+                                28.,
+                                14.,
+                                8.,
+                                false,
+                                &t,
+                            )
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                this.start_offline_rename(rename_name.clone());
+                                window.focus(&this.offline_rename_focus, cx);
+                                cx.notify();
+                            })),
+                        ),
+                );
+            }
+        }
+        if let Some(err) = &self.offline_rename_error {
+            list = list.child(
+                ui::text(12., FontWeight::NORMAL, 1.)
+                    .text_color(ui::warn())
+                    .child(err.clone()),
+            );
+        }
+        if let Some(notice) = &self.offline_rename_notice {
+            list = list.child(
+                ui::text(12., FontWeight::NORMAL, 0.7)
+                    .text_color(ui::live())
+                    .child(notice.clone()),
+            );
+        }
+        list
     }
 }

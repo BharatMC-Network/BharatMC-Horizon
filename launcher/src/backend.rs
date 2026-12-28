@@ -3147,8 +3147,23 @@ fn preparer(
     if !reused {
         // The server's URL and sha1 come from the version file's bytes read once and checked
         // against the pins, not from a later read of the path.
-        let bytes = fs::read(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
-        if !pins.manifests.contains(&sources::sha1_hex(&bytes)) {
+        // Prefer the version JSON shipped inside the bundle/resources folder when present and valid.
+        let bundled_manifest = dir
+            .join("versions")
+            .join(version)
+            .join(format!("{version}.json"));
+        let bytes = if bundled_manifest.is_file() {
+            fs::read(&bundled_manifest)
+                .ok()
+                .filter(|b| sources::manifest_matches_pin(&pins, b))
+        } else {
+            None
+        };
+        let bytes = match bytes {
+            Some(b) => b,
+            None => fs::read(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?,
+        };
+        if !sources::manifest_matches_pin(&pins, &bytes) {
             return Err(format!(
                 "{} is not the pinned {version} version file",
                 manifest.display()
@@ -4444,10 +4459,21 @@ pub fn server(tag: &str, folder: &Path, accept_eula: bool) -> Result<Command, St
 
 mod release_selection;
 
+/// Strips upstream `horizon-rust` issue/repo references from release notes so only
+/// BharatMC-Network/BharatMC-Horizon references remain.
+pub fn sanitize_release_notes(body: &str) -> String {
+    body.replace("horizon-rust/horizon#", "BharatMC-Network/BharatMC-Horizon#")
+        .replace("horizon-rust#", "BharatMC-Network/BharatMC-Horizon#")
+        .replace(
+            "https://github.com/horizon-rust/horizon/",
+            "https://github.com/BharatMC-Network/BharatMC-Horizon/",
+        )
+}
+
 /// One release's notes: the tag given, or the newest.
 pub fn release_notes(tag: Option<&str>) -> Result<Release, String> {
     let releases = releases()?;
-    match tag {
+    let mut found = match tag {
         Some(tag) => release_selection::by_tag(&releases, tag)
             .cloned()
             .ok_or_else(|| format!("No Horizon release is tagged {tag}.")),
@@ -4455,7 +4481,9 @@ pub fn release_notes(tag: Option<&str>) -> Result<Release, String> {
             .into_iter()
             .next()
             .ok_or_else(|| "No release is published yet.".into()),
-    }
+    }?;
+    found.body = sanitize_release_notes(&found.body);
+    Ok(found)
 }
 
 /// A process whose output is kept: the last `LOG_KEEP` lines, and its result once it ends.

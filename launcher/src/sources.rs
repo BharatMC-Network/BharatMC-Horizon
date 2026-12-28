@@ -46,7 +46,9 @@ impl Pins {
     }
 
     fn manifest_accepted(&self, path: &Path) -> bool {
-        sha1_file(path).is_some_and(|sha1| self.manifests.contains(&sha1))
+        fs::read(path)
+            .ok()
+            .is_some_and(|bytes| manifest_matches_pin(self, &bytes))
     }
 }
 
@@ -519,7 +521,7 @@ fn download_libraries(
     let Ok(manifest) = fs::read(&manifest) else {
         return;
     };
-    if !pins.manifests.contains(&sha1_hex(&manifest)) {
+    if !manifest_matches_pin(pins, &manifest) {
         log(format!(
             "{} is not the pinned {v} version file: no libraries are downloaded",
             linked.join("versions").join(v).display()
@@ -563,7 +565,7 @@ pub(crate) fn fetch_manifest(
 ) -> Result<Vec<u8>, String> {
     if let Some(bytes) = fs::read(path)
         .ok()
-        .filter(|bytes| pins.manifests.contains(&sha1_hex(bytes)))
+        .filter(|bytes| manifest_matches_pin(pins, bytes))
     {
         return Ok(bytes);
     }
@@ -574,6 +576,22 @@ pub(crate) fn fetch_manifest(
         fetch_checked(fetch, &url, sha1).map_err(|e| format!("Mojang's {v} version file {e}"))?;
     write_file(path, &body)?;
     Ok(body)
+}
+
+/// Accepts either an exact SHA-1 match in `pins.manifests` or a republished version JSON whose
+/// `id` matches `pins.version` and whose `downloads.client.sha1` matches `pins.client_sha1`.
+pub fn manifest_matches_pin(pins: &Pins, bytes: &[u8]) -> bool {
+    if pins.manifests.contains(&sha1_hex(bytes)) {
+        return true;
+    }
+    if pins.client_sha1.is_empty() {
+        return false;
+    }
+    let Ok(json) = serde_json::from_slice::<Value>(bytes) else {
+        return false;
+    };
+    json["id"].as_str() == Some(pins.version.as_str())
+        && json["downloads"]["client"]["sha1"].as_str() == Some(pins.client_sha1.as_str())
 }
 
 pub(crate) fn sha1_hex(data: &[u8]) -> String {
@@ -691,7 +709,7 @@ fn link_official_layout(
         .manifest
         .as_ref()
         .and_then(|source| fs::read(source).ok())
-        .filter(|bytes| pins.manifests.contains(&sha1_hex(bytes)));
+        .filter(|bytes| manifest_matches_pin(pins, bytes));
     match pinned {
         Some(bytes) => write_file(&manifest, &bytes)?,
         None => {

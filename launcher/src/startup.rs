@@ -54,6 +54,32 @@ pub(super) fn add_fonts(cx: &mut App) {
 
 /// CLI and MCP start cleanup before their command; a window schedules it on a worker instead.
 pub(super) fn cleanup_updates() {
+    if std::env::args().any(|a| a == "--check-manifest") {
+        let args: Vec<String> = std::env::args().collect();
+        let Some(pos) = args.iter().position(|a| a == "--check-manifest") else {
+            std::process::exit(2);
+        };
+        let (Some(path), Some(client_sha1)) = (args.get(pos + 1), args.get(pos + 2)) else {
+            eprintln!("Usage: --check-manifest <path> <client_sha1>");
+            std::process::exit(2);
+        };
+        let bytes = std::fs::read(path).unwrap_or_else(|e| {
+            eprintln!("Failed to read {path}: {e}");
+            std::process::exit(1);
+        });
+        let pins = horizon_launcher::sources::Pins {
+            version: "26.4.1".into(),
+            client_sha1: client_sha1.clone(),
+            manifests: vec!["0".repeat(40)],
+        };
+        if horizon_launcher::sources::manifest_matches_pin(&pins, &bytes) {
+            println!("Manifest pin accepted: {path}");
+            std::process::exit(0);
+        } else {
+            eprintln!("{path} is not the pinned 26.4.1 version file");
+            std::process::exit(1);
+        }
+    }
     #[cfg(windows)]
     backend::remove_replaced_binaries();
     backend::cleanup_launcher_updates();
@@ -112,6 +138,19 @@ fn run_launcher() {
             .map(|s| s.to_string())
             .unwrap_or_default();
         let links = backend::Links::default();
+        let newest_release_tag = backend::releases()
+            .ok()
+            .and_then(|r| r.into_iter().next().map(|x| x.tag));
+        let msa_configured = horizon_launcher::account::client_id().is_some();
+        let accounts_microsoft_note = if msa_configured {
+            "ready"
+        } else {
+            "Not configured in this build"
+        };
+        let header_has_sign_in = matches!(
+            crate::frame::topbar_account_widget(active),
+            crate::frame::TopbarAccountWidget::SignedOut { .. }
+        );
         println!(
             "{}",
             serde_json::json!({
@@ -119,6 +158,10 @@ fn run_launcher() {
                 "title": title,
                 "topbar": topbar,
                 "cta": cta,
+                "msa_configured": msa_configured,
+                "accounts_microsoft_note": accounts_microsoft_note,
+                "header_has_sign_in": header_has_sign_in,
+                "newest_release_tag": newest_release_tag,
                 "official_server": links.official_server,
                 "links": {
                     "website": links.website,
@@ -229,6 +272,32 @@ fn run_launcher() {
         );
         std::process::exit(0);
     }
+    if std::env::args().any(|a| a == "--check-manifest") {
+        let args: Vec<String> = std::env::args().collect();
+        let Some(pos) = args.iter().position(|a| a == "--check-manifest") else {
+            std::process::exit(2);
+        };
+        let (Some(path), Some(client_sha1)) = (args.get(pos + 1), args.get(pos + 2)) else {
+            eprintln!("Usage: --check-manifest <path> <client_sha1>");
+            std::process::exit(2);
+        };
+        let bytes = std::fs::read(path).unwrap_or_else(|e| {
+            eprintln!("Failed to read {path}: {e}");
+            std::process::exit(1);
+        });
+        let pins = horizon_launcher::sources::Pins {
+            version: "26.4.1".into(),
+            client_sha1: client_sha1.clone(),
+            manifests: vec!["0".repeat(40)],
+        };
+        if horizon_launcher::sources::manifest_matches_pin(&pins, &bytes) {
+            println!("Manifest pin accepted: {path}");
+            std::process::exit(0);
+        } else {
+            eprintln!("{path} is not the pinned 26.4.1 version file");
+            std::process::exit(1);
+        }
+    }
     #[cfg(windows)]
     if let Some(code) = horizon_launcher::installer::run_quiet() {
         std::process::exit(code);
@@ -258,6 +327,32 @@ fn run_launcher() {
     // The setup wizard and `horizon-launcher.exe uninstall` (what Control Panel runs) are windows,
     // not CLI commands: asked of the CLI parser first, `uninstall` was refused as an unknown
     // subcommand, with the error going to the console that Control Panel's start doesn't have.
+    if std::env::args().any(|a| a == "--check-manifest") {
+        let args: Vec<String> = std::env::args().collect();
+        let Some(pos) = args.iter().position(|a| a == "--check-manifest") else {
+            std::process::exit(2);
+        };
+        let (Some(path), Some(client_sha1)) = (args.get(pos + 1), args.get(pos + 2)) else {
+            eprintln!("Usage: --check-manifest <path> <client_sha1>");
+            std::process::exit(2);
+        };
+        let bytes = std::fs::read(path).unwrap_or_else(|e| {
+            eprintln!("Failed to read {path}: {e}");
+            std::process::exit(1);
+        });
+        let pins = horizon_launcher::sources::Pins {
+            version: "26.4.1".into(),
+            client_sha1: client_sha1.clone(),
+            manifests: vec!["0".repeat(40)],
+        };
+        if horizon_launcher::sources::manifest_matches_pin(&pins, &bytes) {
+            println!("Manifest pin accepted: {path}");
+            std::process::exit(0);
+        } else {
+            eprintln!("{path} is not the pinned 26.4.1 version file");
+            std::process::exit(1);
+        }
+    }
     #[cfg(windows)]
     let setup_window = horizon_launcher::installer::window_mode();
     #[cfg(not(windows))]
@@ -300,7 +395,33 @@ fn run_launcher() {
             });
             cx.set_menus(menus());
             // The setup exe (and `horizon-launcher.exe uninstall`) opens its own window instead.
-            #[cfg(windows)]
+            if std::env::args().any(|a| a == "--check-manifest") {
+        let args: Vec<String> = std::env::args().collect();
+        let Some(pos) = args.iter().position(|a| a == "--check-manifest") else {
+            std::process::exit(2);
+        };
+        let (Some(path), Some(client_sha1)) = (args.get(pos + 1), args.get(pos + 2)) else {
+            eprintln!("Usage: --check-manifest <path> <client_sha1>");
+            std::process::exit(2);
+        };
+        let bytes = std::fs::read(path).unwrap_or_else(|e| {
+            eprintln!("Failed to read {path}: {e}");
+            std::process::exit(1);
+        });
+        let pins = horizon_launcher::sources::Pins {
+            version: "26.4.1".into(),
+            client_sha1: client_sha1.clone(),
+            manifests: vec!["0".repeat(40)],
+        };
+        if horizon_launcher::sources::manifest_matches_pin(&pins, &bytes) {
+            println!("Manifest pin accepted: {path}");
+            std::process::exit(0);
+        } else {
+            eprintln!("{path} is not the pinned 26.4.1 version file");
+            std::process::exit(1);
+        }
+    }
+    #[cfg(windows)]
             if let Some(mode) = setup_window {
                 setup_page::open(mode, cx);
                 return;

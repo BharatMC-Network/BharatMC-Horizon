@@ -986,3 +986,51 @@ fn atlauncher_local_version_json_is_accepted_without_network() {
     assert!(mojang.urls.lock().unwrap().is_empty());
     assert_linked(&linked, &dir, jar);
 }
+
+#[test]
+fn republished_version_json_is_accepted_by_id_and_client_sha1_and_wrong_id_refused() {
+    let pins = Pins {
+        version: "26.4.1".into(),
+        client_sha1: "deadbeef".repeat(5),
+        manifests: vec!["00".repeat(20)],
+    };
+    let good = serde_json::json!({
+        "id": "26.4.1",
+        "downloads": {
+            "client": {
+                "sha1": "deadbeef".repeat(5),
+                "size": 1234,
+                "url": "https://piston-data.mojang.com/v1/objects/deadbeef/client.jar"
+            }
+        }
+    });
+    let good_bytes = serde_json::to_vec(&good).unwrap();
+    assert_ne!(sha1_hex(&good_bytes), pins.manifests[0]);
+    assert!(manifest_matches_pin(&pins, &good_bytes));
+
+    let wrong_id = serde_json::json!({
+        "id": "26.4.0",
+        "downloads": {
+            "client": {
+                "sha1": "deadbeef".repeat(5)
+            }
+        }
+    });
+    assert!(!manifest_matches_pin(
+        &pins,
+        &serde_json::to_vec(&wrong_id).unwrap()
+    ));
+
+    let wrong_client = serde_json::json!({
+        "id": "26.4.1",
+        "downloads": {
+            "client": {
+                "sha1": "cafebabe".repeat(5)
+            }
+        }
+    });
+    assert!(!manifest_matches_pin(
+        &pins,
+        &serde_json::to_vec(&wrong_client).unwrap()
+    ));
+}

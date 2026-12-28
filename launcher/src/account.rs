@@ -2645,6 +2645,40 @@ impl Accounts {
         Ok(())
     }
 
+    pub fn rename_offline(&mut self, old: &str, new: &str) -> Result<(), String> {
+        valid_offline_name(new)?;
+        let Some(pos) = self.offline.iter().position(|n| n.eq_ignore_ascii_case(old)) else {
+            return Err(format!("Offline name '{old}' was not found."));
+        };
+        if self
+            .offline
+            .iter()
+            .enumerate()
+            .any(|(i, n)| i != pos && n.eq_ignore_ascii_case(new))
+        {
+            return Err(format!("Offline name '{new}' already exists."));
+        }
+        let prev = std::mem::replace(&mut self.offline[pos], new.to_owned());
+        if let Some(Player::Offline(cur)) = &mut self.selected_player {
+            if cur.eq_ignore_ascii_case(&prev) {
+                *cur = new.to_owned();
+            }
+        }
+        let look_key = self
+            .looks
+            .keys()
+            .find(|k| k.eq_ignore_ascii_case(&prev))
+            .cloned();
+        if let Some(key) = look_key {
+            if key != new {
+                if let Some(look) = self.looks.remove(&key) {
+                    self.looks.insert(new.to_owned(), look);
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn select_offline(&mut self, name: &str) -> bool {
         if let Some(found) = self
             .offline
@@ -2673,7 +2707,39 @@ impl Accounts {
         let _ = self.save();
         name
     }
-    /// Find an account by name (any case) or UUID (with or without dashes).
+    #[cfg(test)]
+mod offline_rename_tests {
+    use super::*;
+
+    #[test]
+    fn rename_offline_migrates_look_updates_uuid_and_validates() {
+        let mut accounts = Accounts::default();
+        accounts.add_offline("Player1234").unwrap();
+        accounts.add_offline("OtherUser").unwrap();
+        accounts
+            .looks
+            .insert("Player1234".into(), serde_json::json!({"skin": "classic"}));
+
+        let old_uuid = offline_uuid("Player1234");
+        assert!(accounts.rename_offline("Player1234", "ab").is_err());
+        assert!(accounts
+            .rename_offline("Player1234", "12345678901234567")
+            .is_err());
+        assert!(accounts.rename_offline("Player1234", "otheruser").is_err());
+
+        accounts.rename_offline("Player1234", "BharatPlayer").unwrap();
+        assert!(accounts.offline.contains(&"BharatPlayer".to_string()));
+        assert!(!accounts.offline.contains(&"Player1234".to_string()));
+        assert!(!accounts.looks.contains_key("Player1234"));
+        assert_eq!(
+            accounts.looks.get("BharatPlayer"),
+            Some(&serde_json::json!({"skin": "classic"}))
+        );
+        assert_ne!(offline_uuid("BharatPlayer"), old_uuid);
+    }
+}
+
+/// Find an account by name (any case) or UUID (with or without dashes).
     pub fn find(&self, who: &str) -> Option<&Account> {
         let undashed = who.replace('-', "").to_lowercase();
         self.accounts
