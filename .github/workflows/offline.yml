@@ -43,6 +43,7 @@ jobs:
     name: test offline
     if: github.ref != 'refs/tags/resources' && github.ref != 'refs/tags/resources-v2'
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Linux build deps
@@ -58,13 +59,18 @@ jobs:
           workspaces: |
             .
             launcher
-      - run: |
-          cargo test --manifest-path launcher/Cargo.toml --features offline,bundle
-          cargo test -p horizon-prepare
-          cargo test -p horizon-release-sign
-          cargo test -p horizon-protocol --lib offline_uuid
-          cargo test -p horizon-client --lib --features offline offline_name
-          cargo test -p horizon-client --lib online_mode_lan_follows_host_account
+      - name: Test launcher (offline,bundle)
+        run: cargo test --manifest-path launcher/Cargo.toml --features offline,bundle
+      - name: Test horizon-prepare
+        run: cargo test -p horizon-prepare
+      - name: Test horizon-release-sign
+        run: cargo test -p horizon-release-sign
+      - name: Test horizon-protocol offline_uuid
+        run: cargo test -p horizon-protocol --lib offline_uuid
+      - name: Test horizon-client offline_name
+        run: cargo test -p horizon-client --lib --features offline offline_name
+      - name: Test horizon-client online_mode_lan_follows_host_account
+        run: cargo test -p horizon-client --lib online_mode_lan_follows_host_account
 
   build:
     name: build ${{ matrix.os }}
