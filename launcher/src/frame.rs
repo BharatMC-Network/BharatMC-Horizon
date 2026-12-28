@@ -723,9 +723,9 @@ impl Launcher {
                                     white(ink::STRONG)
                                 })
                                 .whitespace_nowrap()
-                                .child(tr("Join the Discord")),
+                                .child(tr("Discord")),
                         )
-                        .when(!open, |d| d.tooltip(ui::tip(tr("Join the Discord"))))
+                        .when(!open, |d| d.tooltip(ui::tip(tr("Discord"))))
                         .on_click(move |_, _, cx| cx.open_url(&url)),
                     did,
                 ),
@@ -733,14 +733,14 @@ impl Launcher {
             ));
         }
         let links = [
-            ("roadmap", tr("Roadmap"), "map", self.links.roadmap.clone()),
-            ("docs", tr("Documentation"), "book", self.links.docs.clone()),
             (
                 "website",
                 tr("Website"),
                 "globe-02",
                 self.links.website.clone(),
             ),
+            ("wiki", tr("Wiki"), "book", self.links.docs.clone()),
+            ("store", tr("Store"), "heart", self.links.sponsor.clone()),
         ];
         // While the instances overflow, the links fold into one row the player can open.
         let folded = overflows && !self.rail.links_open;
@@ -1139,10 +1139,10 @@ impl Launcher {
                             d.child(
                                 ui::text(13.5, FontWeight::MEDIUM, ink::STRONG)
                                     .relative()
-                                    .child(tr("Sponsor")),
+                                    .child(tr("Store")),
                             )
                         })
-                        .when(compact, |d| d.tooltip(ui::tip(tr("Sponsor"))))
+                        .when(compact, |d| d.tooltip(ui::tip(tr("Store"))))
                         .on_click(move |_, _, cx| cx.open_url(&url)),
                     sp_id,
                 ),

@@ -150,7 +150,7 @@ fn an_invalid_dist_override_is_refused_never_replaced_by_the_default() {
         if cfg!(feature = "offline") {
             ["https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/{tag}/{file}"]
         } else {
-            ["https://dl.playhorizon.dev/{tag}/{file}"]
+            ["https://bharatmc.net/{tag}/{file}"]
         }
     );
     assert_eq!(

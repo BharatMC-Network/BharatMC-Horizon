@@ -111,6 +111,7 @@ fn run_launcher() {
             .title
             .map(|s| s.to_string())
             .unwrap_or_default();
+        let links = backend::Links::default();
         println!(
             "{}",
             serde_json::json!({
@@ -118,6 +119,15 @@ fn run_launcher() {
                 "title": title,
                 "topbar": topbar,
                 "cta": cta,
+                "official_server": links.official_server,
+                "links": {
+                    "website": links.website,
+                    "discord": links.discord,
+                    "docs": links.docs,
+                    "sponsor": links.sponsor,
+                    "mods": links.mods,
+                    "github": links.github,
+                },
             })
         );
         std::process::exit(0);
@@ -275,6 +285,10 @@ fn run_launcher() {
             add_fonts(cx);
             cx.bind_keys(key_bindings());
             cx.on_action(|_: &Quit, cx| shut_down(cx));
+            cx.on_action(|_: &OpenDiscord, cx| cx.open_url(&backend::Links::default().discord));
+            cx.on_action(|_: &OpenWebsite, cx| cx.open_url(&backend::Links::default().website));
+            cx.on_action(|_: &OpenWiki, cx| cx.open_url(&backend::Links::default().docs));
+            cx.on_action(|_: &OpenStore, cx| cx.open_url(&backend::Links::default().sponsor));
             // The key press is being handled inside the window, so the window can only be
             // removed once that update has finished.
             cx.on_action(|_: &CloseWindow, cx| {

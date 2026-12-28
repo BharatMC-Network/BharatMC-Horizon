@@ -747,7 +747,10 @@ struct Launcher {
     scale: f32,
 }
 
-actions!(horizon_launcher, [Quit, CloseWindow]);
+actions!(
+    horizon_launcher,
+    [Quit, CloseWindow, OpenDiscord, OpenWebsite, OpenWiki, OpenStore]
+);
 
 /// What closing the last window does: stop a start whose game isn't running yet and the servers
 /// this launcher started, send the telemetry, exit. A game that is running keeps running. Cmd+Q
@@ -848,7 +851,14 @@ fn menus() -> Vec<Menu> {
     vec![
         Menu {
             name: "BharatMC Horizon".into(),
-            items: vec![MenuItem::action(tr("Quit BharatMC Horizon"), Quit)],
+            items: vec![
+                MenuItem::action(tr("Discord"), OpenDiscord),
+                MenuItem::action(tr("Website"), OpenWebsite),
+                MenuItem::action(tr("Wiki"), OpenWiki),
+                MenuItem::action(tr("Store"), OpenStore),
+                MenuItem::separator(),
+                MenuItem::action(tr("Quit BharatMC Horizon"), Quit),
+            ],
             disabled: false,
         },
         Menu {

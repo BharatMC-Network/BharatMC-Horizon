@@ -39,7 +39,7 @@ pub const SWITCHES: [(Kind, &str, &str, &str); 4] = [
         Kind::Benchmark,
         "Benchmark uploads",
         "Your benchmark results, for the community results page.",
-        "The results of benchmarks you run, for the community results on playhorizon.dev.",
+        "The results of benchmarks you run, for the community results on bharatmc.net.",
     ),
 ];
 

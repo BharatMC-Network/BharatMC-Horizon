@@ -263,10 +263,10 @@ fn the_official_server_is_put_on_top_once() {
     // Already there under the player's own name and spelling: not duplicated.
     let home = scratch("official-present");
     let mut list = List::load(&home);
-    list.add("SMP", "Play.PlayHorizon.dev:25565").unwrap();
+    list.add("SMP", "Play.BharatMC.net:25565").unwrap();
     list.save(&home).unwrap();
     add_official_default(&home).unwrap();
-    assert_eq!(ips(&home), ["Play.PlayHorizon.dev:25565"]);
+    assert_eq!(ips(&home), ["Play.BharatMC.net:25565"]);
     // A list that can't be read is left alone, and offered again once it can be.
     let home = scratch("official-broken");
     fs::write(home.join(FILE), b"not nbt").unwrap();
@@ -338,7 +338,7 @@ fn a_moved_official_server_moves_the_players_entry_once() {
         &home,
         &[
             ("Old", "horizon.bunchy7s.dev"),
-            ("New", "play.playhorizon.dev"),
+            ("New", "play.bharatmc.net"),
         ],
         "horizon.bunchy7s.dev",
     );
@@ -388,7 +388,7 @@ fn a_moved_official_server_moves_the_players_entry_once() {
 fn the_official_address_comes_from_links_json() {
     // The defaults: the new host, and the old one to move from.
     let defaults = Links::default();
-    assert_eq!(defaults.official_server, "play.playhorizon.dev");
+    assert_eq!(defaults.official_server, "play.bharatmc.net");
     assert_eq!(defaults.official_server_previous, ["horizon.bunchy7s.dev"]);
     // The file on main says the same.
     let file = Links::parse(include_str!("../../links.json"));
@@ -396,21 +396,21 @@ fn the_official_address_comes_from_links_json() {
     // A later move is a links.json edit: the list follows it, from either earlier address.
     let links = Links::parse(
         r#"{"official_server": " next.example ",
-            "official_server_previous": ["play.playhorizon.dev", "horizon.bunchy7s.dev", ""]}"#,
+            "official_server_previous": ["play.bharatmc.net", "horizon.bunchy7s.dev", ""]}"#,
     );
     assert_eq!(links.official_server, "next.example");
     assert_eq!(
         links.official_server_previous,
-        ["play.playhorizon.dev", "horizon.bunchy7s.dev"]
+        ["play.bharatmc.net", "horizon.bunchy7s.dev"]
     );
     let home = scratch("links-move");
     offered_at(
         &home,
         &[
-            ("SMP", "play.playhorizon.dev"),
+            ("SMP", "play.bharatmc.net"),
             ("Old", "horizon.bunchy7s.dev"),
         ],
-        "play.playhorizon.dev",
+        "play.bharatmc.net",
     );
     add_official(
         &home,

@@ -26,7 +26,7 @@ pub fn issues_url() -> String {
 }
 pub const README_URL: &str = horizon_addresses::LAUNCHER_README;
 /// The players' page on connecting an AI agent (the website's docs/agents.md).
-pub const AGENT_DOCS_URL: &str = "https://playhorizon.dev/docs/agents";
+pub const AGENT_DOCS_URL: &str = "https://bharatmc.net/wiki/agents";
 /// This launcher's version: always `CARGO_PKG_VERSION`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Launcher releases are tagged `vX.Y.Z` (`^v\d+\.\d+\.\d+$`).
@@ -961,8 +961,14 @@ pub struct Links {
     pub website: String,
     /// A roadmap page (empty: no button).
     pub roadmap: String,
-    /// The modding book.
+    /// The modding book / wiki.
     pub docs: String,
+    /// Mods wiki page.
+    #[serde(default)]
+    pub mods: String,
+    /// Source repository (`owner/repo`).
+    #[serde(default)]
+    pub github: String,
     /// The official server's address, as servers.dat lists it (`server_list::add_official`).
     pub official_server: String,
     /// The addresses it had before: a list holding one moves to `official_server`. A move appends
@@ -1002,6 +1008,7 @@ impl Links {
                 ("website", &mut links.website),
                 ("roadmap", &mut links.roadmap),
                 ("docs", &mut links.docs),
+                ("mods", &mut links.mods),
                 ("official_server", &mut links.official_server),
             ] {
                 if let Some(url) = map.get(key).and_then(|v| v.as_str()) {

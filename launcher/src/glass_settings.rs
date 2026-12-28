@@ -711,8 +711,69 @@ impl Launcher {
                 .child(s)
                 .into_any_element()
         };
+        let discord_url = self.links.discord.clone();
+        let website_url = self.links.website.clone();
+        let wiki_url = self.links.docs.clone();
+        let store_url = self.links.sponsor.clone();
         let about = section(9)
             .child(self.version_row(&t))
+            .child(index_row(
+                0,
+                tr("Publisher"),
+                Some(div().child("BharatMC Network").into_any_element()),
+                None,
+                &t,
+            ))
+            .child(index_row(
+                0,
+                tr("License"),
+                Some(
+                    div()
+                        .child(tr(
+                            "MIT License · Unofficial build, not affiliated with Mojang, Microsoft, or Horizon.",
+                        ))
+                        .into_any_element(),
+                ),
+                None,
+                &t,
+            ))
+            .child(index_row(
+                0,
+                tr("Links"),
+                None,
+                Some(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(6.))
+                        .when(!discord_url.is_empty(), |d| {
+                            d.child(
+                                button("about-discord", "Discord", Kind::Secondary, &t)
+                                    .on_click(move |_, _, cx| cx.open_url(&discord_url)),
+                            )
+                        })
+                        .when(!website_url.is_empty(), |d| {
+                            d.child(
+                                button("about-website", "Website", Kind::Secondary, &t)
+                                    .on_click(move |_, _, cx| cx.open_url(&website_url)),
+                            )
+                        })
+                        .when(!wiki_url.is_empty(), |d| {
+                            d.child(
+                                button("about-wiki", "Wiki", Kind::Secondary, &t)
+                                    .on_click(move |_, _, cx| cx.open_url(&wiki_url)),
+                            )
+                        })
+                        .when(!store_url.is_empty(), |d| {
+                            d.child(
+                                button("about-store", "Store", Kind::Secondary, &t)
+                                    .on_click(move |_, _, cx| cx.open_url(&store_url)),
+                            )
+                        })
+                        .into_any_element(),
+                ),
+                &t,
+            ))
             .child(self.location_row(0, cx).mb(px(0.)))
             .child(index_row(
                 0,

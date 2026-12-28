@@ -3,6 +3,12 @@ use super::*;
 
 impl Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        static CLEAR_TRIED: std::sync::Once = std::sync::Once::new();
+        CLEAR_TRIED.call_once(|| {
+            if let Ok(exe) = std::env::current_exe() {
+                horizon_launcher::safe_swap::clear_tried_marker(&exe);
+            }
+        });
         let t = self.theme;
         if specimen::wanted() {
             return div()

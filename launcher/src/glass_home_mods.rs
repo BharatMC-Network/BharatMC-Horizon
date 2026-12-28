@@ -1106,7 +1106,7 @@ mod tests {
         };
         for (source, page) in [
             ("modrinth", "https://modrinth.com/mod/a"),
-            ("horizon", "https://playhorizon.dev/mods/a"),
+            ("horizon", "https://bharatmc.net/wiki/mods/a"),
         ] {
             assert!(matches!(
                 destination(source, page),

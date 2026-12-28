@@ -54,6 +54,19 @@ pub fn proof_path(exe: &Path) -> PathBuf {
     PathBuf::from(os)
 }
 
+pub fn tried_path(exe: &Path) -> PathBuf {
+    let mut os = new_exe_path(exe).into_os_string();
+    os.push(".tried");
+    PathBuf::from(os)
+}
+
+/// Clears `.tried` after a successful start (e.g. after first paint) and retries best-effort
+/// cleanup of `.old`.
+pub fn clear_tried_marker(exe: &Path) {
+    let _ = fs::remove_file(tried_path(exe));
+    let _ = fs::remove_file(old_exe_path(exe));
+}
+
 fn one_line(msg: impl ToString) -> String {
     msg.to_string()
         .lines()
@@ -198,17 +211,42 @@ pub fn prepare_swap_on_startup(exe: &Path, keys: &[PublicKey]) -> Result<Option<
         return Err(one_line(format!("Could not move new exe into place: {e}")));
     }
     let _ = fs::remove_file(&proof);
+    if let Err(e) = fs::write(tried_path(exe), b"1") {
+        let _ = fs::rename(exe, &new_path);
+        let _ = fs::rename(&old, exe);
+        return Err(one_line(format!("Could not write .tried marker: {e}")));
+    }
     Ok(Some(exe.to_path_buf()))
 }
 
-/// Relaunches `exe` with the current process's arguments and returns its exit code.
+/// Relaunches `exe` with the current process's arguments. If the swapped binary exits non-zero
+/// while `.tried` still exists, restores `.old` over `exe`, deletes `.new` and `.tried`,
+/// relaunches once, and surfaces `"update failed, rolled back"`.
 pub fn relaunch(exe: &Path) -> Result<i32, String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let status = Command::new(exe)
-        .args(args)
+        .args(&args)
         .status()
         .map_err(|e| one_line(format!("Failed to relaunch {}: {e}", exe.display())))?;
-    Ok(status.code().unwrap_or(1))
+    if !status.success() && tried_path(exe).exists() {
+        let old = old_exe_path(exe);
+        let _ = fs::remove_file(new_exe_path(exe));
+        let _ = fs::remove_file(tried_path(exe));
+        if old.exists() {
+            let failed = suffixed_exe_path(exe, "failed");
+            let _ = fs::remove_file(&failed);
+            let _ = fs::rename(exe, &failed);
+            if fs::rename(&old, exe).is_ok() {
+                let _ = fs::remove_file(&failed);
+                eprintln!("update failed, rolled back");
+                let retry = Command::new(exe).args(&args).status();
+                return Ok(retry.map(|s| s.code().unwrap_or(1)).unwrap_or(1));
+            }
+        }
+        eprintln!("update failed, rolled back");
+        return Ok(status.code().unwrap_or(1));
+    }
+    Ok(status.code().unwrap_or(0))
 }
 
 #[cfg(test)]
@@ -302,9 +340,47 @@ mod tests {
         assert_eq!(swapped.as_deref(), Some(exe.as_path()));
         assert_eq!(fs::read(&exe).unwrap(), payload);
         assert!(old_exe_path(&exe).exists());
+        assert!(tried_path(&exe).exists());
 
-        // Next start deletes .old.
-        assert_eq!(prepare_swap_on_startup(&exe, &keys).unwrap(), None);
+        // Successful start clears .tried and deletes .old.
+        clear_tried_marker(&exe);
+        assert!(!tried_path(&exe).exists());
         assert!(!old_exe_path(&exe).exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn non_zero_exit_with_tried_marker_rolls_back_to_old_exe() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("horizon-launcher");
+        let old_script = b"#!/bin/sh\necho 'horizon-launcher 1.0.0'\nexit 0\n";
+        let bad_new_script = b"#!/bin/sh\nexit 1\n";
+        fs::write(&exe, old_script).unwrap();
+        fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let (our_key, _) = SigningKey::generate().unwrap();
+        let keys = [our_key.public()];
+        let asset = "horizon-launcher";
+        let sums = sums_file(&[(asset.to_owned(), sha256_hex(bad_new_script))]);
+        let sig = our_key.sign("v9.9.9", sums.as_bytes());
+        stage(
+            &exe,
+            "v9.9.9",
+            asset,
+            bad_new_script,
+            sums.as_bytes(),
+            &sig,
+            &keys,
+        )
+        .unwrap();
+
+        let swapped = prepare_swap_on_startup(&exe, &keys).unwrap().unwrap();
+        assert!(tried_path(&exe).exists());
+        let code = relaunch(&swapped).unwrap();
+        assert_eq!(code, 0);
+        assert!(!tried_path(&exe).exists());
+        assert!(!new_exe_path(&exe).exists());
+        assert_eq!(fs::read(&exe).unwrap(), old_script);
     }
 }

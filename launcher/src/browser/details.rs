@@ -154,7 +154,7 @@ pub struct Tags {
     pub game_versions: Vec<String>,
 }
 
-/// A category as playhorizon.dev names it (`categoryLabel` in the site's `mods-logic.ts`):
+/// A category as bharatmc.net names it (`categoryLabel` in the site's `mods-logic.ts`):
 /// `game-mechanics` reads "Game mechanics", `gui` "GUI". English: the launcher translates the
 /// names its tables have.
 pub fn category_label(slug: &str) -> String {

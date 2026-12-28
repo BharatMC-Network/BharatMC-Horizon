@@ -65,7 +65,7 @@ const CATEGORY_NAMES: &[&str] = &[
 ];
 
 /// A category's name in the launcher's language: the tables' translation of its words where they
-/// have one (Modrinth's names), else the name playhorizon.dev gives it.
+/// have one (Modrinth's names), else the name bharatmc.net gives it.
 fn category_name(slug: &str) -> String {
     if slug
         .strip_suffix("x-")
