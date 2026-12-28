@@ -94,10 +94,9 @@ fn run_launcher() {
     if std::env::args().any(|a| a == "--print-home-state") {
         let accounts = Accounts::load();
         let active = accounts.active_player();
-        let has_offline =
-            matches!(active, Some(horizon_launcher::account::Player::Offline(_)));
+        let has_offline = matches!(active, Some(horizon_launcher::account::Player::Offline(_)));
         let owner = if has_offline { Some(true) } else { Some(false) };
-        let press = play_press(false, owner, false);
+        let press = play_press(true, owner, false);
         let cta = crate::glass_home::home_cta_state(active.as_ref(), press, owner);
         let topbar = match crate::frame::topbar_account_widget(active) {
             crate::frame::TopbarAccountWidget::MicrosoftSignedIn => "Microsoft".to_owned(),

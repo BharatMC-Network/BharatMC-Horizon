@@ -1373,8 +1373,15 @@ impl Launcher {
                 &t,
             ));
         }
-        menu = menu.child(div().mt(px(4.)).child(
-            ui::menu_row("account-add-offline", "user-add-01", tr("Add offline name…"), false, &t)
+        menu = menu.child(
+            div().mt(px(4.)).child(
+                ui::menu_row(
+                    "account-add-offline",
+                    "user-add-01",
+                    tr("Add offline name…"),
+                    false,
+                    &t,
+                )
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     let mut accounts = Accounts::load();
                     let name = horizon_launcher::account::generate_offline_name();
@@ -1385,22 +1392,25 @@ impl Launcher {
                     this.account_menu = false;
                     cx.notify();
                 })),
-        ));
+            ),
+        );
         if horizon_launcher::account::client_id().is_some() {
-            menu = menu.child(div().mt(px(4.)).child(
-                ui::menu_row(
-                    "account-sign-in-ms",
-                    "user",
-                    tr("Sign in with Microsoft"),
-                    false,
-                    &t,
-                )
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.account_menu = false;
-                    this.start_sign_in();
-                    cx.notify();
-                })),
-            ));
+            menu = menu.child(
+                div().mt(px(4.)).child(
+                    ui::menu_row(
+                        "account-sign-in-ms",
+                        "user",
+                        tr("Sign in with Microsoft"),
+                        false,
+                        &t,
+                    )
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.account_menu = false;
+                        this.start_sign_in();
+                        cx.notify();
+                    })),
+                ),
+            );
         }
         menu = menu.child(div().mt(px(4.)).child(
             ui::menu_row("account-manage", "user", tr("Manage accounts"), false, &t).on_click(
