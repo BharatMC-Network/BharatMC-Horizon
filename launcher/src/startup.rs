@@ -124,7 +124,12 @@ fn run_launcher() {
         let owner = if has_offline { Some(true) } else { Some(false) };
         let press = play_press(true, owner, false);
         let cta = crate::glass_home::home_cta_state(active.as_ref(), press, owner);
-        let topbar = match crate::frame::topbar_account_widget(active) {
+        let topbar_widget = crate::frame::topbar_account_widget(active);
+        let header_has_sign_in = matches!(
+            topbar_widget,
+            crate::frame::TopbarAccountWidget::SignedOut { .. }
+        );
+        let topbar = match topbar_widget {
             crate::frame::TopbarAccountWidget::MicrosoftSignedIn => "Microsoft".to_owned(),
             crate::frame::TopbarAccountWidget::OfflinePlayer { label, .. } => {
                 format!("Offline:{label}")
@@ -147,10 +152,6 @@ fn run_launcher() {
         } else {
             "Not configured in this build"
         };
-        let header_has_sign_in = matches!(
-            crate::frame::topbar_account_widget(active),
-            crate::frame::TopbarAccountWidget::SignedOut { .. }
-        );
         println!(
             "{}",
             serde_json::json!({

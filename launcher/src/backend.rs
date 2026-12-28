@@ -4462,12 +4462,15 @@ mod release_selection;
 /// Strips upstream `horizon-rust` issue/repo references from release notes so only
 /// BharatMC-Network/BharatMC-Horizon references remain.
 pub fn sanitize_release_notes(body: &str) -> String {
-    body.replace("horizon-rust/horizon#", "BharatMC-Network/BharatMC-Horizon#")
-        .replace("horizon-rust#", "BharatMC-Network/BharatMC-Horizon#")
-        .replace(
-            "https://github.com/horizon-rust/horizon/",
-            "https://github.com/BharatMC-Network/BharatMC-Horizon/",
-        )
+    body.replace(
+        "horizon-rust/horizon#",
+        "BharatMC-Network/BharatMC-Horizon#",
+    )
+    .replace("horizon-rust#", "BharatMC-Network/BharatMC-Horizon#")
+    .replace(
+        "https://github.com/horizon-rust/horizon/",
+        "https://github.com/BharatMC-Network/BharatMC-Horizon/",
+    )
 }
 
 /// One release's notes: the tag given, or the newest.

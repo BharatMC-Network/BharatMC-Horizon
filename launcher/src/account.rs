@@ -2647,7 +2647,11 @@ impl Accounts {
 
     pub fn rename_offline(&mut self, old: &str, new: &str) -> Result<(), String> {
         valid_offline_name(new)?;
-        let Some(pos) = self.offline.iter().position(|n| n.eq_ignore_ascii_case(old)) else {
+        let Some(pos) = self
+            .offline
+            .iter()
+            .position(|n| n.eq_ignore_ascii_case(old))
+        else {
             return Err(format!("Offline name '{old}' was not found."));
         };
         if self
