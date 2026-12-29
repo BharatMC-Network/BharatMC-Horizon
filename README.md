@@ -7,8 +7,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/brdshado/Helium-Launcher/releases"><b>Download Releases</b></a> ·
-  <a href="https://github.com/brdshado/Helium-Launcher/releases/latest"><b>All Tags</b></a> ·
+  <a href="https://github.com/brdshado/Helium-Launcher/releases/latest/download/helium-launcher-setup-x64.exe"><b>Download Windows Installer</b></a> ·
+  <a href="https://github.com/brdshado/Helium-Launcher/releases/latest"><b>Latest Release</b></a> ·
+  <a href="https://github.com/brdshado/Helium-Launcher/releases"><b>All Releases</b></a> ·
   <a href="LICENSE"><b>License (LGPL-3.0-or-later)</b></a>
 </p>
 
