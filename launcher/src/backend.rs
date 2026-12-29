@@ -6576,9 +6576,7 @@ mod tests {
             [alias, earlier]
         );
         assert_eq!(
-            release_selection::by_tag(&releases, "nightly")
-                .unwrap()
-                .tag,
+            release_selection::by_tag(&releases, "nightly").unwrap().tag,
             alias
         );
         assert_eq!(horizon_update(&releases, &[]).unwrap().tag, alias);

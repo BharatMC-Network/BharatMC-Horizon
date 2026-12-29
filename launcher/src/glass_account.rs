@@ -406,12 +406,12 @@ impl Launcher {
                         &mut this.offline_rename_edit
                     }))
                     .child(
-                        button("offline-add-save", "Add", Kind::Primary, &t).on_click(
-                            cx.listener(|this, _: &ClickEvent, _, cx| {
+                        button("offline-add-save", "Add", Kind::Primary, &t).on_click(cx.listener(
+                            |this, _: &ClickEvent, _, cx| {
                                 this.commit_offline_add();
                                 cx.notify();
-                            }),
-                        ),
+                            },
+                        )),
                     )
                     .child(
                         button("offline-add-cancel", "Cancel", Kind::Secondary, &t).on_click(
@@ -424,17 +424,15 @@ impl Launcher {
                     ),
             );
         } else {
-            list = list.child(
-                div().pt(px(2.)).child(
-                    button("offline-add-btn", "Add offline name…", Kind::Secondary, &t).on_click(
-                        cx.listener(|this, _: &ClickEvent, window, cx| {
-                            this.start_offline_add();
-                            window.focus(&this.offline_rename_focus, cx);
-                            cx.notify();
-                        }),
-                    ),
+            list = list.child(div().pt(px(2.)).child(
+                button("offline-add-btn", "Add offline name…", Kind::Secondary, &t).on_click(
+                    cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.start_offline_add();
+                        window.focus(&this.offline_rename_focus, cx);
+                        cx.notify();
+                    }),
                 ),
-            );
+            ));
         }
         if let Some(err) = &self.offline_rename_error {
             list = list.child(

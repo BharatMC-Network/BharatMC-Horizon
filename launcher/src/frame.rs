@@ -1375,11 +1375,9 @@ impl Launcher {
                                     .rounded(px(radius::CONTROL))
                                     .cursor_pointer()
                                     .child(hover_layer(&id, white(0.07), radius::CONTROL, 0.))
-                                    .child(
-                                        div().relative().size(px(30.)).child(
-                                            self.profile_heads.draw(None, 30., 8., self.scale, &t),
-                                        ),
-                                    )
+                                    .child(div().relative().size(px(30.)).child(
+                                        self.profile_heads.draw(None, 30., 8., self.scale, &t),
+                                    ))
                                     .child(
                                         div()
                                             .relative()
@@ -1518,11 +1516,13 @@ impl Launcher {
                         false,
                         &t,
                     )
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.start_offline_add();
-                        window.focus(&this.offline_rename_focus, cx);
-                        cx.notify();
-                    })),
+                    .on_click(cx.listener(
+                        |this, _: &ClickEvent, window, cx| {
+                            this.start_offline_add();
+                            window.focus(&this.offline_rename_focus, cx);
+                            cx.notify();
+                        },
+                    )),
                 ),
             );
         }
