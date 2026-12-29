@@ -5702,7 +5702,12 @@ pub(crate) fn github_launcher_releases() -> Result<Vec<Release>, String> {
     parse_github_releases_json(&raw, github_launcher_asset())
 }
 
-fn verify_github_sums(tag: &str, asset: &str, sums: &[u8], sig_text: &str) -> Result<String, String> {
+fn verify_github_sums(
+    tag: &str,
+    asset: &str,
+    sums: &[u8],
+    sig_text: &str,
+) -> Result<String, String> {
     let entries = horizon_release_sign::verify(
         tag,
         sums,
@@ -5712,7 +5717,12 @@ fn verify_github_sums(tag: &str, asset: &str, sums: &[u8], sig_text: &str) -> Re
     entries
         .into_iter()
         .find_map(|(name, sha)| (name == asset).then_some(sha))
-        .ok_or_else(|| format!("{tag}'s {} does not list {asset}.", horizon_release_sign::SUMS))
+        .ok_or_else(|| {
+            format!(
+                "{tag}'s {} does not list {asset}.",
+                horizon_release_sign::SUMS
+            )
+        })
 }
 
 fn github_launcher_pinned(tag: &str, own: &str) -> Result<(Pinned, [Vec<u8>; 2]), String> {
