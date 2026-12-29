@@ -121,9 +121,7 @@ mod offline_key_tests {
         let sums = format!("{}  {asset}\n", "ab".repeat(32));
         let sig = upstream_signer.sign(tag, sums.as_bytes());
         assert!(verify(tag, sums.as_bytes(), &sig, &offline).is_err());
-        assert!(
-            signed_digest(tag, asset, Some(sums.as_bytes()), Some(&sig), &offline).is_err()
-        );
+        assert!(signed_digest(tag, asset, Some(sums.as_bytes()), Some(&sig), &offline).is_err());
     }
 }
 
