@@ -940,15 +940,9 @@ pub fn now_unix_secs() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// Whether an automatic update check is due given `last_check_unix` (24h cadence).
-pub fn update_check_due(last_check_unix: Option<u64>, now_unix: u64) -> bool {
-    if update_check_disabled() {
-        return false;
-    }
-    match last_check_unix {
-        None => true,
-        Some(last) => now_unix.saturating_sub(last) >= CHECK_EVERY.as_secs(),
-    }
+/// Whether an automatic update check is due (no cooldown; checks every launch unless `HORIZON_NO_UPDATE=1`).
+pub fn update_check_due(_last_check_unix: Option<u64>, _now_unix: u64) -> bool {
+    !update_check_disabled()
 }
 
 /// The community, sponsor and website links and the official server's address, from
@@ -8104,7 +8098,7 @@ pub fn {f}("
     #[test]
     fn update_check_24h_throttle_and_version_filtering() {
         assert!(update_check_due(None, 1_000_000));
-        assert!(!update_check_due(Some(1_000_000), 1_000_000 + 3600));
+        assert!(update_check_due(Some(1_000_000), 1_000_000 + 3600));
         assert!(update_check_due(Some(1_000_000), 1_000_000 + 24 * 3600));
 
         // Fake v9.9.9 from our repo is offered; upstream 0.2.150 / launcher@0.2.150 is ignored.
