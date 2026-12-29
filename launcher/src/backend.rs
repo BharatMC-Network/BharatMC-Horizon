@@ -5702,8 +5702,8 @@ fn offered_launcher<'a>(
 
 pub(crate) fn github_launcher_asset() -> Option<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("windows", "x86_64") => Some("horizon-offline-windows-x64.zip"),
-        ("linux", "x86_64") => Some("horizon-offline-linux-x64.tar.zst"),
+        ("windows", "x86_64") => Some("helium-launcher-windows-x64.zip"),
+        ("linux", "x86_64") => Some("helium-launcher-linux-x64.tar.zst"),
         _ => None,
     }
 }
@@ -8125,7 +8125,7 @@ pub fn {f}("
 
     #[test]
     fn github_releases_json_parses_prerelease_v_tags_and_ignores_drafts() {
-        let asset = "horizon-offline-windows-x64.zip";
+        let asset = "helium-launcher-windows-x64.zip";
         let raw = serde_json::json!([
             {"tag_name": "v1.0.1", "draft": false, "prerelease": true, "assets": [{"name": asset, "size": 100}]},
             {"tag_name": "v1.0.3", "draft": true, "prerelease": true, "assets": [{"name": asset, "size": 100}]},
