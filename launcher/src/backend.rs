@@ -3211,7 +3211,7 @@ fn preparer(
     }
 
     if let Some(binary) = binary {
-        if !dir.join(PREPARER_CRATE).exists()
+        if !dir.join(".git").exists()
             || prepare::sources_sha256(&dir.join(PREPARER_CRATE)).as_deref()
                 == Some(prepare::SOURCES_SHA256)
         {
