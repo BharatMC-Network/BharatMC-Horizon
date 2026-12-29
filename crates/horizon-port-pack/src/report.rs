@@ -540,7 +540,7 @@ impl Summary {
         )];
         if self.ready + self.blocked + self.later > 0 {
             lines.push(format!(
-                "Not yet: {} are content mods Port can carry over, {} need mod support Horizon does not have yet (machines, menus, behaviour, mobs, dimensions, client features), {} are not sorted yet (not identified, or waiting on other mods or other work).",
+                "Not yet: {} are content mods Port can carry over, {} need mod support Helium does not have yet (machines, menus, behaviour, mobs, dimensions, client features), {} are not sorted yet (not identified, or waiting on other mods or other work).",
                 self.ready, self.blocked, self.later
             ));
         }
