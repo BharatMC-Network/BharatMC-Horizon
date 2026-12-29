@@ -255,8 +255,8 @@ jobs:
               exit 1
             }
           }
-          if ($state.links.website -ne "https://github.com/BharatMC-Network/BharatMC-Horizon") {
-            Write-Error "Expected links.website 'https://github.com/BharatMC-Network/BharatMC-Horizon', got '$($state.links.website)'"
+          if ($state.links.website -ne "https://github.com/brdshado/Helium-Launcher") {
+            Write-Error "Expected links.website 'https://github.com/brdshado/Helium-Launcher', got '$($state.links.website)'"
             exit 1
           }
           if ($state.links.discord -ne "https://discord.gg/bharatmc") {
@@ -334,7 +334,7 @@ jobs:
         run: |
           mkdir -p scratch_res scratch_srv
           res="$PWD/scratch_res"
-          bundle_url="https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources-v2/26.4.1.tar.zst"
+          bundle_url="https://github.com/brdshado/Helium-Launcher/releases/download/resources-v2/26.4.1.tar.zst"
           if curl -fsSL -o 26.4.1.tar.zst "$bundle_url"; then
             tar --zstd -xf 26.4.1.tar.zst -C "$res"
           else
@@ -436,7 +436,7 @@ jobs:
           cargo build -p horizon-game --features offline
           mkdir -p scratch_res scratch_srv scratch_c1 scratch_c2
           res="$PWD/scratch_res"
-          curl -fsSL -o 26.4.1.tar.zst "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/resources-v2/26.4.1.tar.zst"
+          curl -fsSL -o 26.4.1.tar.zst "https://github.com/brdshado/Helium-Launcher/releases/download/resources-v2/26.4.1.tar.zst"
           tar --zstd -xf 26.4.1.tar.zst -C "$res"
           printf "eula=true\n" > scratch_srv/eula.txt
           printf "online-mode=false\nwhite-list=false\nlevel-type=flat\nspawn-protection=0\nmax-players=4\nserver-port=25566\n" > scratch_srv/server.properties
@@ -550,7 +550,7 @@ jobs:
           # 1. Two launches inside 24h: first fetches and offers v9.9.9; second is throttled (zero fetches).
           export HORIZON_STUB_DIST=$(python3 - <<'PY'
           import json
-          base = "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/{tag}/{file}"
+          base = "https://github.com/brdshado/Helium-Launcher/releases/download/{tag}/{file}"
           stub = {
               "tags": [
                   {

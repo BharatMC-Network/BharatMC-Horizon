@@ -148,7 +148,7 @@ fn an_invalid_dist_override_is_refused_never_replaced_by_the_default() {
     assert_eq!(
         bases_from(None).unwrap(),
         if cfg!(feature = "offline") {
-            ["https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/{tag}/{file}"]
+            ["https://github.com/brdshado/Helium-Launcher/releases/download/{tag}/{file}"]
         } else {
             ["https://bharatmc.net/{tag}/{file}"]
         }

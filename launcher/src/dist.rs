@@ -26,7 +26,7 @@ pub fn built_in_bases() -> Result<Vec<String>, String> {
 fn bases_from(value: Option<&OsStr>) -> Result<Vec<String>, String> {
     let Some(value) = value else {
         return Ok(vec![
-            "https://github.com/BharatMC-Network/BharatMC-Horizon/releases/download/{tag}/{file}"
+            "https://github.com/brdshado/Helium-Launcher/releases/download/{tag}/{file}"
                 .to_owned(),
         ]);
     };

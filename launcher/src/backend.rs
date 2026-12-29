@@ -18,7 +18,7 @@ mod prepare_store;
 use prepare_store::{prepare_minecraft_dir, OwnerDownload, PrepareMinecraft};
 
 /// Authority for game, launcher and native SDK release reads on this fork.
-pub const REPO: &str = "BharatMC-Network/BharatMC-Horizon";
+pub const REPO: &str = "brdshado/Helium-Launcher";
 
 /// Where a crash is reported.
 pub fn issues_url() -> String {
@@ -4480,17 +4480,14 @@ pub fn server(tag: &str, folder: &Path, accept_eula: bool) -> Result<Command, St
 mod release_selection;
 
 /// Strips upstream `horizon-rust` issue/repo references from release notes so only
-/// BharatMC-Network/BharatMC-Horizon references remain.
+/// brdshado/Helium-Launcher references remain.
 pub fn sanitize_release_notes(body: &str) -> String {
-    body.replace(
-        "horizon-rust/horizon#",
-        "BharatMC-Network/BharatMC-Horizon#",
-    )
-    .replace("horizon-rust#", "BharatMC-Network/BharatMC-Horizon#")
-    .replace(
-        "https://github.com/horizon-rust/horizon/",
-        "https://github.com/BharatMC-Network/BharatMC-Horizon/",
-    )
+    body.replace("horizon-rust/horizon#", "brdshado/Helium-Launcher#")
+        .replace("horizon-rust#", "brdshado/Helium-Launcher#")
+        .replace(
+            "https://github.com/horizon-rust/horizon/",
+            "https://github.com/brdshado/Helium-Launcher/",
+        )
 }
 
 /// One release's notes: the tag given, or the newest.
@@ -9227,7 +9224,7 @@ pub fn {f}("
         assert_eq!(defaults.sponsor, "");
         assert_eq!(
             defaults.website,
-            "https://github.com/BharatMC-Network/BharatMC-Horizon"
+            "https://github.com/brdshado/Helium-Launcher"
         );
         assert_eq!(
             Links::parse(r#"{"roadmap":"https://example.org/tasks","docs":" "}"#),
