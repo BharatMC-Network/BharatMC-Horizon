@@ -90,7 +90,7 @@ fn hosting_game_version(version: &Path, source: &Path) -> Result<String, String>
 /// to an installed directory inside `versions`.
 fn resolve_resource_source(versions: &Path, tag: &str) -> Result<PathBuf, String> {
     if !is_safe_segment(tag) {
-        return Err(trf("Invalid Horizon version {tag}.", &[("tag", tag)]));
+        return Err(trf("Invalid Helium version {tag}.", &[("tag", tag)]));
     }
     let version = versions.join(tag);
     if !crate::native_mods::is_native(tag) && !version.join("native-mods.json").is_file() {
@@ -98,7 +98,7 @@ fn resolve_resource_source(versions: &Path, tag: &str) -> Result<PathBuf, String
     }
     let about = crate::native_mods::about_in(&version).ok_or_else(|| {
         trf(
-            "Native build {version} has a missing or invalid native-mods.json record. Rebuild it from an installed Horizon version.",
+            "Native build {version} has a missing or invalid native-mods.json record. Rebuild it from an installed Helium version.",
             &[("version", tag)],
         )
     })?;
@@ -147,14 +147,14 @@ fn resolve_resource_source(versions: &Path, tag: &str) -> Result<PathBuf, String
 fn validate_host_source(versions: &Path, tag: &str) -> Result<(PathBuf, String), Problem> {
     if !is_safe_segment(tag) {
         return Err(Problem::plain(trf(
-            "Invalid Horizon version {tag}.",
+            "Invalid Helium version {tag}.",
             &[("tag", tag)],
         )));
     }
     let version = versions.join(tag);
     if !version.join(PROGRAM).is_file() {
         return Err(Problem::plain(trf(
-            "Horizon {tag} has no server program. Install a newer version on the Versions page.",
+            "Helium {tag} has no server program. Install a newer version on the Versions page.",
             &[("tag", tag)],
         )));
     }
@@ -172,7 +172,7 @@ fn validate_host_source(versions: &Path, tag: &str) -> Result<(PathBuf, String),
     backend::complete_reports_in(versions, source_tag);
     if !backend::prepared_at(&source.join(".local/horizon-client").join(&game_version)) {
         return Err(Problem::prepare(tag, trf(
-            "Horizon {tag} isn't prepared yet: press Prepare on the Play page (it uses your own Minecraft {version})",
+            "Helium {tag} isn't prepared yet: press Prepare on the Play page (it uses your own Minecraft {version})",
             &[("tag", tag), ("version", &game_version)],
         )));
     }
@@ -313,7 +313,7 @@ fn set_up_with_resources_in(
         let current_version = validated_game_version(&root.join("current"))?;
         if current_version != game_version {
             return Err(trf(
-                "Server programs are already set up for Minecraft {current}; Horizon {tag} uses Minecraft {version}. Choose a Horizon version for Minecraft {current} to refresh the game files.",
+                "Server programs are already set up for Minecraft {current}; Helium {tag} uses Minecraft {version}. Choose a Helium version for Minecraft {current} to refresh the game files.",
                 &[
                     ("current", &current_version),
                     ("tag", tag),

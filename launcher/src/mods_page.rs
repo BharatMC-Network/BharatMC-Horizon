@@ -34,7 +34,7 @@ const CHECKING: usize = 2;
 const PAGE: usize = 20;
 const DEFAULT_SCAN_PAGES: usize = 3;
 const SOURCES: [(SourceId, &str); 2] = [
-    (SourceId::Horizon, "Horizon"),
+    (SourceId::Horizon, "Helium"),
     (SourceId::Modrinth, "Modrinth"),
 ];
 
@@ -862,7 +862,7 @@ impl Mods {
                 }
                 _ if self.checking(p) => Support::No(tr("Checking…").into()),
                 _ => Support::No(
-                    tr("Horizon couldn't verify this release against the selected build.").into(),
+                    tr("Helium couldn't verify this release against the selected build.").into(),
                 ),
             };
         }
@@ -1716,7 +1716,7 @@ impl Launcher {
         let java = self.mods.java.clone();
         let instance = self
             .selected_instance()
-            .map_or_else(|| tr("Horizon").to_owned(), |i| i.name.clone());
+            .map_or_else(|| tr("Helium").to_owned(), |i| i.name.clone());
         std::thread::spawn(move || {
             let count = todo.len();
             let (mut done, mut failed) = (Vec::new(), Vec::new());
@@ -1883,7 +1883,7 @@ impl Launcher {
             };
             if offer.is_none() && !matches!(request, InstallRequest::Installed(..)) {
                 self.mods.message = Some(Err(tr(
-                    "Horizon couldn't verify this release against the selected build.",
+                    "Helium couldn't verify this release against the selected build.",
                 )
                 .into()));
                 return;
@@ -1942,7 +1942,7 @@ impl Launcher {
         let java = self.mods.java.clone();
         let instance = self
             .selected_instance()
-            .map_or_else(|| "Horizon".to_string(), |i| i.name.clone());
+            .map_or_else(|| "Helium".to_string(), |i| i.name.clone());
         let world = self.mods.selected_world().cloned();
         std::thread::spawn(move || {
             let last = std::cell::Cell::new(-1);
@@ -2441,7 +2441,7 @@ impl Launcher {
         }
         let header = page_header(
             "Mods",
-            tr("Browse the Horizon Registry and find resource, shader and data packs on Modrinth."),
+            tr("Browse the Helium Registry and find resource, shader and data packs on Modrinth."),
             &t,
         );
         let this = cx.entity().downgrade();
@@ -3123,7 +3123,7 @@ impl Launcher {
             } else if m.searching || !m.searched {
                 tr("Searching…").into()
             } else if !m.results.is_empty() {
-                tr("Nothing found that runs in Horizon. Show everything lists the rest.").into()
+                tr("Nothing found that runs in Helium. Show everything lists the rest.").into()
             } else if m.named() {
                 tr("Nothing found.").into()
             } else if let Some(target) = m.java_for(m.kind) {
@@ -3133,11 +3133,11 @@ impl Launcher {
                 )
                 .into()
             } else if m.source() == SourceId::Horizon {
-                tr("Nothing in Horizon's registry matches yet.").into()
+                tr("Nothing in Helium's registry matches yet.").into()
             } else if m.everything || !m.can_show_everything() {
                 tr("Nothing found.").into()
             } else {
-                tr("Nothing found that runs in Horizon. Show everything lists the rest.").into()
+                tr("Nothing found that runs in Helium. Show everything lists the rest.").into()
             };
             let out = div().flex().flex_col().child(centered(&line, &t));
             return self.mods_pagination(out, cx);
@@ -3559,7 +3559,7 @@ mod tests {
     fn update_all_leaves_out_a_step_back() {
         let offered = named_version("1.0.0");
         for (installed, label, all) in [
-            ("2.0.0", "Install 1.0.0 for this Horizon version", false),
+            ("2.0.0", "Install 1.0.0 for this Helium version", false),
             ("0.9.0", "Update to 1.0.0", true),
         ] {
             let entry = horizon_entry("app", installed);

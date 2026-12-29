@@ -189,7 +189,7 @@ impl Launcher {
             .bg(white(0.04))
             .child(ui::pill_origin(&origin));
         for (i, (label, mark)) in [
-            ("Horizon: your Horizon instances", horizon),
+            ("Helium: your Helium instances", horizon),
             ("Java Edition: your Java instances", grass),
         ]
         .into_iter()

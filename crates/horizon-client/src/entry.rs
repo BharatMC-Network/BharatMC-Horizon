@@ -39,7 +39,7 @@ pub fn set_notice(notice: Notice) {
 pub(crate) fn failure_shown(error: &str) -> bool {
     NOTICE.get().is_some_and(|notice| {
         notice(
-            "Horizon",
+            "Helium",
             error,
             &horizon_client::lang::get("horizon.no_resources.quit"),
         )

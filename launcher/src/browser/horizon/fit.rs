@@ -143,7 +143,7 @@ pub(super) fn none_fits(p: &index::Project, newest: &index::Version, build: &Loc
 /// Why nothing is installed when no release of `p` can be compared with the game.
 pub(super) fn not_checked(p: &index::Project) -> String {
     trf(
-        "Couldn't check whether {mod} fits this Horizon version. Try again when you are online.",
+        "Couldn't check whether {mod} fits this Helium version. Try again when you are online.",
         &[("mod", &p.name)],
     )
 }

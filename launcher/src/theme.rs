@@ -145,9 +145,18 @@ pub fn pinned_dark(choice: Appearance) -> Option<bool> {
 /// theme is one look: Horizon's own is the night (an old light appearance became Taiga when the
 /// settings were read).
 pub fn from_settings(settings: &Settings, system: WindowAppearance) -> Theme {
-    let mut theme = Theme::for_appearance(Appearance::Dark, settings.accent, system);
+    let accent = if settings.theme.is_none() && settings.accent == Accent::VIOLET {
+        themes::starting_accent(None, &settings.theme_accents)
+    } else {
+        settings.accent
+    };
+    let mut theme = Theme::for_appearance(Appearance::Dark, accent, system);
     if let Some(picked) = themes::theme(settings.theme.as_deref()) {
         theme = theme.with_launcher_theme(picked);
+    } else if theme.dark {
+        // Default Helium look: cosmic cyan aurora sky instead of Horizon's purple pixel sunset.
+        theme.scene = false;
+        theme.look.own_sky = true;
     }
     // Performance mode keeps a painted sky's colours and drops what drifts over it.
     // Its plates go solid too: no blurred copy of the sky to sample.

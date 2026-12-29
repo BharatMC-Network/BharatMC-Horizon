@@ -1032,13 +1032,13 @@ fn format_start_crash_action(action: backend::StartCrashAction, home: &std::path
     let home_str = home.display().to_string();
     match action {
         backend::StartCrashAction::Switched { crashed, api_label } => trf(
-            "Horizon's {crashed} renderer crashed while starting on this graphics card, so the \
+            "Helium's {crashed} renderer crashed while starting on this graphics card, so the \
              game now uses {api}. Press Play to start it again. Video Settings > Graphics API \
              switches back.",
             &[("crashed", crashed), ("api", api_label)],
         ),
         backend::StartCrashAction::EnvOverride { crashed, var_name } => trf(
-            "Horizon's {crashed} renderer crashed while starting on this graphics card. Settings \
+            "Helium's {crashed} renderer crashed while starting on this graphics card. Settings \
              in {home} were left unchanged because environment variable {var_name} is set; unset \
              or change {var_name} before starting again.",
             &[
@@ -1058,7 +1058,7 @@ fn format_start_crash_action(action: backend::StartCrashAction, home: &std::path
                 backend::ManualApiSource::HorizonGraphics,
                 Some((fallback_key, fallback_label)),
             ) => trf(
-                "Horizon's {crashed} renderer crashed while starting on this graphics card. \
+                "Helium's {crashed} renderer crashed while starting on this graphics card. \
                  {chosen} was kept because it is set in your graphics settings; change \
                  graphicsApi:{fallback_key} in {home}/horizon-graphics.txt to use \
                  {fallback_label}.",
@@ -1075,7 +1075,7 @@ fn format_start_crash_action(action: backend::StartCrashAction, home: &std::path
                 backend::ManualApiSource::OptionsTxt,
                 Some((fallback_key @ ("opengl" | "vulkan"), fallback_label)),
             ) => trf(
-                "Horizon's {crashed} renderer crashed while starting on this graphics card. \
+                "Helium's {crashed} renderer crashed while starting on this graphics card. \
                  {chosen} was kept because preferredGraphicsBackend is set in {home}/options.txt; \
                  change preferredGraphicsBackend to \"{fallback_key}\" in {home}/options.txt \
                  (or set graphicsApi:{fallback_key} in {home}/horizon-graphics.txt) to use \
@@ -1090,7 +1090,7 @@ fn format_start_crash_action(action: backend::StartCrashAction, home: &std::path
             ),
             (true, backend::ManualApiSource::OptionsTxt, Some((fallback_key, fallback_label))) => {
                 trf(
-                    "Horizon's {crashed} renderer crashed while starting on this graphics card. \
+                    "Helium's {crashed} renderer crashed while starting on this graphics card. \
                  {chosen} was kept because preferredGraphicsBackend is set in {home}/options.txt; \
                  set graphicsApi:{fallback_key} in {home}/horizon-graphics.txt to use \
                  {fallback_label}.",
@@ -1108,7 +1108,7 @@ fn format_start_crash_action(action: backend::StartCrashAction, home: &std::path
                 backend::ManualApiSource::HorizonGraphics,
                 Some((fallback_key, fallback_label)),
             ) => trf(
-                "Horizon's {crashed} fallback renderer crashed while starting on this graphics \
+                "Helium's {crashed} fallback renderer crashed while starting on this graphics \
                  card ({chosen} is set in {home}/horizon-graphics.txt and could not start). Set \
                  graphicsApi:{fallback_key} in {home}/horizon-graphics.txt to use \
                  {fallback_label}.",
@@ -1122,7 +1122,7 @@ fn format_start_crash_action(action: backend::StartCrashAction, home: &std::path
             ),
             (false, backend::ManualApiSource::OptionsTxt, Some((fallback_key, fallback_label))) => {
                 trf(
-                    "Horizon's {crashed} fallback renderer crashed while starting on this graphics \
+                    "Helium's {crashed} fallback renderer crashed while starting on this graphics \
                  card ({chosen} is set in {home}/options.txt and could not start). Set \
                  graphicsApi:{fallback_key} in {home}/horizon-graphics.txt to use \
                  {fallback_label}.",
@@ -1136,7 +1136,7 @@ fn format_start_crash_action(action: backend::StartCrashAction, home: &std::path
                 )
             }
             (true, _, None) => trf(
-                "Horizon's {crashed} renderer crashed while starting on this graphics card. \
+                "Helium's {crashed} renderer crashed while starting on this graphics card. \
                  {chosen} was kept in {home}; no other working graphics API is available in your \
                  settings.",
                 &[
@@ -1146,7 +1146,7 @@ fn format_start_crash_action(action: backend::StartCrashAction, home: &std::path
                 ],
             ),
             (false, _, None) => trf(
-                "Horizon's {crashed} fallback renderer crashed while starting on this graphics \
+                "Helium's {crashed} fallback renderer crashed while starting on this graphics \
                  card ({chosen} is set in {home} and could not start).",
                 &[
                     ("crashed", crashed),

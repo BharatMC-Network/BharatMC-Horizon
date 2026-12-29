@@ -39,7 +39,7 @@ impl Layered {
         }
         self.keychain_writes(|| {
             let before = self.file.entry(uuid)?;
-            let unavailable = || tr("Unlock the desktop keyring and reopen Horizon to change sign-in storage.").to_string();
+            let unavailable = || tr("Unlock the desktop keyring and reopen Helium to change sign-in storage.").to_string();
             if keep {
                 let text = match before {
                     Some(text) => text,

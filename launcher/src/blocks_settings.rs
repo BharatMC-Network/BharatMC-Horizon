@@ -102,7 +102,7 @@ impl Launcher {
                 backend::VERSION,
                 if horizon_launcher::update_handoff::installs_on_close() {
                     trf(
-                        "{version} installs when you close Horizon",
+                        "{version} installs when you close Helium",
                         &[("version", v)],
                     )
                 } else {
@@ -250,7 +250,13 @@ impl Launcher {
                             .size_0(),
                         ),
                     )
-                    .child(index_row(n + 1, "Horizon", Some(plain(&horizon)), horizon_action, &t))
+                    .child(index_row(
+                        n + 1,
+                        tr("Helium"),
+                        Some(plain(&horizon)),
+                        horizon_action,
+                        &t,
+                    ))
                     .child(index_row(
                         n + 1,
                         tr("Launcher"),
@@ -338,7 +344,7 @@ impl Launcher {
                             n + 11,
                             tr("Applications menu"),
                             Some(plain(if self.settings.desktop_entry() {
-                                "Horizon and its icon are in your desktop's menu."
+                                "Helium and its icon are in your desktop's menu."
                             } else {
                                 "Not in your desktop's menu."
                             })),
@@ -351,9 +357,9 @@ impl Launcher {
                             n + 11,
                             tr("Command line"),
                             Some(plain(if self.settings.cli_path() {
-                                "Horizon sets up the command line tool automatically."
+                                "Helium sets up the command line tool automatically."
                             } else {
-                                "Horizon does not set up the command line tool."
+                                "Helium does not set up the command line tool."
                             })),
                             Some(cli_path.into_any_element()),
                             &t,
@@ -511,7 +517,7 @@ impl Launcher {
                 .children(pages)
                 .child(tr("These mods are programs that run inside your game. Like any program you install, they can read and change your files. Allow them only if you trust who made them."))
                 .children(build.then(|| tr("Registry dependencies are native code. Their build scripts and proc macros run during compilation, before the game starts.")))
-                .children(horizon_launcher::rust_toolchain::installed().is_none().then(|| trf("Horizon will first download a compiler ({size}) to build them.", &[("size", &size)])))
+                .children(horizon_launcher::rust_toolchain::installed().is_none().then(|| trf("Helium will first download a compiler ({size}) to build them.", &[("size", &size)])))
                 .children(bytes.is_some().then(|| {
                     div().flex().flex_col().gap(px(4.))
                         .child(crate::location_page::data_path(tr("Build data"), &backend::build_dir()))
@@ -1136,7 +1142,7 @@ impl Launcher {
                 .text_color(t.danger)
                 .child(self.sign_in_error(e)),
             None if self.accounts.accounts.is_empty() => div().child(tr(
-                "Horizon needs a Microsoft account that owns Minecraft: Java Edition, like other launchers. It also plays online servers with your name and skin.",
+                "Helium needs a Microsoft account that owns Minecraft: Java Edition, like other launchers. It also plays online servers with your name and skin.",
             )),
             None => div().child(tr("Add another account.")),
         };

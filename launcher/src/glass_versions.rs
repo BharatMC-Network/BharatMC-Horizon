@@ -335,7 +335,7 @@ impl Launcher {
         let page_title = ui::page_head(
             tr("Versions"),
             tr(
-                "Horizon's Nightly builds, newest first. Your worlds live in the game \
+                "Helium's Nightly builds, newest first. Your worlds live in the game \
                 folder, so removing a version never touches them.",
             ),
         )
@@ -463,13 +463,13 @@ impl Launcher {
                 // A lost connection in plain words; anything else after what failed.
                 let said = match e.starts_with("No connection") {
                     true => download_error(e),
-                    false => trf("Couldn't load Horizon's versions. {error}", &[("error", e)]),
+                    false => trf("Couldn't load Helium's versions. {error}", &[("error", e)]),
                 };
                 return page.child(state_card(said, true, cx));
             }
             Load::Ready(r) if r.is_empty() => {
                 return page.child(state_card(
-                    tr("Horizon's version list came back empty.").into(),
+                    tr("Helium's version list came back empty.").into(),
                     true,
                     cx,
                 ));

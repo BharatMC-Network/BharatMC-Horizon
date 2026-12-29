@@ -1800,7 +1800,7 @@ fn sounds_in(resources: &Path) -> bool {
 pub fn resources_summary(prepared: bool, sounds: bool, version: &str) -> String {
     match (prepared, sounds) {
         (false, _) => trf(
-            "Not prepared. Horizon needs the files of your own Minecraft {version}.",
+            "Not prepared. Helium needs the files of your own Minecraft {version}.",
             &[("version", version)],
         ),
         (true, true) => trf("Prepared for Minecraft {version}", &[("version", version)]),
@@ -11546,7 +11546,7 @@ pub fn {f}("
         );
         // The default instance's folder itself is refused the same way.
         let refused = agree_eula_in(&game, &game, &data).unwrap_err();
-        assert!(refused.contains("Horizon"), "{refused}");
+        assert!(refused.contains("Helium"), "{refused}");
         assert!(!game.join("eula.txt").exists());
         #[cfg(unix)]
         {
@@ -11571,7 +11571,7 @@ pub fn {f}("
     #[test]
     fn a_server_command_refuses_the_game_home_and_builds_elsewhere() {
         let refused = server_command("nightly", &game_home()).unwrap_err();
-        assert!(refused.contains("Horizon"), "{refused}");
+        assert!(refused.contains("Helium"), "{refused}");
         let folder =
             std::env::temp_dir().join(format!("horizon-server-folder-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);

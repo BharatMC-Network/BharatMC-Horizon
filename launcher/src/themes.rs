@@ -512,8 +512,8 @@ pub const TAIGA: Theme = Theme {
     look: Look::Painted,
 };
 
-/// Horizon's own theme's line in Settings.
-pub const HORIZON_DESCRIPTION: &str = "The pixel sunset";
+/// Helium's own theme's line in Settings.
+pub const HORIZON_DESCRIPTION: &str = "Cosmic cyan aurora";
 
 /// The launcher themes past Horizon's own sky: the featured families first, then the older ones.
 pub const THEMES: [Theme; 10] = [
@@ -545,7 +545,9 @@ pub fn starting_accent(
 ) -> Accent {
     kept.get(accent_key(id))
         .copied()
-        .unwrap_or_else(|| theme(id).map_or(Accent::VIOLET, |t| t.accent.accent()))
+        .unwrap_or_else(|| {
+            theme(id).map_or_else(|| Accent::from_rgb(0x38bdf8), |t| t.accent.accent())
+        })
 }
 
 /// The theme named `id` (`Settings::theme`); None for Horizon's own sky or a name this launcher

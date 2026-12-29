@@ -2115,7 +2115,7 @@ fn execute(command: Cmd, as_json: bool) -> Result<i32, String> {
             backend::Settings::set_cli_path(!remove)?;
             if remove {
                 horizon_launcher::cli_path::remove()?;
-                println!("{}", tr("Removed Horizon's command line tool."));
+                println!("{}", tr("Removed Helium's command line tool."));
             } else {
                 let installed = horizon_launcher::cli_path::install(backend::exe_path())?;
                 println!(

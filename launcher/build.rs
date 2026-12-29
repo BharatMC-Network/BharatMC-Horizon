@@ -28,10 +28,10 @@ fn main() {
             .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
         let number = numeric_version(&version);
         resource
-            .set("ProductName", "Horizon Launcher")
-            .set("FileDescription", "Horizon Launcher")
-            .set("CompanyName", "Horizon contributors")
-            .set("LegalCopyright", "Horizon contributors, LGPL-3.0-or-later")
+            .set("ProductName", "Helium Launcher")
+            .set("FileDescription", "Helium Launcher")
+            .set("CompanyName", "brdShado")
+            .set("LegalCopyright", "brdShado, LGPL-3.0-or-later")
             .set("ProductVersion", &version)
             .set("FileVersion", &version)
             .set_version_info(winresource::VersionInfo::PRODUCTVERSION, number)

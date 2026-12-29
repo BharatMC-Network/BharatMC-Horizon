@@ -33,12 +33,12 @@ impl Problem {
         match self {
             Self::Missing => tr("Open Steam and sign in on this desktop first.").into(),
             Self::Running => tr("Exit Steam in Desktop Mode, then try again.").into(),
-            Self::Format => tr("Unrecognized Steam shortcuts file. Horizon left it alone.").into(),
+            Self::Format => tr("Unrecognized Steam shortcuts file. Helium left it alone.").into(),
             Self::Conflict => {
                 tr("Steam shortcuts changed or conflict. Check the library and try again.").into()
             }
             Self::Path => {
-                tr("Move Horizon to a folder without shell or control characters first.").into()
+                tr("Move Helium to a folder without shell or control characters first.").into()
             }
             Self::Io(error) => trf(
                 "Could not save the Steam shortcut. {error}",

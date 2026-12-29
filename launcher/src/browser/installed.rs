@@ -340,7 +340,7 @@ fn select_version<'a>(
                 &[("pack", &project.title), ("why", why)],
             ),
             None => trf(
-                "{pack} has no version Horizon runs.",
+                "{pack} has no version Helium runs.",
                 &[("pack", &project.title)],
             ),
         }
@@ -418,7 +418,7 @@ pub fn review_resource_pack(
 }
 
 fn optional_mod_warning() -> &'static str {
-    crate::i18n::tr("Features that use optional Java mods may be missing in Horizon.")
+    crate::i18n::tr("Features that use optional Java mods may be missing in Helium.")
 }
 
 /// Installs the same files presented by the review, including its dependencies.
@@ -768,7 +768,7 @@ impl Offer {
     pub fn label(&self) -> String {
         let version = [("version", self.number.as_str())];
         match self.back {
-            true => crate::i18n::trf("Install {version} for this Horizon version", &version),
+            true => crate::i18n::trf("Install {version} for this Helium version", &version),
             false => crate::i18n::trf("Update to {version}", &version),
         }
     }
@@ -861,7 +861,7 @@ pub fn install_datapack(
         let coverage = crate::datapacks::coverage(&zip)?;
         if coverage.read.is_empty() {
             return Err(crate::i18n::trf(
-                "{title} would change nothing in Horizon yet: Horizon doesn't read its {files}.",
+                "{title} would change nothing in Helium yet: Helium doesn't read its {files}.",
                 &[("title", &project.title), ("files", &coverage.not_read())],
             ));
         }

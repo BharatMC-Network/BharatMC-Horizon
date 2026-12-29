@@ -444,17 +444,17 @@ fn trust(index: &Index, p: &index::Project) -> Vec<String> {
     // Shown to players: in their words, through `tr`; the policy is a link beside them
     // ([`POLICY`]), not a bare address in the text.
     let mut lines = vec![if official(p) {
-        tr("Made by Horizon").to_string()
+        tr("Made by Helium").to_string()
     } else {
         trf(
-            "Made by {authors}, not by the Horizon project",
+            "Made by {authors}, not by the Helium project",
             &[("authors", &p.authors.join(", "))],
         )
     }];
     lines.push(match &p.key {
-        Some(_) => tr("Signed by its author: Horizon checks it really is theirs").to_string(),
+        Some(_) => tr("Signed by its author: Helium checks it really is theirs").to_string(),
         None => tr(
-            "Not signed by its author: Horizon checks the download arrives complete and unchanged",
+            "Not signed by its author: Helium checks the download arrives complete and unchanged",
         )
         .to_string(),
     });
@@ -681,7 +681,7 @@ fn project_of(index: &Index, p: &index::Project) -> Option<Project> {
             trf("Taken down: {reason}", &[("reason", &reason)]).to_string()
         }
         Blocked::EarlierSystem => {
-            tr("Made for Horizon's earlier mod system: it can't be installed yet.").to_string()
+            tr("Made for Helium's earlier mod system: it can't be installed yet.").to_string()
         }
         Blocked::OtherShaderApi(api) => made_for_other_shader_api(&api),
         Blocked::IncompatibleWasm(why) => why,
@@ -791,7 +791,7 @@ fn version_of(index: &Index, p: &index::Project, v: &index::Version) -> Version 
                     && !v.targets(&p.kind, GAME)
                     && p.kind == index::Kind::Mod)
                     .then(|| {
-                        tr("Made for Horizon's earlier mod system: it can't be installed yet.")
+                        tr("Made for Helium's earlier mod system: it can't be installed yet.")
                             .to_string()
                     })
             })
@@ -810,7 +810,7 @@ fn incompatible_wasm(reason: &index::WasmIncompatible) -> String {
             &[("calls", &calls.join(", "))],
         ),
         index::WasmIncompatible::LegacyTransport => tr(
-            "Incompatible WebAssembly mod: built for an older Horizon mod ABI and needs a rebuild.",
+            "Incompatible WebAssembly mod: built for an older Helium mod ABI and needs a rebuild.",
         )
         .to_string(),
     }
@@ -820,7 +820,7 @@ fn unsupported_capabilities(capabilities: &index::Capabilities) -> Option<String
     let unknown = capabilities.unknown();
     (!unknown.is_empty()).then(|| {
         trf(
-            "Can't install: it was made for Horizon's earlier mod system ({names})",
+            "Can't install: it was made for Helium's earlier mod system ({names})",
             &[("names", &unknown.join(", "))],
         )
     })

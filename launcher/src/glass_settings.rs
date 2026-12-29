@@ -549,7 +549,7 @@ impl Launcher {
             Some(
                 div()
                     .child(tr(
-                        "At start and before you play, content installed from Horizon's registry moves to its newest version for this game. Never inside a modpack. Code mods and updates that would remove blocks or items wait for you.",
+                        "At start and before you play, content installed from Helium's registry moves to its newest version for this game. Never inside a modpack. Code mods and updates that would remove blocks or items wait for you.",
                     ))
                     .into_any_element(),
             ),
@@ -800,7 +800,7 @@ impl Launcher {
                     0,
                     tr("Applications menu"),
                     note(if self.settings.desktop_entry() {
-                        "Horizon and its icon are in your desktop's menu."
+                        "Helium and its icon are in your desktop's menu."
                     } else {
                         "Not in your desktop's menu."
                     }),
@@ -813,9 +813,9 @@ impl Launcher {
                     0,
                     tr("Command line"),
                     note(if self.settings.cli_path() {
-                        "Horizon sets up the command line tool automatically."
+                        "Helium sets up the command line tool automatically."
                     } else {
-                        "Horizon does not set up the command line tool."
+                        "Helium does not set up the command line tool."
                     }),
                     Some(b.cli_path.into_any_element()),
                     &t,

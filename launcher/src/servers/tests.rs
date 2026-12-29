@@ -1057,7 +1057,7 @@ fn hosting_refuses_to_refresh_a_runtime_set_up_for_another_minecraft_version() {
 #[test]
 fn a_server_command_refuses_the_game_home() {
     let refused = command(&crate::backend::game_home(), &["status"]).unwrap_err();
-    assert!(refused.contains("Horizon"), "{refused}");
+    assert!(refused.contains("Helium"), "{refused}");
 }
 
 #[test]

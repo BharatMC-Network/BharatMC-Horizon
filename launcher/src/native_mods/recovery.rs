@@ -99,7 +99,7 @@ impl Recovery {
             .collect::<Vec<_>>()
             .join(", ");
         trf(
-            "Horizon couldn't start after trying these mods: {mods}. The cause is unknown.",
+            "Helium couldn't start after trying these mods: {mods}. The cause is unknown.",
             &[("mods", &ids)],
         )
     }

@@ -125,7 +125,7 @@ impl Launcher {
             _ => None,
         };
         let base = match j.kind {
-            NewKind::Horizon => tr("My Horizon").to_string(),
+            NewKind::Horizon => tr("My Helium").to_string(),
             _ => j.default_name(&j.minecraft(versions)?),
         };
         let taken: Vec<&str> = self
@@ -576,19 +576,19 @@ mod tests {
 
     #[test]
     fn a_default_name_skips_the_ones_taken() {
-        assert_eq!(free_name("My Horizon".into(), &["Horizon"]), "My Horizon");
+        assert_eq!(free_name("My Helium".into(), &["Helium"]), "My Helium");
         assert_eq!(
-            free_name("My Horizon".into(), &["my horizon", "My Horizon 2"]),
-            "My Horizon 3"
+            free_name("My Helium".into(), &["my helium", "My Helium 2"]),
+            "My Helium 3"
         );
         assert_eq!(
-            free_name("Мой Horizon".into(), &["мой Horizon"]),
-            "Мой Horizon 2"
+            free_name("Мой Helium".into(), &["мой Helium"]),
+            "Мой Helium 2"
         );
         // Taken names include the removed instance's reserved name as well.
         assert_eq!(
-            free_name("Мой Horizon".into(), &["мой Horizon", "МОЙ HORIZON 2"]),
-            "Мой Horizon 3"
+            free_name("Мой Helium".into(), &["мой Helium", "МОЙ HELIUM 2"]),
+            "Мой Helium 3"
         );
     }
 }

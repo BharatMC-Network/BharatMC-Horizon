@@ -319,7 +319,7 @@ fn an_index_is_refused_by_name_when_its_signature_or_contents_do_not_hold() {
     assert_eq!(
         read().unwrap_err(),
         Refusal::NoSdk {
-            build: "your Horizon version".into()
+            build: "your Helium version".into()
         }
     );
     let good = index_of(&[], rust_toolchain::VERSION).to_json();
@@ -657,8 +657,8 @@ fn missing_windows_server_slices_name_the_build_and_archives() {
     let mut sdk = fixture.sdk(&[]).unwrap();
     for (nightly, expected_build) in [
         (Some("nightly-2026-11-13"), "the Nov 13 update"),
-        (Some("your Horizon version"), "your Horizon version"),
-        (None, "your Horizon version"),
+        (Some("your Helium version"), "your Helium version"),
+        (None, "your Helium version"),
     ] {
         sdk.index.build.nightly = nightly.map(str::to_owned);
         let refusal = slices_in(
@@ -1150,7 +1150,7 @@ fn sizes_and_builds_read_plainly() {
     assert_eq!(megabytes(71_000_000), "71 MB");
     assert_eq!(megabytes(1), "1 MB");
     // A build with no name here is never shown as its commit.
-    assert_eq!(shown(COMMIT, None), "your Horizon version");
+    assert_eq!(shown(COMMIT, None), "your Helium version");
     // A pin from a mod's manifest is cut only where a character ends.
     assert_eq!(shown("ééééé", None), "ééééé");
 }

@@ -210,7 +210,7 @@ impl Game {
         let mismatch = imports.mismatch(sdk, &built, &game, uses.as_ref());
         Ok(mismatch.map(|_| {
             trf(
-                "This mod is incompatible with Horizon {build}.",
+                "This mod is incompatible with Helium {build}.",
                 &[("build", &self.build[..7])],
             )
         }))

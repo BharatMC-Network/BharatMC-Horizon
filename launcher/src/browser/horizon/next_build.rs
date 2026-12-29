@@ -576,7 +576,7 @@ pub(crate) fn without(
 
 fn no_answer(why: &str) -> String {
     trf(
-        "Horizon's mod registry didn't answer: {error}",
+        "Helium's mod registry didn't answer: {error}",
         &[("error", why)],
     )
 }

@@ -312,11 +312,11 @@ impl Launcher {
         match action {
             JoinAction::Join => match players {
                 Some(count) => trf(
-                    "Join Official Horizon SMP ({count} online)",
+                    "Join Official Helium SMP ({count} online)",
                     &[("count", &thousands(count))],
                 ),
                 None => trf(
-                    "Join Official Horizon SMP ({address})",
+                    "Join Official Helium SMP ({address})",
                     &[("address", addr)],
                 ),
             },
@@ -450,7 +450,7 @@ impl Launcher {
                             ui::text(13.5, FontWeight::MEDIUM, ink::FULL)
                                 .relative()
                                 .whitespace_nowrap()
-                                .child(tr("Horizon SMP")),
+                                .child(tr("Helium SMP")),
                         )
                         .children(players.map(|count| {
                             let count_text = if show_online_word {

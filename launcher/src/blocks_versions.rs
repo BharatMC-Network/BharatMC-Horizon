@@ -185,7 +185,7 @@ impl Launcher {
                 tr("Imported builds"),
                 &build_import::is_imported,
                 Some(tr(
-                    "Unsigned: you picked these programs yourself, and Horizon can't \
+                    "Unsigned: you picked these programs yourself, and Helium can't \
                     check where they came from. Updates never replace them.",
                 )),
             ),
@@ -193,7 +193,7 @@ impl Launcher {
                 tr("On this computer"),
                 &|tag| unlisted_version(&self.releases, tag),
                 Some(tr(
-                    "Not in Horizon's version list right now. You can still play or remove them.",
+                    "Not in Helium's version list right now. You can still play or remove them.",
                 )),
             ),
         ]

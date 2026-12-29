@@ -117,19 +117,19 @@ impl Launcher {
                 shell::action("topbar-smp", shell::Action::Quiet, &t)
                     .w(px(theme::CONTROL))
                     .px(px(0.))
-                    .a11y_name(tr("Horizon SMP"))
+                    .a11y_name(tr("Helium SMP"))
                     .child(play_icon)
             } else {
                 let count_only = matches!(layout, crate::glass_smp::BlockySmpLayout::CountOnly);
                 let mut el = shell::action("topbar-smp", shell::Action::Quiet, &t)
                     .px(px(if count_only { 10. } else { 12. }))
                     .gap(px(if count_only { 6. } else { 7. }))
-                    .a11y_name(tr("Horizon SMP"))
+                    .a11y_name(tr("Helium SMP"))
                     .child(play_icon);
                 match layout {
                     crate::glass_smp::BlockySmpLayout::Full => {
                         el = el
-                            .child(shell::label(tr("Horizon SMP")).whitespace_nowrap())
+                            .child(shell::label(tr("Helium SMP")).whitespace_nowrap())
                             .children(players.map(|count| {
                                 div()
                                     .relative()

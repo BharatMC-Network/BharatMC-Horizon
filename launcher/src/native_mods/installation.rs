@@ -134,7 +134,7 @@ fn publish(
         Ok(()) => Ok(()),
         Err(Refused::Stopped(why)) => Err(why),
         Err(Refused::Held(error)) => Err(trf(
-            "Could not move the new build into {folder}: another program kept a file in it open for {seconds} s. This is usually an antivirus scanning the new game files. Build again once the scan is done, or exclude the Horizon launcher's folder from the scan. ({error})",
+            "Could not move the new build into {folder}: another program kept a file in it open for {seconds} s. This is usually an antivirus scanning the new game files. Build again once the scan is done, or exclude the Helium launcher's folder from the scan. ({error})",
             &[
                 ("folder", &folder),
                 ("seconds", &HELD_FOR.as_secs().to_string()),

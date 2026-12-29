@@ -50,7 +50,7 @@ impl LeftOut {
     pub fn label(&self) -> String {
         match &self.why {
             Why::OtherVersion => trf(
-                "{name} was left out: made for another Horizon version",
+                "{name} was left out: made for another Helium version",
                 &[("name", &self.id)],
             ),
             Why::Clash(other) => trf(
@@ -287,7 +287,7 @@ mod tests {
     /// A helper that breaks a rule of the format is the mod's own source, not
     /// a Horizon it doesn't fit: the build fails with the tool's diagnostic
     /// (which names the injection and the code) rather than leaving the mod out
-    /// as "made for another Horizon version" (#13971).
+    /// as "made for another Helium version" (#13971).
 
     #[test]
     fn the_mods_needing_a_left_out_mod_go_too_but_not_optional_ones() {

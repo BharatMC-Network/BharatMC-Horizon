@@ -123,15 +123,15 @@ impl std::fmt::Display for Refusal {
                 &[("build", build)],
             ),
             Self::Offline { build, bytes: Some(bytes) } => trf(
-                "Horizon's download server can't be reached, and the mod tools for {build} aren't downloaded yet ({size}). Check your internet connection, then try again.",
+                "Helium's download server can't be reached, and the mod tools for {build} aren't downloaded yet ({size}). Check your internet connection, then try again.",
                 &[("build", build), ("size", &megabytes(*bytes))],
             ),
             Self::Offline { build, bytes: None } => trf(
-                "Horizon's download server can't be reached, and the mod tools for {build} aren't downloaded yet. Check your internet connection, then try again.",
+                "Helium's download server can't be reached, and the mod tools for {build} aren't downloaded yet. Check your internet connection, then try again.",
                 &[("build", build)],
             ),
             Self::Unsigned { build, .. } => trf(
-                "The mod tools for {build} didn't pass Horizon's safety check, so nothing was installed and your game is untouched. Try again later; if it keeps happening, please report it.",
+                "The mod tools for {build} didn't pass Helium's safety check, so nothing was installed and your game is untouched. Try again later; if it keeps happening, please report it.",
                 &[("build", build)],
             ),
             Self::UpdateLauncher { build, what } => trf(
@@ -147,7 +147,7 @@ impl std::fmt::Display for Refusal {
                 &[("build", build), ("why", why)],
             ),
             Self::Host => {
-                tr("Native mods can't be built on this computer: Horizon has no game package for its system yet.").into()
+                tr("Native mods can't be built on this computer: Helium has no game package for its system yet.").into()
             }
             Self::Cache(why) => trf(
                 "Could not keep the mod tools: {why}",
@@ -168,7 +168,7 @@ fn megabytes(bytes: u64) -> String {
 }
 
 /// A build as people read it: as the Versions page names its Nightly ("the Nov 13 update"),
-/// found from an installed version when the index has no name, else "your Horizon version"
+/// found from an installed version when the index has no name, else "your Helium version"
 /// (an imported build or a snapshot), never a commit. Anything but a build id (a mod's manifest
 /// may say anything) is shown as it is, cut where a character ends.
 pub fn shown(commit: &str, nightly: Option<&str>) -> String {
@@ -182,7 +182,7 @@ fn build_label<'a>(commit: &'a str, nightly: Option<&str>) -> (String, Option<&'
             crate::nightly::update_name(&nightly).unwrap_or(nightly),
             None,
         ),
-        None if super::is_revision(commit) => (tr("your Horizon version").to_owned(), Some(commit)),
+        None if super::is_revision(commit) => (tr("your Helium version").to_owned(), Some(commit)),
         None => (commit.get(..7).unwrap_or(commit).to_owned(), None),
     }
 }
@@ -240,7 +240,7 @@ pub fn known_name(commit: &str) -> String {
     match name_of(commit) {
         Some(name) => name,
         None if super::is_revision(commit) => {
-            crate::i18n::tr("another Horizon version").to_string()
+            crate::i18n::tr("another Helium version").to_string()
         }
         None => commit.get(..7).unwrap_or(commit).to_owned(),
     }
@@ -647,7 +647,7 @@ fn downloadable(sdk: &Sdk, base: &Base) -> Result<(), Refusal> {
     Err(Refusal::Refused {
         build: sdk.shown(),
         why: tr(
-            "Horizon's releases list isn't current, so nothing new is downloaded: connect to \
+            "Helium's releases list isn't current, so nothing new is downloaded: connect to \
                  the internet and start the build again",
         )
         .into(),
@@ -716,7 +716,7 @@ fn pinned(bytes: &[u8], pin: &horizon_release_sign::dist::File) -> Result<(), St
     match bytes.len() as u64 == pin.size && sha256(bytes) == pin.sha256 {
         true => Ok(()),
         false => Err(trf(
-            "{name} is not the file Horizon's releases list pins",
+            "{name} is not the file Helium's releases list pins",
             &[("name", &pin.name)],
         )),
     }
@@ -732,7 +732,7 @@ fn agrees(sdk: &Sdk, base: &Base, name: &str) -> Result<(), Refusal> {
     let asset = sdk.index.asset(name).map_err(|r| newer(sdk, r))?;
     match base.pin(&tag(sdk.commit()), name) {
         Some(pin) if pin.sha256 != asset.sha256 || pin.size != asset.size => Err(refused(trf(
-            "{name} is not the file Horizon's releases list pins",
+            "{name} is not the file Helium's releases list pins",
             &[("name", name)],
         ))),
         _ => Ok(()),
