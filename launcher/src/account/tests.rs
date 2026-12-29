@@ -25,7 +25,8 @@ struct Mock {
     owns_from_call: usize,
     /// The profile endpoint answers as the splitscreen partner (uuid `c`).
     partner_profile: bool,
-    no_profile: bool,
+    /// Scripted profile replies, followed by the normal account.
+    profile_statuses: std::collections::VecDeque<u16>,
     /// What `launcher/login` answers instead of a token (an older service, an outage).
     launcher_login_refused: Option<u16>,
     /// Mojang's session server refuses `join` (the token was revoked since it was renewed).
@@ -145,18 +146,21 @@ fn route(mock: &mut Mock, method: &str, path: &str, auth: &str, body: &str) -> (
             };
             reply(200, json!({"items": items, "signature": "x", "keyId": "1"}))
         }
-        ("GET", "/mc/minecraft/profile") if mock.no_profile => reply(
-            404,
-            json!({"path": "/minecraft/profile", "errorType": "NOT_FOUND", "error": "NOT_FOUND"}),
-        ),
         ("GET", "/mc/minecraft/profile") => {
+            let status = mock.profile_statuses.pop_front().unwrap_or(200);
+            if status == 404 {
+                return reply(
+                    status,
+                    json!({"path": "/minecraft/profile", "errorType": "NOT_FOUND", "error": "NOT_FOUND"}),
+                );
+            }
             let (pid, pname) = if mock.partner_profile {
                 ("c", "Cal")
             } else {
                 (UUID, "Notch")
             };
             reply(
-                200,
+                status,
                 json!({
                     "id": pid, "name": pname,
                     "skins": [{"id": "s1", "state": "ACTIVE", "url": "http://textures.minecraft.net/texture/abc", "variant": "SLIM"}],
@@ -771,6 +775,9 @@ fn a_no_from_the_services_blocks_at_once() {
         NoOwner::default().in_window(),
         "Sign in with a Microsoft account that owns Minecraft: Java Edition to play. Open Settings and sign in under Account."
     );
+
+    accounts.add_offline("brdShado").unwrap();
+    assert!(accounts.has_owner(&store));
 }
 
 #[test]
@@ -949,6 +956,28 @@ fn files_from_launchers_with_offline_names_load_and_lose_them_on_save() {
 }
 
 #[test]
+fn an_owned_profile_can_appear_on_the_second_read() {
+    let (_, ep) = mock(|m| m.profile_statuses = [404].into());
+    let ms = MsTokens {
+        access: "ms-access-1".into(),
+        refresh: "r".into(),
+    };
+    let (account, secrets) = finish_sign_in(&ep, ms).unwrap();
+    assert_eq!(account.uuid, UUID);
+    assert!(secrets.owns);
+}
+
+#[test]
+fn an_error_response_cannot_supply_a_profile() {
+    let (_, ep) = mock(|m| m.profile_statuses = [503].into());
+    let ms = MsTokens {
+        access: "ms-access-1".into(),
+        refresh: "r".into(),
+    };
+    assert!(finish_sign_in(&ep, ms).is_err());
+}
+
+#[test]
 fn refusals_have_messages() {
     let tokens = || MsTokens {
         access: "ms-access-1".into(),
@@ -978,10 +1007,12 @@ fn refusals_have_messages() {
     }
     let (_, ep) = mock(|m| m.owns_game = false);
     assert_eq!(finish_sign_in(&ep, tokens()).unwrap_err(), DOES_NOT_OWN);
-    let (_, ep) = mock(|m| m.no_profile = true);
-    assert!(finish_sign_in(&ep, tokens())
-        .unwrap_err()
-        .contains("no Minecraft profile"));
+    let (_, ep) = mock(|m| m.profile_statuses = [404, 404].into());
+    let refused = finish_sign_in(&ep, tokens()).unwrap_err();
+    assert!(
+        refused.contains("404") && refused.contains("minecraft.net"),
+        "{refused}"
+    );
     assert_eq!(
         oauth_error(&json!({"error": "authorization_declined"})),
         "Sign-in was declined in the browser."
@@ -1010,6 +1041,23 @@ fn a_busy_microsoft_does_not_end_the_sign_in() {
     let (_, ep) = mock(|m| m.busy = 1);
     let code = device_code(&ep, "test-client").unwrap();
     assert!(wait_for_sign_in(&ep, "test-client", &code, &|| false).is_ok());
+}
+
+#[test]
+fn an_expired_code_never_reaches_the_token_endpoint() {
+    let (m, ep) = mock(|_| {});
+    let mut code = device_code(&ep, "test-client").unwrap();
+    code.expires_at = now();
+    assert_eq!(
+        wait_for_sign_in(&ep, "test-client", &code, &|| false).unwrap_err(),
+        "The sign-in code expired. Start again."
+    );
+    assert!(!m
+        .lock()
+        .unwrap()
+        .log
+        .iter()
+        .any(|(_, path, _)| path == "/ms/token"));
 }
 
 #[test]
@@ -3115,6 +3163,18 @@ fn sign_outs_waiting_on_the_lock_do_not_undo_each_other() {
     assert_eq!(store.get("first").unwrap(), None);
     assert_eq!(store.get("second").unwrap(), None);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn signing_out_the_account_that_plays_selects_the_next_one() {
+    let store = MemoryStore::default();
+    let mut accounts = signed_in(&store, &secrets("mc-token", true));
+    let alex = plain_account("other", "Alex");
+    accounts
+        .add(&store, alex, &secrets("mc-token", true))
+        .unwrap();
+    accounts.remove(&store, "other").unwrap();
+    assert_eq!(accounts.selected(), Some(&notch()));
 }
 
 /// An account list that can't be read stays as it is, and so does the credential.

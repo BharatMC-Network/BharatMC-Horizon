@@ -350,6 +350,7 @@ struct MeshSettings {
     separate_ao: bool,
     shader_pack: bool,
     looks: bool,
+    ray_looks: bool,
     zoom: BiomeZoom,
     blend_radius: i32,
     smooth_lighting: bool,
@@ -1382,6 +1383,8 @@ pub struct Streaming {
     /// What the queued jobs' priorities were computed from (`requeue`): the
     /// centre, the band, the extra areas, and the forced chunks.
     queue_basis: forced_ring::Basis,
+    /// Re-rank any extra mesh jobs still waiting on the next update.
+    restore_mesh_priority: bool,
     finishing: FxHashSet<(i32, i32)>,
     decorates: bool,
     /// `ChunkGenerator::decorates_beside_final`.
@@ -2318,6 +2321,7 @@ impl Streaming {
             decoration_order: DecorationOrder::default(),
             order_area: None,
             queue_basis: Default::default(),
+            restore_mesh_priority: false,
             finishing: Default::default(),
             decorates: generator.decorates(),
             saves_beside_final: generator.decorates_beside_final(),
@@ -2726,7 +2730,8 @@ impl Streaming {
     /// render distance 32 nothing was decorated until every proto chunk had
     /// been generated.
     fn requeue(&mut self) {
-        if !forced_ring::basis_changed(self) {
+        let restore = std::mem::take(&mut self.restore_mesh_priority);
+        if !forced_ring::basis_changed(self) && !restore {
             return;
         }
         // Take the heap under the lock, but do the O(n) distance pass without it. Workers can
@@ -4018,7 +4023,27 @@ impl Streaming {
         // Meshes waiting for upload count too: when uploads fall behind (a
         // low frame rate at a wide distance), meshing on held gigabytes of
         // them until the system swapped.
-        let room = (self.workers * 32).saturating_sub(self.meshing.len() + self.upload_backlog);
+        const MESHES_PER_WORKER: usize = 32;
+        const REFILL_LIMIT: usize = 4 * MESHES_PER_WORKER;
+        let usual = workers * MESHES_PER_WORKER;
+        let held = self.meshing.len() + self.upload_backlog;
+        let mut room = usual.saturating_sub(held);
+        // A single worker can finish 32 cheap meshes long before the next
+        // frame (#25102). When the last batch drained, allow up to a normal
+        // four-worker batch. Budget half a frame per worker, at most 8 ms.
+        // Check the queue too, since a replaced job can still be waiting.
+        if self.remote
+            && usual < REFILL_LIMIT
+            && held == 0
+            && !world.dirty_sections.is_empty()
+            && let Some(gap) = gap
+            && let Some(cost) = job_stats::ewma_nanos(5).filter(|&n| n > 0)
+            && self.shared.queue.try_lock().is_ok_and(|q| q.is_empty())
+        {
+            let budget = (gap.as_nanos() / 2).min(8_000_000) as u64;
+            let fit = budget * workers as u64 / cost;
+            room = room.max(fit.min(REFILL_LIMIT as u64) as usize);
+        }
         // Column by column: skip scanning dirty columns entirely when no mesh
         // room is available or nothing is dirty.
         if room > 0 && !world.dirty_sections.is_empty() {
@@ -4145,6 +4170,7 @@ impl Streaming {
                             .assign(self.center, &self.alias, (*x, *z));
                 }
             }
+            self.restore_mesh_priority = lower_extra_mesh_priority(&mut batch, usual);
             if !batch.is_empty() {
                 self.shared.queue.lock().unwrap().extend(batch.drain(..));
             }
@@ -5728,6 +5754,19 @@ impl Drop for ReleaseLightScratch {
         crate::light::release_scratch();
     }
 }
+/// Let the integrated server generate and light the view's edge before the
+/// extra meshes on the shared workers. Keep each job's original bias and ask
+/// for a re-rank next update so the extra work cannot starve while stationary.
+fn lower_extra_mesh_priority(batch: &mut [Queued], usual: usize) -> bool {
+    if batch.len() <= usual {
+        return false;
+    }
+    for job in &mut batch[usual..] {
+        job.priority = job.priority.saturating_add(AFTER_PLAYERS);
+    }
+    true
+}
+
 /// The queued jobs' priorities computed again from each one's column
 /// `distance` (`Streaming::submit`).
 fn rank_again(queue: &mut BinaryHeap<Queued>, distance: impl Fn(i32, i32) -> i64) {
@@ -7921,7 +7960,7 @@ mod tests {
                 world,
                 &mut candidates,
                 room,
-                7,
+                usize::MAX, // Isolate the section budget from shared mesh timings.
                 0,
                 &air_mesh_settings(),
                 &mut self.meshed,
@@ -8045,6 +8084,7 @@ mod tests {
             separate_ao: false,
             shader_pack: false,
             looks: false,
+            ray_looks: false,
             zoom: BiomeZoom::new(0),
             blend_radius: 0,
             smooth_lighting: true,
@@ -8392,6 +8432,35 @@ mod tests {
         assert_eq!(gated_first_start, 0);
         assert_eq!(ungated_first_start, 0);
         assert!(gated_first_start <= ungated_first_start);
+    }
+
+    #[test]
+    fn extra_meshes_yield_to_generation_for_one_update() {
+        let mut world = air_mesh_world();
+        world
+            .dirty_sections
+            .insert_column_mask((0, 0), SectionMask::below(2));
+        let mut pass = MeshPass::default();
+        pass.submit(&mut world, 2, false);
+        // One ordinary mesh, one extra, and generation at the edge of the view.
+        let restore = lower_extra_mesh_priority(&mut pass.jobs, 1);
+        let mut queue = BinaryHeap::from(pass.jobs);
+        let edge = Job::Generate(24, 0, None);
+        queue.push(Queued {
+            priority: queued_priority(24 * 24, 0, &edge),
+            at: Some((24, 0)),
+            bias: 0,
+            order: 3,
+            job: edge,
+        });
+        assert_eq!(queue.pop().and_then(|job| job.at), Some((0, 0)));
+        assert_eq!(queue.peek().and_then(|job| job.at), Some((24, 0)));
+
+        // On the next update the camera has not moved and the edge is still busy.
+        if restore {
+            rank_again(&mut queue, |x, z| i64::from(x * x + z * z));
+        }
+        assert_eq!(queue.pop().and_then(|job| job.at), Some((0, 0)));
     }
 
     #[test]
@@ -10438,6 +10507,85 @@ mod reload_tests {
         }
     }
 
+    struct ReleaseGuard {
+        release: Arc<(Mutex<bool>, Condvar)>,
+    }
+    impl ReleaseGuard {
+        fn release(&self) {
+            let (lock, cvar) = &*self.release;
+            *lock.lock().unwrap() = true;
+            cvar.notify_all();
+        }
+    }
+    impl Drop for ReleaseGuard {
+        fn drop(&mut self) {
+            self.release();
+        }
+    }
+
+    fn block_column_job(entered: &(Mutex<bool>, Condvar), release: &(Mutex<bool>, Condvar)) {
+        {
+            let (lock, cvar) = entered;
+            *lock.lock().unwrap() = true;
+            cvar.notify_all();
+        }
+        let (lock, cvar) = release;
+        let mut released = lock.lock().unwrap();
+        while !*released {
+            released = cvar.wait(released).unwrap();
+        }
+    }
+
+    fn isolate_column_job(
+        streaming: &mut Streaming,
+        world: &mut World,
+        entered: &(Mutex<bool>, Condvar),
+        job: &str,
+    ) {
+        let _ = streaming.update(world);
+
+        // Wait until the target job is actively running on a worker thread.
+        {
+            let (lock, cvar) = entered;
+            let mut started = lock.lock().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !*started {
+                let left = deadline.saturating_duration_since(Instant::now());
+                assert!(!left.is_zero(), "{job}(1, 0) did not start in time");
+                let (guard, _) = cvar.wait_timeout(started, left).unwrap();
+                started = guard;
+            }
+        }
+
+        // Cancel unstarted sibling jobs still sitting in the queue (required on 1-worker
+        // pools where `(1, 0)` occupies the sole worker) and drain any sibling jobs already
+        // running on other workers, so `(1, 0)` is the sole in-flight job when released.
+        streaming.extra.clear();
+        {
+            let mut queue = streaming.shared.queue.lock().unwrap();
+            for queued in queue.drain() {
+                if let Job::Generate(x, z, _) = queued.job {
+                    streaming.generating.remove(&(x, z));
+                }
+            }
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let _ = streaming.update(world);
+            if streaming.generating.iter().all(|&k| k == (1, 0))
+                && streaming.pending() == 0
+                && !streaming.has_done()
+            {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "neighbor jobs did not drain before releasing {job}(1, 0)"
+            );
+            streaming.wait(Duration::from_millis(5));
+        }
+    }
+
     #[test]
     fn receive_generated_ignores_stale_disk_chunk_adopted_while_in_flight() {
         use horizon_core::nbt::Tag;
@@ -10460,16 +10608,7 @@ mod reload_tests {
             }
             fn load(&self, x: i32, z: i32) -> Option<Chunk> {
                 if (x, z) == (1, 0) {
-                    {
-                        let (lock, cvar) = &*self.entered;
-                        *lock.lock().unwrap() = true;
-                        cvar.notify_all();
-                    }
-                    let (lock, cvar) = &*self.release;
-                    let mut released = lock.lock().unwrap();
-                    while !*released {
-                        released = cvar.wait(released).unwrap();
-                    }
+                    block_column_job(&self.entered, &self.release);
                     let mut stale = Chunk::empty(1, 0);
                     stale.set(0, 64, 0, 99);
                     stale
@@ -10504,22 +10643,6 @@ mod reload_tests {
         let owns_one = Arc::new(AtomicBool::new(false));
         let owns_one_cb = owns_one.clone();
 
-        struct ReleaseGuard {
-            release: Arc<(Mutex<bool>, Condvar)>,
-        }
-        impl ReleaseGuard {
-            fn release(&self) {
-                let (lock, cvar) = &*self.release;
-                *lock.lock().unwrap() = true;
-                cvar.notify_all();
-            }
-        }
-        impl Drop for ReleaseGuard {
-            fn drop(&mut self) {
-                self.release();
-            }
-        }
-
         let mut streaming = Streaming::new(generator, context, 2);
         // Declared after `streaming` so unwind always opens `release` before
         // `Streaming`'s `Registration::drop` waits on worker threads.
@@ -10538,48 +10661,7 @@ mod reload_tests {
         })));
 
         let mut world = World::new(BlockStateId(0), 0);
-        let _ = streaming.update(&mut world);
-
-        // Wait until `load(1, 0)` is actively running on a worker thread.
-        {
-            let (lock, cvar) = &*entered;
-            let mut started = lock.lock().unwrap();
-            let deadline = Instant::now() + Duration::from_secs(5);
-            while !*started {
-                let left = deadline.saturating_duration_since(Instant::now());
-                assert!(!left.is_zero(), "load(1, 0) did not start in time");
-                let (guard, _) = cvar.wait_timeout(started, left).unwrap();
-                started = guard;
-            }
-        }
-
-        // Cancel unstarted sibling jobs still sitting in the queue (required on 1-worker
-        // pools where `(1, 0)` occupies the sole worker) and drain any sibling jobs already
-        // running on other workers, so `(1, 0)` is the sole in-flight job when released.
-        streaming.extra.clear();
-        {
-            let mut queue = streaming.shared.queue.lock().unwrap();
-            for queued in queue.drain() {
-                if let Job::Generate(x, z, _) = queued.job {
-                    streaming.generating.remove(&(x, z));
-                }
-            }
-        }
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            let _ = streaming.update(&mut world);
-            if streaming.generating.iter().all(|&k| k == (1, 0))
-                && streaming.pending() == 0
-                && !streaming.has_done()
-            {
-                break;
-            }
-            assert!(
-                Instant::now() < deadline,
-                "neighbor jobs did not drain before releasing load(1, 0)"
-            );
-            streaming.wait(Duration::from_millis(5));
-        }
+        isolate_column_job(&mut streaming, &mut world, &entered, "load");
 
         // Simulate `absorb_region`: live column `(1, 0)` is installed and adopted,
         // `(1, 0)` stays in range, and ownership flips to this region while `load(1, 0)`
@@ -10647,16 +10729,7 @@ mod reload_tests {
             fn worker(&self) {}
             fn proto(&self, _: &mut (), x: i32, z: i32) -> Proto {
                 if (x, z) == (1, 0) {
-                    {
-                        let (lock, cvar) = &*self.entered;
-                        *lock.lock().unwrap() = true;
-                        cvar.notify_all();
-                    }
-                    let (lock, cvar) = &*self.release;
-                    let mut released = lock.lock().unwrap();
-                    while !*released {
-                        released = cvar.wait(released).unwrap();
-                    }
+                    block_column_job(&self.entered, &self.release);
                     self.finished.store(true, Ordering::Release);
                 }
                 Box::new((x, z))
@@ -10679,22 +10752,6 @@ mod reload_tests {
             finished: finished.clone(),
         });
 
-        struct ReleaseGuard {
-            release: Arc<(Mutex<bool>, Condvar)>,
-        }
-        impl ReleaseGuard {
-            fn release(&self) {
-                let (lock, cvar) = &*self.release;
-                *lock.lock().unwrap() = true;
-                cvar.notify_all();
-            }
-        }
-        impl Drop for ReleaseGuard {
-            fn drop(&mut self) {
-                self.release();
-            }
-        }
-
         let mut streaming = Streaming::new(generator, context, 2);
         // Declared after `streaming` so unwind always opens `release` before
         // `Streaming`'s `Registration::drop` waits on worker threads.
@@ -10707,48 +10764,7 @@ mod reload_tests {
         streaming.extra = vec![((1, 0), 0)];
 
         let mut world = World::new(BlockStateId(0), 0);
-        let _ = streaming.update(&mut world);
-
-        // Wait until `proto(1, 0)` is actively running on a worker thread.
-        {
-            let (lock, cvar) = &*entered;
-            let mut started = lock.lock().unwrap();
-            let deadline = Instant::now() + Duration::from_secs(5);
-            while !*started {
-                let left = deadline.saturating_duration_since(Instant::now());
-                assert!(!left.is_zero(), "proto(1, 0) did not start in time");
-                let (guard, _) = cvar.wait_timeout(started, left).unwrap();
-                started = guard;
-            }
-        }
-
-        // Cancel unstarted sibling jobs still sitting in the queue (required on 1-worker
-        // pools where `(1, 0)` occupies the sole worker) and drain any sibling jobs already
-        // running on other workers, so `(1, 0)` is the sole in-flight job when released.
-        streaming.extra.clear();
-        {
-            let mut queue = streaming.shared.queue.lock().unwrap();
-            for queued in queue.drain() {
-                if let Job::Generate(x, z, _) = queued.job {
-                    streaming.generating.remove(&(x, z));
-                }
-            }
-        }
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            let _ = streaming.update(&mut world);
-            if streaming.generating.iter().all(|&k| k == (1, 0))
-                && streaming.pending() == 0
-                && !streaming.has_done()
-            {
-                break;
-            }
-            assert!(
-                Instant::now() < deadline,
-                "neighbor jobs did not drain before releasing proto(1, 0)"
-            );
-            streaming.wait(Duration::from_millis(5));
-        }
+        isolate_column_job(&mut streaming, &mut world, &entered, "proto");
 
         // Adopt `(1, 0)` into `world.chunks` while its proto generation is in flight,
         // keeping `(1, 0)` in range so only the `world.chunks` guard drops `Done::Proto`.

@@ -4,6 +4,7 @@ import io
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from tools.mod_port_readiness import (
     PART_KINDS,
@@ -265,6 +266,15 @@ class Check(unittest.TestCase):
         hi, hi2 = self._indexes()
         self.assertEqual(check("SomeUnknownEvent", hi, hi2, auto=True).status, "gap")
 
+    def test_a_type_nested_in_an_event_is_an_event(self):
+        hi, hi2 = self._indexes()
+        for symbol in ("PlayerEvent.Clone", "RenderGuiLayerEvent.Pre", "LivingEvent.LivingJumpEvent"):
+            self.assertEqual(check(symbol, hi, hi2, auto=True).status, "gap", symbol)
+        # Members of an event, its enums, and the loader's annotation are no hook need.
+        for symbol in ("PlayerEvent.BUS", "PlayerEvent.create", "SubscribeEvent.Bus",
+                       "EntityDamageEvent.DamageCause", "PlayerInteractEvent.Result", "TickEvent.Phase"):
+            self.assertEqual(check(symbol, hi, hi2, auto=True).status, "n/a", symbol)
+
     def test_explicit_symbols_keep_the_strict_gap(self):
         hi, hi2 = self._indexes()
         # Explicit --symbols deliberately checks an unknown dotted name.
@@ -291,14 +301,18 @@ class ScanSymbols(unittest.TestCase):
             (root / "a.java").write_text(
                 "class A { AnimalTameEvent e; }", encoding="utf-8")
             # A file with no read permission raises on read_text; the scanner
-            # must report it rather than silently dropping it.
-            bad = root / "b.java"
-            bad.write_text("class B { LivingEntity e; }", encoding="utf-8")
-            bad.chmod(0o000)
-            try:
+            # must report it rather than silently dropping it. Windows and
+            # root read a file whatever its mode, so raise it here.
+            (root / "b.java").write_text("class B { LivingEntity e; }", encoding="utf-8")
+            read_text = Path.read_text
+
+            def refuse(path, *args, **kwargs):
+                if path.name == "b.java":
+                    raise PermissionError(13, "Permission denied", str(path))
+                return read_text(path, *args, **kwargs)
+
+            with patch.object(Path, "read_text", refuse):
                 symbols, skipped = scan_symbols(root)
-            finally:
-                bad.chmod(0o644)  # restore so the temp dir can be cleaned up
         self.assertIn("AnimalTameEvent", symbols)
         self.assertTrue(skipped, "expected the unreadable entry to be reported")
         self.assertTrue(any(p.endswith("b.java") for p in skipped))
@@ -392,10 +406,42 @@ class ScanJar(unittest.TestCase):
                 ],
             })
             symbols = scan_jar(jar)
-        self.assertIn("Foo$Bar", symbols)
+        self.assertIn("Foo.Bar", symbols)
         self.assertIn("OuterClass", symbols)
         # The inner class is not split into a spurious `Bar`.
         self.assertNotIn("Bar", symbols)
+
+    def test_jar_spells_nested_events_as_the_catalog(self):
+        with TemporaryDirectory() as tmp:
+            jar = Path(tmp) / "mod.jar"
+            self._jar(jar, {"com/example/Mod.class": [
+                "net/neoforged/neoforge/event/entity/living/LivingEvent$LivingJumpEvent",
+                "com/example/Mod$1", "com/example/Thing$$Lambda",
+            ]})
+            symbols = scan_jar(jar)
+        self.assertEqual(symbols, {"LivingEvent.LivingJumpEvent", "Mod", "Thing"})
+        hooks = index_hooks(catalog_hooks())
+        self.assertEqual(check("LivingEvent.LivingJumpEvent", hooks, {}, auto=True).status, "available")
+
+    def test_jar_reads_the_jars_inside_it(self):
+        with TemporaryDirectory() as tmp:
+            inner, outer = Path(tmp) / "inner.jar", Path(tmp) / "mod.jar"
+            self._jar(inner, {"a/B.class": ["net/neoforged/neoforge/event/AnimalTameEvent"]})
+            with zipfile.ZipFile(outer, "w") as jar:
+                jar.write(inner, "META-INF/jarjar/inner.jar")
+                jar.writestr("META-INF/jars/broken.jar", b"not a zip")
+                # Its class says it is compressed in a way Python doesn't know (method 99).
+                packed = bytearray(inner.read_bytes())
+                for header, method in ((b"PK\3\4", 8), (b"PK\1\2", 10)):
+                    packed[packed.index(header) + method] = 99
+                jar.writestr("META-INF/jars/packed.jar", bytes(packed))
+                jar.writestr("META-INF/jars/large.jar", inner.read_bytes() + bytes(5000))
+            skipped = []
+            with patch("tools.mod_port_readiness._JAR_BYTES", 5000):
+                symbols = scan_jar(outer, skipped)
+        self.assertEqual(symbols, {"AnimalTameEvent"})
+        self.assertEqual([path.rsplit("!/", 1)[1] for path in skipped],
+                         [f"META-INF/jars/{name}.jar" for name in ("broken", "packed", "large")])
 
     def test_jar_ignores_method_names_ending_in_event(self):
         with TemporaryDirectory() as tmp:
