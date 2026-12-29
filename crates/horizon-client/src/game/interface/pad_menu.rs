@@ -461,6 +461,7 @@ impl Game<'_> {
         matches!(
             self.screen,
             Screen::HudEditor
+                | Screen::HeliumMods
                 | Screen::Inventory
                 | Screen::Creative
                 | Screen::Stats

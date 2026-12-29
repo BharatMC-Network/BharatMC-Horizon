@@ -784,21 +784,34 @@ impl ReleaseCatalog {
 }
 
 pub fn release_catalog() -> Result<ReleaseCatalog, String> {
-    let (snapshot, source) = release_list_with(false)?;
-    Ok(ReleaseCatalog {
-        builds: game_releases(snapshot.releases()?),
-        source,
-    })
+    let gh = github_game_releases().unwrap_or_default();
+    match release_list_with(false) {
+        Ok((snapshot, source)) => Ok(ReleaseCatalog {
+            builds: merge_game_releases(gh, game_releases(snapshot.releases()?)),
+            source,
+        }),
+        Err(_) if !gh.is_empty() => Ok(ReleaseCatalog {
+            builds: gh,
+            source: ReleaseSource::Network,
+        }),
+        Err(e) => Err(e),
+    }
 }
 
 /// The game's builds as the bases list them now, never only the record.
 pub fn releases_from_network() -> Result<Vec<Release>, String> {
-    let (snapshot, source) = release_list_with(true)?;
-    let list = snapshot.releases()?;
-    if source == ReleaseSource::Stored {
-        return Err("No host confirmed the saved releases list.".into());
+    let gh = github_game_releases().unwrap_or_default();
+    match release_list_with(true) {
+        Ok((snapshot, source)) => {
+            let list = snapshot.releases()?;
+            if source == ReleaseSource::Stored && gh.is_empty() {
+                return Err("No host confirmed the saved releases list.".into());
+            }
+            Ok(merge_game_releases(gh, game_releases(list)))
+        }
+        Err(_) if !gh.is_empty() => Ok(gh),
+        Err(e) => Err(e),
     }
-    Ok(game_releases(list))
 }
 
 /// The tags in `list` that pass `keep`, newest first, with the file named `asset`.
@@ -850,9 +863,7 @@ pub fn releases() -> Result<Vec<Release>, String> {
     Ok(release_catalog()?.builds)
 }
 
-/// The game's builds in `list`, newest first. A Nightly is listed under the version it installs as
-/// ([`crate::nightly::version_of`]). Only the newest Nightly with a build here is an update.
-pub(crate) fn game_releases(list: &horizon_release_sign::dist::Releases) -> Vec<Release> {
+fn current_game_assets() -> (Option<&'static str>, Option<&'static str>) {
     let settings = Settings::load();
     let assets = game_assets_for(
         std::env::consts::OS,
@@ -860,10 +871,26 @@ pub(crate) fn game_releases(list: &horizon_release_sign::dist::Releases) -> Vec<
         std::env::consts::ARCH,
         settings.game_architecture,
     );
-    let (asset, fallback) = assets.map_or((ASSET, GAME_FALLBACK), |(asset, fallback)| {
+    assets.map_or((ASSET, GAME_FALLBACK), |(asset, fallback)| {
         (Some(asset), fallback)
-    });
+    })
+}
+
+/// The game's builds in `list`, newest first. A Nightly is listed under the version it installs as
+/// ([`crate::nightly::version_of`]). Only the newest Nightly with a build here is an update.
+pub(crate) fn game_releases(list: &horizon_release_sign::dist::Releases) -> Vec<Release> {
+    let (asset, fallback) = current_game_assets();
     game_releases_with(list, asset, fallback)
+}
+
+fn merge_game_releases(primary: Vec<Release>, secondary: Vec<Release>) -> Vec<Release> {
+    let mut out = primary;
+    for r in secondary {
+        if !out.iter().any(|existing| existing.tag == r.tag) {
+            out.push(r);
+        }
+    }
+    out
 }
 
 /// [`game_releases`] for one platform's asset, and the one it installs from a release that has
@@ -1460,6 +1487,16 @@ fn install_release(release: &Release, progress: impl Fn(f32)) -> Result<(), Stri
         )
         .to_string()
     };
+    if is_semver_v_tag(tag) {
+        let primary = asset.ok_or_else(no_build)?;
+        let pinned = github_game_pinned(tag, primary, fallback)?;
+        return install_as(
+            tag,
+            &pinned,
+            selected_game_architecture(&settings),
+            progress,
+        );
+    }
     let snapshot = crate::dist::snapshot()?;
     let (listed, releases) = (
         release.nightly.as_deref().unwrap_or(tag),
@@ -5744,6 +5781,24 @@ fn parse_github_releases_json(
     raw: &[u8],
     asset_name: Option<&str>,
 ) -> Result<Vec<Release>, String> {
+    parse_github_releases_with(raw, asset_name, None, is_launcher_tag, false)
+}
+
+fn parse_github_game_releases_json(
+    raw: &[u8],
+    asset: Option<&str>,
+    fallback: Option<&str>,
+) -> Result<Vec<Release>, String> {
+    parse_github_releases_with(raw, asset, fallback, is_semver_v_tag, true)
+}
+
+fn parse_github_releases_with(
+    raw: &[u8],
+    asset_name: Option<&str>,
+    fallback_asset: Option<&str>,
+    keep: fn(&str) -> bool,
+    game_build: bool,
+) -> Result<Vec<Release>, String> {
     let entries: Vec<serde_json::Value> =
         serde_json::from_slice(raw).map_err(|e| format!("Invalid GitHub releases JSON: {e}"))?;
     let mut out = Vec::new();
@@ -5754,29 +5809,45 @@ fn parse_github_releases_json(
         let Some(tag) = entry["tag_name"].as_str() else {
             continue;
         };
-        if !is_launcher_tag(tag) {
+        if !keep(tag) {
             continue;
         }
-        let asset = asset_name.and_then(|wanted| {
+        let find_asset = |wanted: &str| {
             entry["assets"].as_array().and_then(|assets| {
                 assets.iter().find_map(|a| {
                     let name = a["name"].as_str()?;
-                    if name == wanted {
-                        Some((name.to_owned(), a["size"].as_u64().unwrap_or(0)))
-                    } else {
-                        None
-                    }
+                    let size = a["size"].as_u64().unwrap_or(0);
+                    (name == wanted && size > 0).then(|| {
+                        let value = if game_build {
+                            format!("https://github.com/{REPO}/releases/download/{tag}/{name}")
+                        } else {
+                            name.to_owned()
+                        };
+                        (value, size)
+                    })
                 })
             })
-        });
+        };
+        let asset = asset_name
+            .and_then(find_asset)
+            .or_else(|| fallback_asset.and_then(find_asset));
+        if game_build && asset.is_none() {
+            continue;
+        }
         let published = entry["published_at"].as_str().unwrap_or("");
         let (date, time) = published
             .split_once('T')
             .map(|(d, t)| (d.to_owned(), t.get(..5).unwrap_or("").to_owned()))
             .unwrap_or_default();
+        let name = if game_build {
+            tag.strip_prefix('v')
+                .map_or_else(|| tag.to_owned(), |v| format!("Helium Client {v}"))
+        } else {
+            entry["name"].as_str().unwrap_or(tag).to_owned()
+        };
         out.push(Release {
             tag: tag.to_owned(),
-            name: entry["name"].as_str().unwrap_or(tag).to_owned(),
+            name,
             body: sanitize_release_notes(entry["body"].as_str().unwrap_or("")),
             date,
             time,
@@ -5784,7 +5855,7 @@ fn parse_github_releases_json(
             withdrawn: false,
             prerelease: false,
             nightly: None,
-            minecraft: None,
+            minecraft: game_build.then(|| "26.4.1".to_owned()),
         });
     }
     out.sort_by(|a, b| compare_launcher_versions(&b.tag, &a.tag));
@@ -5795,6 +5866,16 @@ pub(crate) fn github_launcher_releases() -> Result<Vec<Release>, String> {
     let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=20");
     let raw = get_bytes(&url)?;
     parse_github_releases_json(&raw, github_launcher_asset())
+}
+
+pub(crate) fn github_game_releases() -> Result<Vec<Release>, String> {
+    if cfg!(test) {
+        return Ok(Vec::new());
+    }
+    let (asset, fallback) = current_game_assets();
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=10");
+    let raw = get_bytes(&url)?;
+    parse_github_game_releases_json(&raw, asset, fallback)
 }
 
 fn verify_github_sums(
@@ -5818,6 +5899,43 @@ fn verify_github_sums(
                 horizon_release_sign::SUMS
             )
         })
+}
+
+fn github_game_pinned(
+    tag: &str,
+    asset: &str,
+    fallback: Option<&str>,
+) -> Result<Pinned, String> {
+    let bases = vec![format!(
+        "https://github.com/{REPO}/releases/download/{{tag}}/{{file}}"
+    )];
+    let names = [horizon_release_sign::SUMS, horizon_release_sign::SIGNATURE];
+    let (chosen, sha256) = crate::dist::small_set_from(
+        &bases,
+        tag,
+        &names,
+        crate::dist::MAX_SUMS,
+        |files| {
+            let [sums, signature] = [&files[0], &files[1]].map(|f| f.clone().unwrap_or_default());
+            let text = String::from_utf8_lossy(&signature);
+            match verify_github_sums(tag, asset, &sums, &text) {
+                Ok(sha) => Ok((asset.to_owned(), sha)),
+                Err(first_err) => match fallback {
+                    Some(fb) => verify_github_sums(tag, fb, &sums, &text)
+                        .map(|sha| (fb.to_owned(), sha)),
+                    None => Err(first_err),
+                },
+            }
+        },
+    )?
+    .ok_or_else(|| format!("{tag} is on none of Helium's download hosts."))?;
+    Ok(Pinned {
+        bases,
+        tag: tag.to_owned(),
+        name: chosen,
+        sha256,
+        size: None,
+    })
 }
 
 fn github_launcher_pinned(tag: &str, own: &str) -> Result<(Pinned, [Vec<u8>; 2]), String> {
@@ -11577,6 +11695,35 @@ pub fn {f}("
         let _ = fs::remove_dir_all(&folder);
         assert!(server_command("nightly", &folder).is_ok());
         let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn github_game_releases_are_listed_ahead_of_upstream_nightlies() {
+        let raw = serde_json::json!([
+            {
+                "tag_name": "v1.0.17",
+                "published_at": "2026-12-30T00:00:00Z",
+                "body": "Helium build",
+                "assets": [
+                    { "name": "horizon-windows-x64.zip", "size": 42000 }
+                ]
+            },
+            {
+                "tag_name": "v1.0.16",
+                "published_at": "2026-12-29T00:00:00Z",
+                "assets": []
+            }
+        ]);
+        let gh = parse_github_game_releases_json(
+            raw.to_string().as_bytes(),
+            Some("horizon-windows-x64.zip"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(gh.len(), 1);
+        assert_eq!(gh[0].tag, "v1.0.17");
+        assert_eq!(gh[0].minecraft.as_deref(), Some("26.4.1"));
+        assert!(!gh[0].prerelease);
     }
 }
 

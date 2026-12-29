@@ -543,11 +543,9 @@ pub fn starting_accent(
     id: Option<&str>,
     kept: &std::collections::BTreeMap<String, Accent>,
 ) -> Accent {
-    kept.get(accent_key(id))
-        .copied()
-        .unwrap_or_else(|| {
-            theme(id).map_or_else(|| Accent::from_rgb(0x38bdf8), |t| t.accent.accent())
-        })
+    kept.get(accent_key(id)).copied().unwrap_or_else(|| {
+        theme(id).map_or_else(|| Accent::from_rgb(0x38bdf8), |t| t.accent.accent())
+    })
 }
 
 /// The theme named `id` (`Settings::theme`); None for Horizon's own sky or a name this launcher

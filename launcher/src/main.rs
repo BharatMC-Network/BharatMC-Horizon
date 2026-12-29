@@ -1144,6 +1144,10 @@ mod tests {
         );
 
         assert_eq!(
+            home_cta_state(None, play_press(false, Some(false), false), Some(false)),
+            "Add username to play"
+        );
+        assert_eq!(
             topbar_account_widget(None),
             TopbarAccountWidget::SignedOut {
                 id: "topbar-sign-in",

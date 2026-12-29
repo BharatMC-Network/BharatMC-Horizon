@@ -410,8 +410,14 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
                     None => tr("Lists no Minecraft version.").into(),
                 });
             }
-            if loaders.iter().any(|l| matches!(l.as_str(), "modded" | "core-shaders")) {
-                warnings.push(tr("Core shaders or modded features in this pack may not work in Helium.").into());
+            if loaders
+                .iter()
+                .any(|l| matches!(l.as_str(), "modded" | "core-shaders"))
+            {
+                warnings.push(
+                    tr("Core shaders or modded features in this pack may not work in Helium.")
+                        .into(),
+                );
             }
             if warnings.is_empty() {
                 Support::Works
@@ -420,10 +426,13 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
             }
         }
         Kind::Modpack => {
-            Support::Partial("Horizon runs the mods it can port, from your own downloads.".into())
+            Support::Partial("Helium runs the mods it can port, from your own downloads.".into())
         }
         Kind::Shader => Support::Partial(
-            crate::i18n::tr("Helium's shader loader can open Iris and OptiFine packs. Some effects may differ.").into(),
+            crate::i18n::tr(
+                "Helium's shader loader can open Iris and OptiFine packs. Some effects may differ.",
+            )
+            .into(),
         ),
         Kind::DataPack => {
             let made_for = match newest_release(game_versions) {

@@ -573,6 +573,7 @@ impl Game<'_> {
             Screen::DebugOptions => "debug-options",
             Screen::Mod => "mod",
             Screen::HudEditor => "hud-editor",
+            Screen::HeliumMods => "helium-mods",
             Screen::Overlay(_) => self.overlay_control_name().unwrap_or("overlay"),
         }
     }

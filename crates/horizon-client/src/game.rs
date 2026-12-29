@@ -310,6 +310,8 @@ enum Screen {
     Mod,
     /// PvP & HUD's widget editor (game/interface/hud_editor.rs).
     HudEditor,
+    /// Right-Shift Helium Client mod menu (game/interface/helium_mods.rs).
+    HeliumMods,
 }
 impl Screen {
     /// The id native mods see for this screen (`ScreenView.id`, the
@@ -341,6 +343,7 @@ impl Screen {
             Screen::DebugOptions => "debug_options",
             Screen::Mod => "mod",
             Screen::HudEditor => "hud_editor",
+            Screen::HeliumMods => "helium_mods",
         }
     }
 }
@@ -11585,6 +11588,10 @@ impl Game<'_> {
                         }
                         Screen::HudEditor if button == MouseButton::Left => {
                             self.hud_editor_release()
+                        }
+                        Screen::HeliumMods if pressed && button == MouseButton::Left => {
+                            self.helium_mods_click();
+                            Ok(())
                         }
                         Screen::ConfirmLink if pressed && button == MouseButton::Left => {
                             self.confirm_link_click()

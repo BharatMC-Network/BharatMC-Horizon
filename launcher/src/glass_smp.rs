@@ -315,10 +315,7 @@ impl Launcher {
                     "Join Official Helium SMP ({count} online)",
                     &[("count", &thousands(count))],
                 ),
-                None => trf(
-                    "Join Official Helium SMP ({address})",
-                    &[("address", addr)],
-                ),
+                None => trf("Join Official Helium SMP ({address})", &[("address", addr)]),
             },
             JoinAction::SignIn => tr("Sign in to join").to_owned(),
             JoinAction::NeedsPrepare => {

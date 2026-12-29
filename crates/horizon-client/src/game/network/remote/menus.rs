@@ -558,6 +558,7 @@ impl Game<'_> {
                 self.settings.save(&Self::options_path());
             }
             Screen::Playing
+            | Screen::HeliumMods
             | Screen::Chat
             | Screen::Dead
             | Screen::Stats

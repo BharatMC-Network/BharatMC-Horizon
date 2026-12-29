@@ -368,6 +368,7 @@ impl Launcher {
                 .items_center()
                 .flex_1()
                 .min_w_0()
+                .overflow_hidden()
                 .h(px(32.))
                 .px(px(10.))
                 .rounded(px(radius::CONTROL))

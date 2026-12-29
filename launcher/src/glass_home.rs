@@ -353,7 +353,13 @@ impl Launcher {
                         ("when", &last_played(when)),
                     ],
                 ),
-                // Signed out, the button says "Sign in to play": the line says the same.
+                None if self.accounts.active_player().is_none()
+                    && self.owner == Some(false)
+                    && !horizon_launcher::developer_offline::selected() =>
+                {
+                    tr("You haven't played this one yet. Add a username to start.").into()
+                }
+                // Signed in with Microsoft without owning: button says "Sign in to play".
                 None if self.owner == Some(false)
                     && !horizon_launcher::developer_offline::selected()
                     && !matches!(
@@ -844,12 +850,18 @@ impl Launcher {
                             cx.notify();
                         }))
                     }
-                    // No account here owns the game: the button says "Sign in to play", so a
-                    // press signs in, as the top bar's Sign in with Microsoft does.
+                    // Signed-out users open the inline username prompt; unverified Microsoft
+                    // accounts go to the Microsoft sign-in screen.
                     (None, PlayPress::Nothing) if owner == Some(false) => {
-                        main.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        main.on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                             this.picker.open = false;
-                            this.sign_in_to_play();
+                            if this.accounts.active_player().is_none() {
+                                this.account_menu = true;
+                                this.start_offline_add();
+                                window.focus(&this.offline_rename_focus, cx);
+                            } else {
+                                this.sign_in_to_play();
+                            }
                             cx.notify();
                         }))
                     }
@@ -1986,5 +1998,10 @@ pub(crate) fn home_cta_state(
     owner: Option<bool>,
 ) -> &'static str {
     let has_offline = matches!(active, Some(horizon_launcher::account::Player::Offline(_)));
-    play_label_for_player(press, owner, has_offline)
+    let label = play_label_for_player(press, owner, has_offline);
+    if active.is_none() && label == "Sign in to play" {
+        "Add username to play"
+    } else {
+        label
+    }
 }

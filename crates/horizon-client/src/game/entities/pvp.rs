@@ -45,6 +45,10 @@ pub(in crate::game) struct PvpState {
     pub(in crate::game) boxes: Vec<(pvp_hud::WidgetId, [f32; 4])>,
     /// The HUD editor, while it is open.
     pub(in crate::game) editor: Option<crate::game::hud_editor::HudEditor>,
+    /// Active category tab in the Right-Shift Helium Mods menu.
+    pub(in crate::game) helium_mods_tab: crate::game::helium_mods::Tab,
+    /// When true, built-in C-key OptiZoom is turned off.
+    pub(in crate::game) helium_zoom_off: bool,
     /// The open chat's box holds a chat search's query (Ctrl+F).
     pub(in crate::game) chat_search: bool,
     /// What the chat box held when the search borrowed it.

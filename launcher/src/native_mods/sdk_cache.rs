@@ -239,9 +239,7 @@ pub fn name_of(commit: &str) -> Option<String> {
 pub fn known_name(commit: &str) -> String {
     match name_of(commit) {
         Some(name) => name,
-        None if super::is_revision(commit) => {
-            crate::i18n::tr("another Helium version").to_string()
-        }
+        None if super::is_revision(commit) => crate::i18n::tr("another Helium version").to_string(),
         None => commit.get(..7).unwrap_or(commit).to_owned(),
     }
 }

@@ -1204,7 +1204,7 @@ impl Launcher {
         let t = self.theme;
         let soft = self.look.accent_soft;
         let now = self.accounts.selected().map(|a| a.uuid.clone());
-        let mut menu = ui::drop_in("account-menu", ui::popover(270.))
+        let mut menu = ui::drop_in("account-menu", ui::popover(290.))
             .id("account-menu")
             .occlude()
             .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
@@ -1288,14 +1288,15 @@ impl Launcher {
                     .track_focus(&self.offline_rename_focus)
                     .flex()
                     .items_center()
-                    .flex_1()
+                    .w_full()
                     .min_w_0()
+                    .overflow_hidden()
                     .h(px(32.))
                     .px(px(10.))
                     .rounded(px(radius::CONTROL))
                     .bg(white(0.08))
                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        window.focus(&this.offline_rename_focus, cx);
+                        window.focus(&self.offline_rename_focus, cx);
                         cx.notify();
                     }))
                     .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
@@ -1322,7 +1323,7 @@ impl Launcher {
                 menu = menu.child(
                     div()
                         .flex()
-                        .items_center()
+                        .flex_col()
                         .gap(px(6.))
                         .px(px(6.))
                         .py(px(6.))
@@ -1330,20 +1331,33 @@ impl Launcher {
                             &mut this.offline_rename_edit
                         }))
                         .child(
-                            button("menu-offline-rename-save", "Save", Kind::Primary, &t).on_click(
-                                cx.listener(|this, _: &ClickEvent, _, cx| {
-                                    this.commit_offline_rename();
-                                    cx.notify();
-                                }),
-                            ),
-                        )
-                        .child(
-                            button("menu-offline-rename-cancel", "Cancel", Kind::Secondary, &t)
-                                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                    this.offline_rename_target = None;
-                                    this.offline_rename_error = None;
-                                    cx.notify();
-                                })),
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_end()
+                                .gap(px(6.))
+                                .child(
+                                    button("menu-offline-rename-save", "Save", Kind::Primary, &t)
+                                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                            this.commit_offline_rename();
+                                            cx.notify();
+                                        })),
+                                )
+                                .child(
+                                    button(
+                                        "menu-offline-rename-cancel",
+                                        "Cancel",
+                                        Kind::Secondary,
+                                        &t,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, _, cx| {
+                                            this.offline_rename_target = None;
+                                            this.offline_rename_error = None;
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
                         ),
                 );
                 continue;
@@ -1446,8 +1460,9 @@ impl Launcher {
                 .track_focus(&self.offline_rename_focus)
                 .flex()
                 .items_center()
-                .flex_1()
+                .w_full()
                 .min_w_0()
+                .overflow_hidden()
                 .h(px(32.))
                 .px(px(10.))
                 .rounded(px(radius::CONTROL))
@@ -1481,7 +1496,7 @@ impl Launcher {
                 div()
                     .mt(px(4.))
                     .flex()
-                    .items_center()
+                    .flex_col()
                     .gap(px(6.))
                     .px(px(6.))
                     .py(px(6.))
@@ -1489,21 +1504,27 @@ impl Launcher {
                         &mut this.offline_rename_edit
                     }))
                     .child(
-                        button("menu-offline-add-save", "Add", Kind::Primary, &t).on_click(
-                            cx.listener(|this, _: &ClickEvent, _, cx| {
-                                this.commit_offline_add();
-                                cx.notify();
-                            }),
-                        ),
-                    )
-                    .child(
-                        button("menu-offline-add-cancel", "Cancel", Kind::Secondary, &t).on_click(
-                            cx.listener(|this, _: &ClickEvent, _, cx| {
-                                this.offline_add_open = false;
-                                this.offline_rename_error = None;
-                                cx.notify();
-                            }),
-                        ),
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_end()
+                            .gap(px(6.))
+                            .child(
+                                button("menu-offline-add-save", "Add", Kind::Primary, &t).on_click(
+                                    cx.listener(|this, _: &ClickEvent, _, cx| {
+                                        this.commit_offline_add();
+                                        cx.notify();
+                                    }),
+                                ),
+                            )
+                            .child(
+                                button("menu-offline-add-cancel", "Cancel", Kind::Secondary, &t)
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                        this.offline_add_open = false;
+                                        this.offline_rename_error = None;
+                                        cx.notify();
+                                    })),
+                            ),
                     ),
             );
         } else {

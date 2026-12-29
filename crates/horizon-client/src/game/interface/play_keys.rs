@@ -68,6 +68,20 @@ impl Game<'_> {
             }
             return Ok(false);
         }
+        if raw == KeyCode::ShiftRight {
+            if self.screen == Screen::Playing
+                && !self.screen_over_playing()
+                && self.title.is_none()
+                && self.player.is_some()
+            {
+                self.open_helium_mods();
+                return Ok(false);
+            }
+            if self.screen == Screen::HeliumMods {
+                self.close_helium_mods();
+                return Ok(false);
+            }
+        }
         if horizon_client::keybinds::key_name(key)
             .is_some_and(|name| self.hud_editor_key_press(name))
         {
@@ -131,6 +145,7 @@ impl Game<'_> {
                 Screen::DebugOptions => self.close_debug_options(),
                 Screen::Mod => self.close_mod_screen(),
                 Screen::HudEditor => self.close_hud_editor(),
+                Screen::HeliumMods => self.close_helium_mods(),
             },
             // `checkHotbarKeyPressed`: the keys the controls bind to the off
             // hand and the hotbar slots, so a rebound key swaps instead of

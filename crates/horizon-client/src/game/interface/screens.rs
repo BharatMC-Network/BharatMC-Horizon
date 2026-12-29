@@ -67,7 +67,7 @@ impl Screen {
             // No screen over the world, and Horizon's own screens that
             // draw over it (a registered overlay screen, a native mod's
             // screen) leave it running as they always have.
-            | Self::Playing | Self::Overlay(_) | Self::Mod
+            | Self::Playing | Self::Overlay(_) | Self::Mod | Self::HeliumMods
             // WinScreen.isPauseScreen is `!poem`: Game::win_screen_pauses.
             | Self::Win => false,
             // Every other screen, and the game-master block editors
@@ -123,7 +123,8 @@ impl Screen {
             | Self::Mod
             // The HUD editor shows the HUD it moves.
             | Self::HudEditor
-            | Self::Overlay(_) => false,
+            | Self::Overlay(_)
+            | Self::HeliumMods => false,
             // WinScreen.extractBackground: the poem fills the screen with the End portal, the
             // credits alone blur. Game::menu_blur knows which one rolls.
             Self::Win => false,
@@ -605,6 +606,18 @@ impl Game<'_> {
                 });
             }
         }
+        let mods_hover = ui::hovered(cursor, 8.0, batch.height - 26.0, 146.0, 18.0);
+        ui::button(
+            batch,
+            atlas,
+            8.0,
+            batch.height - 26.0,
+            146.0,
+            18.0,
+            &Text::literal("Helium Mods [R-Shift]"),
+            true,
+            mods_hover,
+        );
         self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Foreground);
         // SpriteIconButton.withTootip: the label as a tooltip.
         if let Some(tip) = tooltip {
@@ -719,6 +732,11 @@ impl Game<'_> {
                     .find(|&i| ui::hovered(cursor, icons[i].0, icons[i].1, 20.0, 20.0))
                     .map(|i| ICON_IDS[i])
             });
+        if ui::hovered(cursor, 8.0, h - 26.0, 146.0, 18.0) {
+            self.audio.play_button_click();
+            self.open_helium_mods();
+            return Ok(());
+        }
         if let Some(id) = hit {
             self.pause_focus = Some(id);
             self.audio.play_button_click();
@@ -1037,6 +1055,11 @@ impl Game<'_> {
             .into_iter()
             .find(|d| ui::hovered(cursor, d.0, d.1, 200.0, 20.0))
             .map(|d| d.3);
+        if ui::hovered(cursor, 8.0, h - 26.0, 146.0, 18.0) {
+            self.audio.play_button_click();
+            self.open_helium_mods();
+            return Ok(());
+        }
         if let Some(id) = hit {
             self.death_focus = Some(id);
         }
