@@ -5723,15 +5723,14 @@ fn github_launcher_pinned(tag: &str, own: &str) -> Result<(Pinned, [Vec<u8>; 2])
         .ok_or_else(|| "No offline launcher archive is published for this platform.".to_owned())?;
     let bases = crate::dist::built_in_bases()?;
     let names = [horizon_release_sign::SUMS, horizon_release_sign::SIGNATURE];
-    let mut verified_sha = None;
-    let proof = crate::dist::small_set_from(&bases, tag, &names, crate::dist::MAX_SUMS, |files| {
-        let [sums, signature] = [&files[0], &files[1]].map(|f| f.clone().unwrap_or_default());
-        let text = String::from_utf8_lossy(&signature);
-        verified_sha = Some(verify_github_sums(tag, asset, &sums, &text)?);
-        Ok([sums, signature])
-    })?
-    .ok_or_else(|| format!("{tag} is on none of Horizon's download hosts."))?;
-    let sha256 = verified_sha.ok_or_else(|| format!("{tag} is missing {asset} checksum."))?;
+    let (sha256, proof) =
+        crate::dist::small_set_from(&bases, tag, &names, crate::dist::MAX_SUMS, |files| {
+            let [sums, signature] = [&files[0], &files[1]].map(|f| f.clone().unwrap_or_default());
+            let text = String::from_utf8_lossy(&signature);
+            let sha = verify_github_sums(tag, asset, &sums, &text)?;
+            Ok((sha, [sums, signature]))
+        })?
+        .ok_or_else(|| format!("{tag} is on none of Horizon's download hosts."))?;
     Ok((
         Pinned {
             bases,
@@ -5755,7 +5754,8 @@ pub(crate) fn offered_github_stage(
             staged.payload.display()
         )
     })?;
-    if launcher_version(&staged.tag).is_none() || compare_launcher_versions(&staged.tag, own).is_le()
+    if launcher_version(&staged.tag).is_none()
+        || compare_launcher_versions(&staged.tag, own).is_le()
     {
         return Err(format!("{} is not a newer launcher release.", staged.tag));
     }
@@ -8051,7 +8051,10 @@ pub fn {f}("
         let parsed = parse_github_releases_json(raw.as_bytes(), Some(asset)).unwrap();
         let tags: Vec<&str> = parsed.iter().map(|r| r.tag.as_str()).collect();
         assert_eq!(tags, vec!["v1.0.2", "v1.0.1"]);
-        assert_eq!(launcher_update_from(&parsed, "v1.0.1").map(|r| r.tag), Some("v1.0.2".into()));
+        assert_eq!(
+            launcher_update_from(&parsed, "v1.0.1").map(|r| r.tag),
+            Some("v1.0.2".into())
+        );
     }
 
     /// Rolling a release back (`gh release edit <tag> --draft`, docs/release-flow.md) makes the
