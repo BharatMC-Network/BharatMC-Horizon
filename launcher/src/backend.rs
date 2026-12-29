@@ -3994,10 +3994,10 @@ fn ensure_low_spec_options(home: &Path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(_) => return,
     };
-    if text
-        .lines()
-        .any(|line| line.split_once(':').is_some_and(|(k, _)| k.trim() == "graphicsPreset"))
-    {
+    if text.lines().any(|line| {
+        line.split_once(':')
+            .is_some_and(|(k, _)| k.trim() == "graphicsPreset")
+    }) {
         return;
     }
     let mut updated = text;
