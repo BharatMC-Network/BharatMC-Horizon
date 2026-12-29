@@ -1362,6 +1362,16 @@ fn unpack(archive: &Path, url: &str, to: &Path) -> Result<(), String> {
         tar::Archive::new(flate2::read::GzDecoder::new(file))
             .unpack(to)
             .map_err(|e| e.to_string())
+    } else if cfg!(feature = "bundle") && url.ends_with(".tar.zst") {
+        #[cfg(feature = "bundle")]
+        {
+            let dec = zstd::stream::Decoder::new(file).map_err(|e| e.to_string())?;
+            tar::Archive::new(dec)
+                .unpack(to)
+                .map_err(|e| e.to_string())
+        }
+        #[cfg(not(feature = "bundle"))]
+        unreachable!()
     } else {
         zip::ZipArchive::new(file)
             .and_then(|mut z| z.extract(to))
@@ -3163,17 +3173,20 @@ fn preparer(
             Some(b) => b,
             None => fs::read(&manifest).unwrap_or_default(),
         };
+        let canonical = dir
+            .join(".local/minecraft")
+            .join(&version)
+            .join("manifest.json");
         let bytes = if sources::manifest_matches_pin(&pins, &bytes) {
+            if !sources::manifest_matches_pin(&pins, &fs::read(&canonical).unwrap_or_default()) {
+                let _ = sources::write_file(&canonical, &bytes);
+            }
             bytes
         } else {
             // Self-heal by downloading the pinned manifest once from Mojang.
             log(format!("Refreshing {version} version manifest from Mojang"));
             let fetch = |url: &str| crate::downloads::get_bytes(url);
             let healed = sources::fetch_manifest(&pins, &manifest, &fetch, log)?;
-            let canonical = dir
-                .join(".local/minecraft")
-                .join(&version)
-                .join("manifest.json");
             let _ = sources::write_file(&canonical, &healed);
             healed
         };
@@ -3200,8 +3213,9 @@ fn preparer(
     }
 
     if let Some(binary) = binary {
-        if prepare::sources_sha256(&dir.join(PREPARER_CRATE)).as_deref()
-            == Some(prepare::SOURCES_SHA256)
+        if !dir.join(PREPARER_CRATE).exists()
+            || prepare::sources_sha256(&dir.join(PREPARER_CRATE)).as_deref()
+                == Some(prepare::SOURCES_SHA256)
         {
             let mut cmd = prepare_job::linked(&dir, &minecraft)?;
             cmd.arg(java_home);
@@ -4635,12 +4649,42 @@ pub fn releases_and_updates(
             launcher: None,
         });
     }
-    releases_and_updates_with(
+    let mut deferred_catalog: Option<Result<ReleaseCatalog, String>> = None;
+    let dist_result = releases_and_updates_with(
         || release_list_with(fresh),
         installed,
         launcher_releases_in,
-        on_releases,
-    )
+        |res| {
+            deferred_catalog = Some(res);
+        },
+    );
+    if let Ok(mut updates) = dist_result {
+        if updates.launcher.is_none() && std::env::var_os(crate::dist::DIST_VAR).is_none() {
+            if let Ok(gh) = github_launcher_releases() {
+                updates.launcher = launcher_update(&gh);
+            }
+        }
+        if let Some(res) = deferred_catalog {
+            on_releases(res);
+        }
+        return Ok(updates);
+    }
+    if std::env::var_os(crate::dist::DIST_VAR).is_none() {
+        if let Ok(gh) = github_launcher_releases() {
+            on_releases(Ok(ReleaseCatalog {
+                builds: Vec::new(),
+                source: ReleaseSource::Network,
+            }));
+            return Ok(Updates {
+                horizon: None,
+                launcher: launcher_update(&gh),
+            });
+        }
+    }
+    if let Some(res) = deferred_catalog {
+        on_releases(res);
+    }
+    dist_result
 }
 
 /// Evaluates available game and launcher updates directly from a parsed releases list.
@@ -5264,7 +5308,7 @@ const STAGE_GRACE: std::time::Duration = std::time::Duration::from_secs(60 * 60)
 const HANDED_OVER: &str = "handed-over";
 const UNPACKED: &str = "unpacked";
 /// The archive's name in a stage says how to open it, in the installer too.
-static ARCHIVE_ENDINGS: [&str; 3] = [".tar.gz", ".AppImage", ".zip"];
+static ARCHIVE_ENDINGS: [&str; 4] = [".tar.gz", ".tar.zst", ".AppImage", ".zip"];
 
 fn archive_name(url: &str) -> String {
     let ending = ARCHIVE_ENDINGS
@@ -5519,8 +5563,17 @@ pub fn stage_update(
         return Ok(None);
     }
     let asset = launcher_asset().unwrap_or_default();
-    let (pinned, proof) =
-        launcher_pinned(&crate::dist::snapshot()?, &release.tag, &own_tag(), asset)?;
+    let (pinned, proof) = match crate::dist::snapshot()
+        .and_then(|s| launcher_pinned(&s, &release.tag, &own_tag(), asset))
+    {
+        Ok(found) => found,
+        Err(err) => {
+            if std::env::var_os(crate::dist::DIST_VAR).is_some() {
+                return Err(err);
+            }
+            github_launcher_pinned(&release.tag, &own_tag())?
+        }
+    };
     let work = update_work_dir();
     remove_abandoned_stages(&work, std::time::SystemTime::now(), process_alive);
     PendingUpdate::prepare(&work, |stage| {
@@ -5585,6 +5638,138 @@ fn offered_launcher<'a>(
     }
     let entry = snapshot.releases()?.tag(tag).ok_or_else(not_offered)?;
     Ok((entry, entry.file(asset).ok_or_else(not_offered)?))
+}
+
+pub(crate) fn github_launcher_asset() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "x86_64") => Some("horizon-offline-windows-x64.zip"),
+        ("linux", "x86_64") => Some("horizon-offline-linux-x64.tar.zst"),
+        _ => None,
+    }
+}
+
+fn parse_github_releases_json(raw: &[u8], asset_name: Option<&str>) -> Result<Vec<Release>, String> {
+    let entries: Vec<serde_json::Value> =
+        serde_json::from_slice(raw).map_err(|e| format!("Invalid GitHub releases JSON: {e}"))?;
+    let mut out = Vec::new();
+    for entry in entries {
+        if entry["draft"].as_bool().unwrap_or(false) {
+            continue;
+        }
+        let Some(tag) = entry["tag_name"].as_str() else {
+            continue;
+        };
+        if !is_launcher_tag(tag) {
+            continue;
+        }
+        let asset = asset_name.and_then(|wanted| {
+            entry["assets"].as_array().and_then(|assets| {
+                assets.iter().find_map(|a| {
+                    let name = a["name"].as_str()?;
+                    if name == wanted {
+                        Some((name.to_owned(), a["size"].as_u64().unwrap_or(0)))
+                    } else {
+                        None
+                    }
+                })
+            })
+        });
+        let published = entry["published_at"].as_str().unwrap_or("");
+        let (date, time) = published
+            .split_once('T')
+            .map(|(d, t)| (d.to_owned(), t.get(..5).unwrap_or("").to_owned()))
+            .unwrap_or_default();
+        out.push(Release {
+            tag: tag.to_owned(),
+            name: entry["name"].as_str().unwrap_or(tag).to_owned(),
+            body: sanitize_release_notes(entry["body"].as_str().unwrap_or("")),
+            date,
+            time,
+            asset,
+            withdrawn: false,
+            prerelease: false,
+            nightly: None,
+            minecraft: None,
+        });
+    }
+    out.sort_by(|a, b| compare_launcher_versions(&b.tag, &a.tag));
+    Ok(out)
+}
+
+pub(crate) fn github_launcher_releases() -> Result<Vec<Release>, String> {
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=20");
+    let raw = get_bytes(&url)?;
+    parse_github_releases_json(&raw, github_launcher_asset())
+}
+
+fn verify_github_sums(tag: &str, asset: &str, sums: &[u8], sig_text: &str) -> Result<String, String> {
+    let entries = horizon_release_sign::verify(
+        tag,
+        sums,
+        sig_text,
+        &horizon_release_sign::trusted_keys_for(REPO),
+    )?;
+    entries
+        .into_iter()
+        .find_map(|(name, sha)| (name == asset).then_some(sha))
+        .ok_or_else(|| format!("{tag}'s {} does not list {asset}.", horizon_release_sign::SUMS))
+}
+
+fn github_launcher_pinned(tag: &str, own: &str) -> Result<(Pinned, [Vec<u8>; 2]), String> {
+    if launcher_version(tag).is_none() || compare_launcher_versions(tag, own).is_le() {
+        return Err(format!("{tag} is not a newer launcher release."));
+    }
+    let asset = github_launcher_asset()
+        .ok_or_else(|| "No offline launcher archive is published for this platform.".to_owned())?;
+    let bases = crate::dist::built_in_bases()?;
+    let names = [horizon_release_sign::SUMS, horizon_release_sign::SIGNATURE];
+    let mut verified_sha = None;
+    let proof = crate::dist::small_set_from(&bases, tag, &names, crate::dist::MAX_SUMS, |files| {
+        let [sums, signature] = [&files[0], &files[1]].map(|f| f.clone().unwrap_or_default());
+        let text = String::from_utf8_lossy(&signature);
+        verified_sha = Some(verify_github_sums(tag, asset, &sums, &text)?);
+        Ok([sums, signature])
+    })?
+    .ok_or_else(|| format!("{tag} is on none of Horizon's download hosts."))?;
+    let sha256 = verified_sha.ok_or_else(|| format!("{tag} is missing {asset} checksum."))?;
+    Ok((
+        Pinned {
+            bases,
+            tag: tag.to_owned(),
+            name: asset.to_owned(),
+            sha256,
+            size: None,
+        },
+        proof,
+    ))
+}
+
+pub(crate) fn offered_github_stage(
+    work: &Path,
+    staged: &Staged,
+    own: &str,
+) -> Result<Staged, String> {
+    let _stage = stage_folder(work, &staged.payload).ok_or_else(|| {
+        format!(
+            "{} is not a launcher update this launcher downloaded.",
+            staged.payload.display()
+        )
+    })?;
+    if launcher_version(&staged.tag).is_none() || compare_launcher_versions(&staged.tag, own).is_le()
+    {
+        return Err(format!("{} is not a newer launcher release.", staged.tag));
+    }
+    let asset = github_launcher_asset()
+        .ok_or_else(|| "No offline launcher archive is published for this platform.".to_owned())?;
+    let read = |name| fs::read(_stage.join(name)).map_err(|e| e.to_string());
+    let signature = read(horizon_release_sign::SIGNATURE)?;
+    let sums = read(horizon_release_sign::SUMS)?;
+    let sig_text = String::from_utf8_lossy(&signature);
+    let sha256 = verify_github_sums(&staged.tag, asset, &sums, &sig_text)?;
+    Ok(Staged {
+        sha256,
+        ..staged.clone()
+    })
 }
 
 /// `staged` as the handoff's own snapshot still offers it to the launcher `own`: the stage's
@@ -7850,6 +8035,23 @@ pub fn {f}("
         ]);
         let updates = updates_from_releases(&listed(&upstream_only));
         assert!(updates.launcher.is_none());
+    }
+
+    #[test]
+    fn github_releases_json_parses_prerelease_v_tags_and_ignores_drafts() {
+        let asset = "horizon-offline-windows-x64.zip";
+        let raw = serde_json::json!([
+            {"tag_name": "v1.0.1", "draft": false, "prerelease": true, "assets": [{"name": asset, "size": 100}]},
+            {"tag_name": "v1.0.3", "draft": true, "prerelease": true, "assets": [{"name": asset, "size": 100}]},
+            {"tag_name": "v1.0.2", "draft": false, "prerelease": true, "published_at": "2026-12-28T22:00:00Z", "assets": [{"name": asset, "size": 200}]},
+            {"tag_name": "offline-v0.2.2", "draft": false, "prerelease": true, "assets": [{"name": asset, "size": 100}]},
+            {"tag_name": "resources-v2", "draft": false, "prerelease": true, "assets": []},
+        ])
+        .to_string();
+        let parsed = parse_github_releases_json(raw.as_bytes(), Some(asset)).unwrap();
+        let tags: Vec<&str> = parsed.iter().map(|r| r.tag.as_str()).collect();
+        assert_eq!(tags, vec!["v1.0.2", "v1.0.1"]);
+        assert_eq!(launcher_update_from(&parsed, "v1.0.1").map(|r| r.tag), Some("v1.0.2".into()));
     }
 
     /// Rolling a release back (`gh release edit <tag> --draft`, docs/release-flow.md) makes the

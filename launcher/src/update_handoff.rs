@@ -549,8 +549,16 @@ fn install(staged: &Staged) -> Result<(), String> {
     let target = backend::update_target();
     let installed = backend::installed_launcher_version(&target);
     let Some(staged) = still_wanted(installed.as_deref(), staged, || {
-        let snapshot = crate::dist::snapshot()?;
-        backend::offered_stage(&snapshot, &work, staged, &backend::own_tag())
+        let dist_err = match crate::dist::snapshot().and_then(|snapshot| {
+            backend::offered_stage(&snapshot, &work, staged, &backend::own_tag())
+        }) {
+            Ok(ok) => return Ok(ok),
+            Err(err) => err,
+        };
+        if std::env::var_os(crate::dist::DIST_VAR).is_some() {
+            return Err(format!("{} was not installed: {dist_err}", staged.tag));
+        }
+        backend::offered_github_stage(&work, staged, &backend::own_tag())
             .map_err(|why| format!("{} was not installed: {why}", staged.tag))
     })?
     else {
