@@ -9,8 +9,6 @@
 <p align="center">
   <a href="https://github.com/brdshado/Helium-Launcher/releases"><b>Download Releases</b></a> ·
   <a href="https://github.com/brdshado/Helium-Launcher/releases/latest"><b>All Tags</b></a> ·
-  <a href="#partner-server"><b>Partner Server</b></a> ·
-  <a href="https://discord.gg/bharatmc"><b>Discord</b></a> ·
   <a href="LICENSE"><b>License (LGPL-3.0-or-later)</b></a>
 </p>
 
@@ -28,13 +26,6 @@
 
 <p align="center">
   <sub>*<a href="benchmarks/perf/windows-9800x3d-5080-2026-10-29.md">October 2026 benchmark</a> of Horizon v0.2.97 against Java Edition 26.3 with Sodium, Lithium, FerriteCore and ImmediatelyFast on a Ryzen 7 9800X3D with an RTX 5080.</sub>
-</p>
-
-<h2 align="center" id="partner-server">Partner Server</h2>
-
-<p align="center">
-  Featured partner server: <b>BharatMC</b> at <code>play.bharatmc.net</code>.<br>
-  Helium Launcher is an independent fork; BharatMC is a partner server.
 </p>
 
 <h2 align="center">What you get</h2>
