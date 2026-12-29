@@ -1366,9 +1366,7 @@ fn unpack(archive: &Path, url: &str, to: &Path) -> Result<(), String> {
         #[cfg(feature = "bundle")]
         {
             let dec = zstd::stream::Decoder::new(file).map_err(|e| e.to_string())?;
-            tar::Archive::new(dec)
-                .unpack(to)
-                .map_err(|e| e.to_string())
+            tar::Archive::new(dec).unpack(to).map_err(|e| e.to_string())
         }
         #[cfg(not(feature = "bundle"))]
         unreachable!()
@@ -5648,7 +5646,10 @@ pub(crate) fn github_launcher_asset() -> Option<&'static str> {
     }
 }
 
-fn parse_github_releases_json(raw: &[u8], asset_name: Option<&str>) -> Result<Vec<Release>, String> {
+fn parse_github_releases_json(
+    raw: &[u8],
+    asset_name: Option<&str>,
+) -> Result<Vec<Release>, String> {
     let entries: Vec<serde_json::Value> =
         serde_json::from_slice(raw).map_err(|e| format!("Invalid GitHub releases JSON: {e}"))?;
     let mut out = Vec::new();
