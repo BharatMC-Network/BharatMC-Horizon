@@ -147,14 +147,10 @@ fn an_invalid_dist_override_is_refused_never_replaced_by_the_default() {
     let bases_from = |value: Option<&str>| super::bases_from(value.map(OsStr::new));
     assert_eq!(
         bases_from(None).unwrap(),
-        if cfg!(feature = "offline") {
-            horizon_addresses::DIST_BASES
-                .iter()
-                .map(|b| (*b).to_owned())
-                .collect::<Vec<_>>()
-        } else {
-            ["https://bharatmc.net/{tag}/{file}"]
-        }
+        horizon_addresses::DIST_BASES
+            .iter()
+            .map(|b| (*b).to_owned())
+            .collect::<Vec<_>>()
     );
     assert_eq!(
         bases_from(Some(
