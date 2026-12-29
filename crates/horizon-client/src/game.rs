@@ -11590,8 +11590,7 @@ impl Game<'_> {
                             self.hud_editor_release()
                         }
                         Screen::HeliumMods if pressed && button == MouseButton::Left => {
-                            self.helium_mods_click();
-                            Ok(())
+                            self.helium_mods_click()
                         }
                         Screen::ConfirmLink if pressed && button == MouseButton::Left => {
                             self.confirm_link_click()

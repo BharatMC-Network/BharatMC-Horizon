@@ -1296,7 +1296,7 @@ impl Launcher {
                     .rounded(px(radius::CONTROL))
                     .bg(white(0.08))
                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        window.focus(&self.offline_rename_focus, cx);
+                        window.focus(&this.offline_rename_focus, cx);
                         cx.notify();
                     }))
                     .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {

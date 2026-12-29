@@ -1055,11 +1055,6 @@ impl Game<'_> {
             .into_iter()
             .find(|d| ui::hovered(cursor, d.0, d.1, 200.0, 20.0))
             .map(|d| d.3);
-        if ui::hovered(cursor, 8.0, h - 26.0, 146.0, 18.0) {
-            self.audio.play_button_click();
-            self.open_helium_mods();
-            return Ok(());
-        }
         if let Some(id) = hit {
             self.death_focus = Some(id);
         }
