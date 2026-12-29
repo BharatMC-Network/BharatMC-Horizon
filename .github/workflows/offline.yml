@@ -208,7 +208,7 @@ jobs:
             Write-Error "horizon-launcher.exe --version printed nothing"
             exit 1
           }
-          if ($ver -notmatch "1\.0\.2") {
+          if ($ver -notmatch "1\.0\.3") {
             Write-Error "Expected version 1.0.3 in '$ver'"
             exit 1
           }
