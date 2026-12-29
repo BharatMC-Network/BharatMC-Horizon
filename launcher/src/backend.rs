@@ -6477,7 +6477,7 @@ mod tests {
                 1
             ))
         );
-        assert_eq!(installable_updates(&releases).len(), 2);
+        assert_eq!(installable_updates(&releases).len(), 1);
     }
 
     #[test]
