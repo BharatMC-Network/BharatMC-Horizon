@@ -122,7 +122,7 @@ fn run_launcher() {
         let active = accounts.active_player();
         let has_offline = matches!(active, Some(horizon_launcher::account::Player::Offline(_)));
         let owner = if has_offline { Some(true) } else { Some(false) };
-        let press = play_press(true, owner, false);
+        let press = play_press(has_offline, owner, false);
         let cta = crate::glass_home::home_cta_state(active.as_ref(), press, owner);
         let topbar_widget = crate::frame::topbar_account_widget(active);
         let header_has_sign_in = matches!(

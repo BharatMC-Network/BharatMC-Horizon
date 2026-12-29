@@ -834,12 +834,18 @@ impl Launcher {
                         cx.notify();
                     })),
                     (None, PlayPress::Play) => {
-                        main.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        main.on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                             if this.native_state_pending(cx) {
                                 return;
                             }
                             this.picker.open = false;
-                            this.play();
+                            if this.accounts.active_player().is_none() && owner == Some(false) {
+                                this.account_menu = true;
+                                this.start_offline_add();
+                                window.focus(&this.offline_rename_focus, cx);
+                            } else {
+                                this.play();
+                            }
                             cx.notify();
                         }))
                     }
@@ -1999,7 +2005,7 @@ pub(crate) fn home_cta_state(
 ) -> &'static str {
     let has_offline = matches!(active, Some(horizon_launcher::account::Player::Offline(_)));
     let label = play_label_for_player(press, owner, has_offline);
-    if active.is_none() && label == "Sign in to play" {
+    if active.is_none() && (label == "Sign in to play" || owner == Some(false)) {
         "Add username to play"
     } else {
         label
