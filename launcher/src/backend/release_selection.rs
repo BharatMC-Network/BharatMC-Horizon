@@ -86,11 +86,13 @@ pub(super) fn by_name(
 }
 
 pub(super) fn by_tag<'a>(releases: &'a [Release], tag: &str) -> Option<&'a Release> {
-    // `nightly` names the newest Nightly the list offers that this computer can install.
+    // `nightly` names the newest Nightly (or Helium build) the list offers that this computer can install.
     if tag == horizon_release_sign::NIGHTLY {
-        return releases
-            .iter()
-            .find(|r| r.asset.is_some() && Channel::of(&r.tag) == Some(Channel::Nightly));
+        return releases.iter().find(|r| {
+            r.asset.is_some()
+                && (Channel::of(&r.tag) == Some(Channel::Nightly)
+                    || crate::nightly::is_helium_game_tag(&r.tag))
+        });
     }
     releases
         .iter()

@@ -784,6 +784,12 @@ impl ReleaseCatalog {
 }
 
 pub fn release_catalog() -> Result<ReleaseCatalog, String> {
+    if std::env::var_os(crate::dist::DIST_VAR).is_none() {
+        return github_game_releases().map(|builds| ReleaseCatalog {
+            builds,
+            source: ReleaseSource::Network,
+        });
+    }
     let gh = github_game_releases().unwrap_or_default();
     match release_list_with(false) {
         Ok((snapshot, source)) => Ok(ReleaseCatalog {
@@ -800,6 +806,9 @@ pub fn release_catalog() -> Result<ReleaseCatalog, String> {
 
 /// The game's builds as the bases list them now, never only the record.
 pub fn releases_from_network() -> Result<Vec<Release>, String> {
+    if std::env::var_os(crate::dist::DIST_VAR).is_none() {
+        return github_game_releases_with(true);
+    }
     let gh = github_game_releases().unwrap_or_default();
     match release_list_with(true) {
         Ok((snapshot, source)) => {
@@ -1086,6 +1095,9 @@ fn min_launcher_in(value: Option<&serde_json::Value>) -> Option<String> {
 
 /// The links the releases list carries, or the built-in ones without a list.
 pub fn links() -> Links {
+    if std::env::var_os(crate::dist::DIST_VAR).is_none() {
+        return Links::default();
+    }
     release_list()
         .ok()
         .and_then(|snapshot| snapshot.releases().ok().map(|r| r.links.clone()))
@@ -4744,10 +4756,12 @@ fn compare_catalog_versions(a: &str, b: &str, releases: &[Release]) -> std::cmp:
 /// is newer. Keep the full catalog here so an unavailable same-day build still orders updates.
 pub fn horizon_update(releases: &[Release], installed: &[String]) -> Option<Release> {
     let newest = latest_installable_update(releases)?;
+    let helium_game = crate::nightly::is_helium_game_tag(&newest.tag);
     let newer = !installed.contains(&newest.tag)
-        && installed
-            .iter()
-            .all(|t| compare_catalog_versions(&newest.tag, t, releases).is_ge());
+        && installed.iter().all(|t| {
+            (helium_game && crate::nightly::date_of(t).is_some())
+                || compare_catalog_versions(&newest.tag, t, releases).is_ge()
+        });
     newer.then(|| newest.clone())
 }
 
@@ -4779,6 +4793,24 @@ pub fn releases_and_updates(
             launcher: None,
         });
     }
+    if std::env::var_os(crate::dist::DIST_VAR).is_none() {
+        let installed_versions = installed();
+        let game_res = github_game_releases_with(fresh);
+        let launcher_res = github_launcher_releases_with(fresh);
+        on_releases(game_res.clone().map(|builds| ReleaseCatalog {
+            builds,
+            source: ReleaseSource::Network,
+        }));
+        if let (Err(ge), Err(_)) = (&game_res, &launcher_res) {
+            return Err(ge.clone());
+        }
+        return Ok(Updates {
+            horizon: game_res
+                .ok()
+                .and_then(|g| horizon_update(&g, &installed_versions)),
+            launcher: launcher_res.ok().and_then(|l| launcher_update(&l)),
+        });
+    }
     let mut deferred_catalog: Option<Result<ReleaseCatalog, String>> = None;
     let dist_result = releases_and_updates_with(
         || release_list_with(fresh),
@@ -4798,18 +4830,6 @@ pub fn releases_and_updates(
             on_releases(res);
         }
         return Ok(updates);
-    }
-    if std::env::var_os(crate::dist::DIST_VAR).is_none() {
-        if let Ok(gh) = github_launcher_releases() {
-            on_releases(Ok(ReleaseCatalog {
-                builds: Vec::new(),
-                source: ReleaseSource::Network,
-            }));
-            return Ok(Updates {
-                horizon: None,
-                launcher: launcher_update(&gh),
-            });
-        }
     }
     if let Some(res) = deferred_catalog {
         on_releases(res);
@@ -5862,19 +5882,45 @@ fn parse_github_releases_with(
     Ok(out)
 }
 
-pub(crate) fn github_launcher_releases() -> Result<Vec<Release>, String> {
+fn github_releases_json(fresh: bool) -> Result<Vec<u8>, String> {
+    static CACHE: Mutex<Option<(std::time::Instant, Vec<u8>)>> = Mutex::new(None);
+    if !fresh {
+        let cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, raw)) = cache.as_ref() {
+            if at.elapsed() < FRESH {
+                return Ok(raw.clone());
+            }
+        }
+    }
     let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=20");
     let raw = get_bytes(&url)?;
+    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some((std::time::Instant::now(), raw.clone()));
+    Ok(raw)
+}
+
+pub(crate) fn github_launcher_releases() -> Result<Vec<Release>, String> {
+    github_launcher_releases_with(false)
+}
+
+pub(crate) fn github_launcher_releases_with(fresh: bool) -> Result<Vec<Release>, String> {
+    if cfg!(test) {
+        return Ok(Vec::new());
+    }
+    let raw = github_releases_json(fresh)?;
     parse_github_releases_json(&raw, github_launcher_asset())
 }
 
 pub(crate) fn github_game_releases() -> Result<Vec<Release>, String> {
+    github_game_releases_with(false)
+}
+
+pub(crate) fn github_game_releases_with(fresh: bool) -> Result<Vec<Release>, String> {
     if cfg!(test) {
         return Ok(Vec::new());
     }
     let (asset, fallback) = current_game_assets();
-    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=10");
-    let raw = get_bytes(&url)?;
+    let raw = github_releases_json(fresh)?;
     parse_github_game_releases_json(&raw, asset, fallback)
 }
 
@@ -11716,6 +11762,11 @@ pub fn {f}("
         assert_eq!(gh[0].tag, "v1.0.17");
         assert_eq!(gh[0].minecraft.as_deref(), Some("26.4.1"));
         assert!(!gh[0].prerelease);
+        assert_eq!(
+            horizon_update(&gh, &["nightly-2026-12-29-fbf1ec3".into()])
+                .map(|release| release.tag),
+            Some("v1.0.17".into())
+        );
     }
 }
 

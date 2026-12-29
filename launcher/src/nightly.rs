@@ -358,12 +358,20 @@ pub(crate) fn legacy_stable_latest(installed: &[String], selected: Option<&str>)
         .or_else(|| newest(installed, |tag| date_of(tag).is_some()))
 }
 
+/// Whether `tag` is one of Helium's self-hosted semver game releases (`v1.0.0+`).
+pub fn is_helium_game_tag(tag: &str) -> bool {
+    backend::is_semver_v_tag(tag) && !tag.starts_with("v0.")
+}
+
 /// The installed build a Horizon instance on Latest plays for its channel.
 pub fn latest_for(
     channel: Channel,
     installed: &[String],
     selected: Option<&str>,
 ) -> Option<String> {
+    if let Some(helium) = newest(installed, is_helium_game_tag) {
+        return Some(helium);
+    }
     match channel {
         Channel::Nightly => newest(installed, |tag| date_of(tag).is_some()).or_else(|| {
             installed
@@ -733,6 +741,19 @@ mod tests {
             Some("v0.2.97")
         );
         assert_eq!(latest(&[], Some(old)), None);
+    }
+
+    #[test]
+    fn latest_prefers_helium_semver_build_over_cached_upstream_nightly() {
+        let installed = ["nightly-2026-12-29-fbf1ec3", "v1.0.18"].map(String::from);
+        assert_eq!(
+            latest_for(Channel::Nightly, &installed, Some(installed[0].as_str())).as_deref(),
+            Some("v1.0.18")
+        );
+        assert_eq!(
+            latest_for(Channel::Stable, &installed, Some(installed[0].as_str())).as_deref(),
+            Some("v1.0.18")
+        );
     }
 
     #[test]

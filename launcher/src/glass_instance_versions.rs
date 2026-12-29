@@ -364,7 +364,10 @@ impl Launcher {
         };
         let is_current_mc = matches!(selected_mc, SelectedMinecraft::Current);
         let is_earlier_mc = matches!(selected_mc, SelectedMinecraft::Earlier { .. });
-        let nightly = |tag: &String| horizon_launcher::nightly::date_of(tag).is_some();
+        let nightly = |tag: &String| {
+            horizon_launcher::nightly::date_of(tag).is_some()
+                || horizon_launcher::nightly::is_helium_game_tag(tag)
+        };
         let current = groups.as_ref().map(|g| g.current.minecraft.clone());
         let show_outdated = self.settings.show_outdated_versions;
         // This version's builds: an earlier one's own (eligible on this platform, plus any
@@ -388,8 +391,10 @@ impl Launcher {
             }
             SelectedMinecraft::LegacyUnknown => Vec::new(),
             SelectedMinecraft::Current => match channel {
-                Channel::Stable => stable.iter().map(|b| b.tag.clone()).collect::<Vec<_>>(),
-                Channel::Nightly => all
+                Channel::Stable if !stable.is_empty() => {
+                    stable.iter().map(|b| b.tag.clone()).collect::<Vec<_>>()
+                }
+                Channel::Stable | Channel::Nightly => all
                     .iter()
                     .filter(|t| nightly(t))
                     .cloned()
