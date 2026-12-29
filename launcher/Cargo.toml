@@ -1,6 +1,6 @@
 [package]
 name = "horizon-launcher"
-version = "1.0.13"
+version = "1.0.14"
 edition = "2021"
 authors = ["brdShado"]
 license = "LGPL-3.0-or-later"

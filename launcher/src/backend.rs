@@ -3985,6 +3985,29 @@ fn strip_launcher_render_env(cmd: &mut Command) {
     }
 }
 
+/// Seeds `graphicsPreset:full_performance` in `home/options.txt` if no preset is configured yet,
+/// so low-spec machines start in the Fastest graphics preset without overwriting a user choice.
+fn ensure_low_spec_options(home: &Path) {
+    let path = home.join("options.txt");
+    let text = match crate::instances::read_text_capped(&path, crate::instances::MAX_TEXT_FILE) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(_) => return,
+    };
+    if text
+        .lines()
+        .any(|line| line.split_once(':').is_some_and(|(k, _)| k.trim() == "graphicsPreset"))
+    {
+        return;
+    }
+    let mut updated = text;
+    if !updated.is_empty() && !updated.ends_with('\n') {
+        updated.push('\n');
+    }
+    updated.push_str("graphicsPreset:full_performance\n");
+    let _ = fs::write(&path, updated);
+}
+
 pub fn client_command(tag: &str) -> Command {
     client_command_in(tag, game_home())
 }
@@ -3999,13 +4022,18 @@ pub fn client_command_in(tag: &str, home: PathBuf) -> Command {
     }
     crate::run_leases::mark(&mut cmd, &version_dir(tag));
     strip_launcher_render_env(&mut cmd);
-    crate::telemetry::ping_only_if_allowed(&mut cmd, !Settings::load().ping_off);
+    let settings = Settings::load();
+    crate::telemetry::ping_only_if_allowed(&mut cmd, !settings.ping_off);
     cmd.current_dir(&home)
         .env("HORIZON_HOME", &home)
         .env_remove("HORIZON_ACCOUNT_SESSIONS")
         .env_remove("HORIZON_LAUNCHER_EXE")
         .arg("--resources")
         .arg(resources(tag));
+    if settings.low_spec() {
+        ensure_low_spec_options(&home);
+        cmd.arg("--low-spec");
+    }
     let accounts = account::Accounts::load();
     match accounts.active_player() {
         Some(account::Player::Microsoft(_)) => {}
@@ -8170,13 +8198,18 @@ pub fn {f}("
 
     #[test]
     fn the_window_stays_while_playing_unless_picked() {
-        assert_eq!(Settings::parse("{}").while_playing, WhilePlaying::Stay);
+        let expected_default = if cfg!(windows) {
+            WhilePlaying::Minimize
+        } else {
+            WhilePlaying::Stay
+        };
+        assert_eq!(Settings::parse("{}").while_playing, expected_default);
         let hide = Settings::parse(r#"{"while_playing": "hide", "game_args": "--x"}"#);
         assert_eq!(hide.while_playing, WhilePlaying::Hide);
         let future = Settings::parse(r#"{"while_playing": "fade", "game_args": "--x"}"#);
         assert_eq!(
             (future.while_playing, future.game_args.as_str()),
-            (WhilePlaying::Stay, "--x")
+            (expected_default, "--x")
         );
         assert_eq!(
             WhilePlaying::parse("Minimise"),
@@ -8190,6 +8223,23 @@ pub fn {f}("
         }
         let here = WhilePlaying::Hide.here();
         assert_eq!(here == WhilePlaying::Hide, cfg!(target_os = "macos"));
+    }
+
+    #[test]
+    fn low_spec_seeds_fastest_preset_only_when_unset() {
+        let dir = tempfile::tempdir().unwrap();
+        ensure_low_spec_options(dir.path());
+        let first = fs::read_to_string(dir.path().join("options.txt")).unwrap();
+        assert!(first.contains("graphicsPreset:full_performance\n"));
+
+        fs::write(
+            dir.path().join("options.txt"),
+            "fov:90\ngraphicsPreset:balanced\n",
+        )
+        .unwrap();
+        ensure_low_spec_options(dir.path());
+        let kept = fs::read_to_string(dir.path().join("options.txt")).unwrap();
+        assert_eq!(kept, "fov:90\ngraphicsPreset:balanced\n");
     }
 
     #[test]

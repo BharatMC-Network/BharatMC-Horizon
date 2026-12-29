@@ -18,9 +18,10 @@ pub enum Appearance {
 #[serde(rename_all = "lowercase")]
 pub enum WhilePlaying {
     /// The window stays where it is.
-    #[default]
+    #[cfg_attr(not(windows), default)]
     Stay,
     /// The window goes to the Dock or the taskbar, and comes back when the game closes.
+    #[cfg_attr(windows, default)]
     Minimize,
     /// The launcher hides (macOS only: elsewhere it minimises), and comes back when the game
     /// closes.
@@ -163,6 +164,10 @@ pub struct Settings {
     /// following the mouse less often and resizes baked in the background). Unset is off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub performance: Option<bool>,
+    /// Low-spec launch mode: minimizes the launcher, caps the game's texture budget, and seeds
+    /// the Fastest graphics preset on first launch. Unset is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low_spec: Option<bool>,
     /// Home's background: a picture the player picked, kept in the data folder under this name
     /// (`themes::keep_background`). Unset shows Horizon's landscape.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -696,7 +701,11 @@ impl Settings {
     }
     /// Whether the cheaper scene is on ([`performance`](Self::performance)).
     pub fn performance(&self) -> bool {
-        self.performance.unwrap_or(false)
+        self.performance.unwrap_or(false) || self.low_spec()
+    }
+    /// Whether low-spec launch optimizations are on ([`low_spec`](Self::low_spec)).
+    pub fn low_spec(&self) -> bool {
+        self.low_spec.unwrap_or(false)
     }
     /// Registry mods update by themselves ([`Settings::mods_auto_update`]): on unless turned off.
     pub fn auto_updates_mods(&self) -> bool {

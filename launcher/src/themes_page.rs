@@ -586,6 +586,37 @@ impl Launcher {
         )
     }
 
+    /// Low-spec launch mode: minimizes the launcher, caps the game's texture budget, and seeds
+    /// the Fastest graphics preset on first launch.
+    pub(super) fn low_spec_row(&mut self, cx: &mut Context<Self>) -> Div {
+        let t = self.theme;
+        let on = self.settings.low_spec();
+        ui::setting_row(
+            tr("Low-spec mode"),
+            Some(
+                div()
+                    .child(tr(
+                        "Minimize the launcher while playing, lower texture memory budget, and use Fastest graphics preset on launch.",
+                    ))
+                    .into_any_element(),
+            ),
+            Some(
+                crate::switch("low_spec", on, &t)
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        let next = !this.settings.low_spec();
+                        this.settings.low_spec = Some(next);
+                        if next && this.settings.while_playing == backend::WhilePlaying::Stay {
+                            this.settings.while_playing = backend::WhilePlaying::Minimize;
+                        }
+                        this.restyle = true;
+                        this.save_settings();
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            ),
+        )
+    }
+
     /// The value under the pointer, in whole steps, as the look; saved when the drag ends.
     fn pick_look(&mut self, knob: LookKnob, at: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(area) = self.look_sliders.areas[knob as usize].get() else {

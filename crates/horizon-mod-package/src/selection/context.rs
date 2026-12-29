@@ -228,7 +228,8 @@ impl LaunchArguments {
                 | "--no-server-thread"
                 | "--pregen"
                 | "--no-experimental-warning"
-                | "--warm-cache" => {
+                | "--warm-cache"
+                | "--low-spec" => {
                     rest.push(Argument::Switch(arg));
                 }
                 _ => {

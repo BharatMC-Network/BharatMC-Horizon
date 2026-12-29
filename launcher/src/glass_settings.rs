@@ -687,6 +687,7 @@ impl Launcher {
             .child(self.look_slider_row(themes_page::LookKnob::Glass, cx))
             .child(self.look_slider_row(themes_page::LookKnob::Blur, cx))
             .child(self.performance_row(cx))
+            .child(self.low_spec_row(cx))
             .child(self.motion_row(cx))
             .children(self.effects_rows(cx))
             .child(self.home_background_row(cx))

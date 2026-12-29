@@ -13472,6 +13472,21 @@ pub(crate) fn run_with(
     horizon_client::lan::recipe_snapshot::set_cache_dir(cache_dir.clone());
     horizon_client::hud::decode_cache::set_cache_dir(&cache_dir);
     Behaviours::set_cache_dir(cache_dir);
+    if options.low_spec {
+        early_settings.horizon.battery = true;
+        if early_settings.horizon.texture_budget_mib == 0
+            || early_settings.horizon.texture_budget_mib > 64
+        {
+            early_settings.horizon.texture_budget_mib = 64;
+        }
+        if early_settings.horizon.pbr_budget_mib == 0 || early_settings.horizon.pbr_budget_mib > 16
+        {
+            early_settings.horizon.pbr_budget_mib = 16;
+        }
+        if early_settings.horizon.chunk_updates == 0 || early_settings.horizon.chunk_updates > 4 {
+            early_settings.horizon.chunk_updates = 4;
+        }
+    }
     if !synchronous_startup(&options) {
         return run_loading(options, early_settings, vanilla_root, None, started);
     }
