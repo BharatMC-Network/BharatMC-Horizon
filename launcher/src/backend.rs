@@ -11763,8 +11763,7 @@ pub fn {f}("
         assert_eq!(gh[0].minecraft.as_deref(), Some("26.4.1"));
         assert!(!gh[0].prerelease);
         assert_eq!(
-            horizon_update(&gh, &["nightly-2026-12-29-fbf1ec3".into()])
-                .map(|release| release.tag),
+            horizon_update(&gh, &["nightly-2026-12-29-fbf1ec3".into()]).map(|release| release.tag),
             Some("v1.0.17".into())
         );
     }
