@@ -5794,7 +5794,9 @@ fn github_launcher_pinned(tag: &str, own: &str) -> Result<(Pinned, [Vec<u8>; 2])
     }
     let asset = github_launcher_asset()
         .ok_or_else(|| "No offline launcher archive is published for this platform.".to_owned())?;
-    let bases = crate::dist::built_in_bases()?;
+    let bases = vec![format!(
+        "https://github.com/{REPO}/releases/download/{{tag}}/{{file}}"
+    )];
     let names = [horizon_release_sign::SUMS, horizon_release_sign::SIGNATURE];
     let (sha256, proof) =
         crate::dist::small_set_from(&bases, tag, &names, crate::dist::MAX_SUMS, |files| {

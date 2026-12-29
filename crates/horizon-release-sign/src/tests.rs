@@ -23,23 +23,23 @@ fn repository_trust_is_isolated_and_unknown_repositories_fail_closed() {
         )
         .is_err()
     );
-    // Built-in trust refuses upstream-signed releases regardless of repo string.
+    // Built-in launcher trust refuses upstream-signed releases.
     assert!(
         verify(
             tag,
             sums.as_bytes(),
             &upstream.sign(tag, sums.as_bytes()),
-            &trusted_keys_for("horizon-rust/horizon")
+            &trusted_keys_for("brdshado/Helium-Launcher")
         )
         .is_err()
     );
     assert_eq!(
         trusted_keys_for("unknown/horizon"),
-        trusted_keys_for("BharatMC-Network/BharatMC-Horizon")
+        trusted_keys_for("brdshado/Helium-Launcher")
     );
-    assert_eq!(
+    assert_ne!(
         trusted_keys_for("horizon-rust/horizon"),
-        trusted_keys_for("BharatMC-Network/BharatMC-Horizon")
+        trusted_keys_for("brdshado/Helium-Launcher")
     );
 }
 

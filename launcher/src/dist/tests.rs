@@ -148,7 +148,10 @@ fn an_invalid_dist_override_is_refused_never_replaced_by_the_default() {
     assert_eq!(
         bases_from(None).unwrap(),
         if cfg!(feature = "offline") {
-            ["https://github.com/brdshado/Helium-Launcher/releases/download/{tag}/{file}"]
+            horizon_addresses::DIST_BASES
+                .iter()
+                .map(|b| (*b).to_owned())
+                .collect::<Vec<_>>()
         } else {
             ["https://bharatmc.net/{tag}/{file}"]
         }

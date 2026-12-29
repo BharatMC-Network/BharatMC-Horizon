@@ -25,9 +25,10 @@ pub fn built_in_bases() -> Result<Vec<String>, String> {
 
 fn bases_from(value: Option<&OsStr>) -> Result<Vec<String>, String> {
     let Some(value) = value else {
-        return Ok(vec![
-            "https://github.com/brdshado/Helium-Launcher/releases/download/{tag}/{file}".to_owned(),
-        ]);
+        return Ok(horizon_addresses::DIST_BASES
+            .iter()
+            .map(|b| (*b).to_owned())
+            .collect());
     };
     let value = value.to_str().ok_or_else(|| {
         format!("{DIST_VAR} is not valid text: nothing is downloaded until it is fixed or removed.")
