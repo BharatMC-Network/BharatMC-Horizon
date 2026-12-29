@@ -5901,34 +5901,26 @@ fn verify_github_sums(
         })
 }
 
-fn github_game_pinned(
-    tag: &str,
-    asset: &str,
-    fallback: Option<&str>,
-) -> Result<Pinned, String> {
+fn github_game_pinned(tag: &str, asset: &str, fallback: Option<&str>) -> Result<Pinned, String> {
     let bases = vec![format!(
         "https://github.com/{REPO}/releases/download/{{tag}}/{{file}}"
     )];
     let names = [horizon_release_sign::SUMS, horizon_release_sign::SIGNATURE];
-    let (chosen, sha256) = crate::dist::small_set_from(
-        &bases,
-        tag,
-        &names,
-        crate::dist::MAX_SUMS,
-        |files| {
+    let (chosen, sha256) =
+        crate::dist::small_set_from(&bases, tag, &names, crate::dist::MAX_SUMS, |files| {
             let [sums, signature] = [&files[0], &files[1]].map(|f| f.clone().unwrap_or_default());
             let text = String::from_utf8_lossy(&signature);
             match verify_github_sums(tag, asset, &sums, &text) {
                 Ok(sha) => Ok((asset.to_owned(), sha)),
                 Err(first_err) => match fallback {
-                    Some(fb) => verify_github_sums(tag, fb, &sums, &text)
-                        .map(|sha| (fb.to_owned(), sha)),
+                    Some(fb) => {
+                        verify_github_sums(tag, fb, &sums, &text).map(|sha| (fb.to_owned(), sha))
+                    }
                     None => Err(first_err),
                 },
             }
-        },
-    )?
-    .ok_or_else(|| format!("{tag} is on none of Helium's download hosts."))?;
+        })?
+        .ok_or_else(|| format!("{tag} is on none of Helium's download hosts."))?;
     Ok(Pinned {
         bases,
         tag: tag.to_owned(),
