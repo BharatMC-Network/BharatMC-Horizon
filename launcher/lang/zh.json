@@ -494,6 +494,7 @@
   "Empty": "空白",
   "Engine version: {label}": "引擎版本：{label}",
   "Enter a cache limit in GiB; 0 disables automatic cleanup.": "请输入以 GiB 为单位的缓存上限；0 表示禁用自动清理。",
+  "Enter username (3–16 chars)": "输入用户名（3–16 位字符）",
   "Environment": "运行环境",
   "Environment variables": "环境变量",
   "Equipped": "已装备",

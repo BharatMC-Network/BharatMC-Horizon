@@ -143,6 +143,7 @@ impl Launcher {
             settings_query: line_edit::LineEdit::new(String::new(), 80, 40),
             settings_query_focus: cx.focus_handle(),
             settings_query_focused: false,
+            offline_add_open: false,
             offline_rename_target: None,
             offline_rename_edit: line_edit::LineEdit::new(String::new(), 16, 16),
             offline_rename_focus: cx.focus_handle(),
@@ -863,9 +864,37 @@ impl Launcher {
     }
 
     pub(crate) fn start_offline_rename(&mut self, name: String) {
+        self.offline_add_open = false;
         self.offline_rename_target = Some(name.clone());
         self.offline_rename_edit.set(name);
         self.offline_rename_error = None;
+    }
+
+    pub(crate) fn start_offline_add(&mut self) {
+        self.offline_add_open = true;
+        self.offline_rename_target = None;
+        self.offline_rename_edit.set(String::new());
+        self.offline_rename_error = None;
+    }
+
+    pub(crate) fn commit_offline_add(&mut self) {
+        let name = self.offline_rename_edit.text().trim().to_owned();
+        let mut accounts = Accounts::load();
+        match accounts.add_offline(&name) {
+            Ok(()) => {
+                if let Err(e) = accounts.save() {
+                    self.offline_rename_error = Some(e);
+                    return;
+                }
+                self.accounts = accounts;
+                self.offline_add_open = false;
+                self.offline_rename_error = None;
+                self.offline_rename_notice = None;
+            }
+            Err(e) => {
+                self.offline_rename_error = Some(e);
+            }
+        }
     }
 
     pub(crate) fn commit_offline_rename(&mut self) {

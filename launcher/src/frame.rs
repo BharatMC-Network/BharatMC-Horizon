@@ -1062,6 +1062,10 @@ impl Launcher {
                     if this.account_menu {
                         this.accounts = Accounts::load();
                         this.load_profile_heads();
+                    } else {
+                        this.offline_add_open = false;
+                        this.offline_rename_target = None;
+                        this.offline_rename_error = None;
                     }
                     cx.notify();
                 }));
@@ -1070,57 +1074,6 @@ impl Launcher {
             .child(keyboard(chip, &t))
             .children(self.glass_account_menu(cx));
 
-        // Signing in with Microsoft, or showing the active offline player name.
-        let sign_in = match topbar_account_widget(self.accounts.active_player()) {
-            TopbarAccountWidget::MicrosoftSignedIn => None,
-            TopbarAccountWidget::OfflinePlayer { id, label } => Some(keyboard(
-                div()
-                    .id(id)
-                    .relative()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .h(px(44.))
-                    .px(px(if tight { 14. } else { 16. }))
-                    .rounded(px(radius::ROW))
-                    .bg(white(fill::BUTTON))
-                    .hover(|s| s.bg(white(fill::BUTTON_HOVER)))
-                    .cursor_pointer()
-                    .when(!tight, |d| {
-                        d.child(ui::text(14., FontWeight::MEDIUM, ink::FULL).child(label.clone()))
-                    })
-                    .when(tight, |d| d.tooltip(ui::tip(label)))
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.go(Page::Settings);
-                        cx.notify();
-                    })),
-                &t,
-            )),
-            TopbarAccountWidget::SignedOut { id, label } => Some(keyboard(
-                div()
-                    .id(id)
-                    .relative()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .h(px(44.))
-                    .px(px(if tight { 14. } else { 16. }))
-                    .rounded(px(radius::ROW))
-                    .bg(white(fill::BUTTON))
-                    .hover(|s| s.bg(white(fill::BUTTON_HOVER)))
-                    .cursor_pointer()
-                    .child(microsoft::logo(16.))
-                    .when(!tight, |d| {
-                        d.child(ui::text(14., FontWeight::MEDIUM, ink::FULL).child(tr(label)))
-                    })
-                    .when(tight, |d| d.tooltip(ui::tip(tr(label))))
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.start_sign_in();
-                        cx.notify();
-                    })),
-                &t,
-            )),
-        };
         // Subtle Sponsor link in the top bar so it stays accessible without cluttering Versions.
         let sponsor = (!self.links.sponsor.is_empty()).then(|| {
             let url = self.links.sponsor.clone();
@@ -1238,12 +1191,12 @@ impl Launcher {
                     .children(smp_pill)
                     .children(sponsor)
                     .child(search)
-                    .child(account)
-                    .children(sign_in),
+                    .child(account),
             )
     }
 
-    /// The menu under the player (`Switch player`): everyone who can play, then Manage accounts.
+    /// The merged account center under the profile button: switch accounts, inline offline
+    /// add/rename without leaving the current page, Manage accounts, and Sign in with Microsoft.
     fn glass_account_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         if !self.account_menu {
             return None;
@@ -1251,11 +1204,14 @@ impl Launcher {
         let t = self.theme;
         let soft = self.look.accent_soft;
         let now = self.accounts.selected().map(|a| a.uuid.clone());
-        let mut menu = ui::drop_in("account-menu", ui::popover(250.))
+        let mut menu = ui::drop_in("account-menu", ui::popover(270.))
             .id("account-menu")
             .occlude()
             .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
                 this.account_menu = false;
+                this.offline_add_open = false;
+                this.offline_rename_target = None;
+                this.offline_rename_error = None;
                 this.menu_closed_at = Some(event.position);
                 cx.notify();
             }));
@@ -1320,6 +1276,78 @@ impl Launcher {
             ));
         }
         for (i, offline_name) in self.accounts.offline.iter().cloned().enumerate() {
+            let is_renaming = !self.offline_add_open
+                && self
+                    .offline_rename_target
+                    .as_deref()
+                    .is_some_and(|n| n.eq_ignore_ascii_case(&offline_name));
+            if is_renaming {
+                let focused = self.offline_rename_focused;
+                let edit_box = div()
+                    .id(("menu-offline-rename-input", i))
+                    .track_focus(&self.offline_rename_focus)
+                    .flex()
+                    .items_center()
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(32.))
+                    .px(px(10.))
+                    .rounded(px(radius::CONTROL))
+                    .bg(white(0.08))
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        window.focus(&this.offline_rename_focus, cx);
+                        cx.notify();
+                    }))
+                    .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+                        match line_edit::handle(&mut this.offline_rename_edit, ev, cx) {
+                            line_edit::Key::Pass => return,
+                            line_edit::Key::Enter => this.commit_offline_rename(),
+                            line_edit::Key::Escape => {
+                                this.offline_rename_target = None;
+                                this.offline_rename_error = None;
+                            }
+                            _ => {}
+                        }
+                        cx.stop_propagation();
+                        cx.notify();
+                    }))
+                    .child(line_edit::content_with(
+                        &self.offline_rename_edit,
+                        &t,
+                        focused,
+                        false,
+                        false,
+                        tr("Enter username (3–16 chars)").into(),
+                    ));
+                menu = menu.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .px(px(6.))
+                        .py(px(6.))
+                        .child(line_edit::mouse(edit_box, cx, |this| {
+                            &mut this.offline_rename_edit
+                        }))
+                        .child(
+                            button("menu-offline-rename-save", "Save", Kind::Primary, &t).on_click(
+                                cx.listener(|this, _: &ClickEvent, _, cx| {
+                                    this.commit_offline_rename();
+                                    cx.notify();
+                                }),
+                            ),
+                        )
+                        .child(
+                            button("menu-offline-rename-cancel", "Cancel", Kind::Secondary, &t)
+                                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                    this.offline_rename_target = None;
+                                    this.offline_rename_error = None;
+                                    cx.notify();
+                                })),
+                        ),
+                );
+                continue;
+            }
             let chosen = matches!(
                 self.accounts.active_player(),
                 Some(horizon_launcher::account::Player::Offline(ref n))
@@ -1327,109 +1355,172 @@ impl Launcher {
             );
             let id = SharedString::from(format!("account-pick-offline-{i}"));
             let pick = offline_name.clone();
-            menu = menu.child(keyboard(
-                track_hover(
-                    div()
-                        .id(id.clone())
-                        .relative()
-                        .flex()
-                        .items_center()
-                        .gap(px(12.))
-                        .h(px(48.))
-                        .px(px(10.))
-                        .rounded(px(radius::CONTROL))
-                        .cursor_pointer()
-                        .child(hover_layer(&id, white(0.07), radius::CONTROL, 0.))
-                        .child(
-                            div()
-                                .relative()
-                                .size(px(30.))
-                                .child(self.profile_heads.draw(None, 30., 8., self.scale, &t)),
-                        )
-                        .child(
-                            div()
-                                .relative()
-                                .flex()
-                                .flex_col()
-                                .flex_1()
-                                .min_w_0()
-                                .child(
-                                    ui::text(14., FontWeight::MEDIUM, ink::FULL)
-                                        .truncate()
-                                        .child(offline_name),
-                                )
-                                .child(
-                                    ui::text(12., FontWeight::NORMAL, ink::FAINT)
-                                        .truncate()
-                                        .child(tr("Offline")),
-                                ),
-                        )
-                        .when(chosen, |d| {
-                            d.child(ui::icon("tick-02", 16., ui::color(soft)).relative())
-                        })
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            let mut accounts = Accounts::load();
-                            if accounts.select_offline(&pick) {
-                                let _ = accounts.save();
-                                this.accounts = accounts;
-                            }
-                            this.account_menu = false;
-                            cx.notify();
-                        })),
-                    id,
-                ),
-                &t,
-            ));
-        }
-        if let Some(horizon_launcher::account::Player::Offline(active_offline)) =
-            self.accounts.active_player()
-        {
+            let rename_target = offline_name.clone();
             menu = menu.child(
-                div().mt(px(4.)).child(
-                    ui::menu_row("account-rename-offline", "pencil", tr("Rename…"), false, &t)
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.start_offline_rename(active_offline.clone());
-                            this.account_menu = false;
-                            this.go(Page::Settings);
-                            cx.notify();
-                        })),
-                ),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(
+                        div().flex_1().min_w_0().child(keyboard(
+                            track_hover(
+                                div()
+                                    .id(id.clone())
+                                    .relative()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(12.))
+                                    .h(px(48.))
+                                    .px(px(10.))
+                                    .rounded(px(radius::CONTROL))
+                                    .cursor_pointer()
+                                    .child(hover_layer(&id, white(0.07), radius::CONTROL, 0.))
+                                    .child(
+                                        div().relative().size(px(30.)).child(
+                                            self.profile_heads.draw(None, 30., 8., self.scale, &t),
+                                        ),
+                                    )
+                                    .child(
+                                        div()
+                                            .relative()
+                                            .flex()
+                                            .flex_col()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .child(
+                                                ui::text(14., FontWeight::MEDIUM, ink::FULL)
+                                                    .truncate()
+                                                    .child(offline_name),
+                                            )
+                                            .child(
+                                                ui::text(12., FontWeight::NORMAL, ink::FAINT)
+                                                    .truncate()
+                                                    .child(tr("Offline")),
+                                            ),
+                                    )
+                                    .when(chosen, |d| {
+                                        d.child(
+                                            ui::icon("tick-02", 16., ui::color(soft)).relative(),
+                                        )
+                                    })
+                                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                        let mut accounts = Accounts::load();
+                                        if accounts.select_offline(&pick) {
+                                            let _ = accounts.save();
+                                            this.accounts = accounts;
+                                        }
+                                        this.account_menu = false;
+                                        this.offline_add_open = false;
+                                        this.offline_rename_target = None;
+                                        this.offline_rename_error = None;
+                                        cx.notify();
+                                    })),
+                                id,
+                            ),
+                            &t,
+                        )),
+                    )
+                    .child(
+                        ui::icon_button(
+                            SharedString::from(format!("menu-offline-rename-{i}")),
+                            tr("Rename…"),
+                            "pencil",
+                            28.,
+                            14.,
+                            8.,
+                            false,
+                            &t,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, window, cx| {
+                                this.start_offline_rename(rename_target.clone());
+                                window.focus(&this.offline_rename_focus, cx);
+                                cx.notify();
+                            },
+                        )),
+                    ),
             );
         }
-        menu = menu.child(
-            div().mt(px(4.)).child(
-                ui::menu_row(
-                    "account-add-offline",
-                    "user-add-01",
-                    tr("Add offline name…"),
-                    false,
-                    &t,
-                )
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                    let mut accounts = Accounts::load();
-                    let name = horizon_launcher::account::generate_offline_name();
-                    if accounts.add_offline(&name).is_ok() {
-                        let _ = accounts.save();
-                        this.accounts = accounts;
-                    }
-                    this.account_menu = false;
+        if self.offline_add_open {
+            let focused = self.offline_rename_focused;
+            let add_box = div()
+                .id("menu-offline-add-input")
+                .track_focus(&self.offline_rename_focus)
+                .flex()
+                .items_center()
+                .flex_1()
+                .min_w_0()
+                .h(px(32.))
+                .px(px(10.))
+                .rounded(px(radius::CONTROL))
+                .bg(white(0.08))
+                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                    window.focus(&this.offline_rename_focus, cx);
                     cx.notify();
-                })),
-            ),
-        );
-        if horizon_launcher::account::client_id().is_some() {
+                }))
+                .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+                    match line_edit::handle(&mut this.offline_rename_edit, ev, cx) {
+                        line_edit::Key::Pass => return,
+                        line_edit::Key::Enter => this.commit_offline_add(),
+                        line_edit::Key::Escape => {
+                            this.offline_add_open = false;
+                            this.offline_rename_error = None;
+                        }
+                        _ => {}
+                    }
+                    cx.stop_propagation();
+                    cx.notify();
+                }))
+                .child(line_edit::content_with(
+                    &self.offline_rename_edit,
+                    &t,
+                    focused,
+                    false,
+                    false,
+                    tr("Enter username (3–16 chars)").into(),
+                ));
+            menu = menu.child(
+                div()
+                    .mt(px(4.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .px(px(6.))
+                    .py(px(6.))
+                    .child(line_edit::mouse(add_box, cx, |this| {
+                        &mut this.offline_rename_edit
+                    }))
+                    .child(
+                        button("menu-offline-add-save", "Add", Kind::Primary, &t).on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| {
+                                this.commit_offline_add();
+                                cx.notify();
+                            }),
+                        ),
+                    )
+                    .child(
+                        button("menu-offline-add-cancel", "Cancel", Kind::Secondary, &t).on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| {
+                                this.offline_add_open = false;
+                                this.offline_rename_error = None;
+                                cx.notify();
+                            }),
+                        ),
+                    ),
+            );
+        } else {
             menu = menu.child(
                 div().mt(px(4.)).child(
                     ui::menu_row(
-                        "account-sign-in-ms",
-                        "user",
-                        tr("Sign in with Microsoft"),
+                        "account-add-offline",
+                        "user-add-01",
+                        tr("Add offline name…"),
                         false,
                         &t,
                     )
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.account_menu = false;
-                        this.start_sign_in();
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.start_offline_add();
+                        window.focus(&this.offline_rename_focus, cx);
                         cx.notify();
                     })),
                 ),
@@ -1439,11 +1530,67 @@ impl Launcher {
             ui::menu_row("account-manage", "user", tr("Manage accounts"), false, &t).on_click(
                 cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.account_menu = false;
+                    this.offline_add_open = false;
+                    this.offline_rename_target = None;
+                    this.offline_rename_error = None;
                     this.go(Page::Settings);
                     cx.notify();
                 }),
             ),
         ));
+        let ms_id = SharedString::from("account-sign-in-ms");
+        menu = menu.child(
+            div().mt(px(4.)).child(keyboard(
+                track_hover(
+                    div()
+                        .id(ms_id.clone())
+                        .relative()
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .h(px(36.))
+                        .px(px(10.))
+                        .rounded(px(radius::CONTROL))
+                        .cursor_pointer()
+                        .child(hover_layer(&ms_id, white(0.07), radius::CONTROL, 0.))
+                        .child(microsoft::logo(16.))
+                        .child(
+                            ui::text(13., FontWeight::MEDIUM, ink::STRONG)
+                                .relative()
+                                .truncate()
+                                .child(tr("Sign in with Microsoft")),
+                        )
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.account_menu = false;
+                            this.offline_add_open = false;
+                            this.offline_rename_target = None;
+                            this.offline_rename_error = None;
+                            this.start_sign_in();
+                            cx.notify();
+                        })),
+                    ms_id,
+                ),
+                &t,
+            )),
+        );
+        if let Some(err) = &self.offline_rename_error {
+            menu = menu.child(
+                div().px(px(10.)).pt(px(6.)).child(
+                    ui::text(12., FontWeight::NORMAL, 1.)
+                        .text_color(ui::warn())
+                        .child(err.clone()),
+                ),
+            );
+        }
+        if let Some(notice) = &self.offline_rename_notice {
+            menu = menu.child(
+                div().px(px(10.)).pt(px(6.)).child(
+                    ui::text(12., FontWeight::NORMAL, 0.7)
+                        .text_color(ui::live())
+                        .child(notice.clone()),
+                ),
+            );
+        }
         Some(deferred(
             div().absolute().top(px(52.)).right_0().child(menu),
         ))

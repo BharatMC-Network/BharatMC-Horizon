@@ -359,6 +359,83 @@ impl Launcher {
                 );
             }
         }
+        if self.offline_add_open {
+            let focused = self.offline_rename_focused;
+            let add_box = div()
+                .id("offline-add-input")
+                .track_focus(&self.offline_rename_focus)
+                .flex()
+                .items_center()
+                .flex_1()
+                .min_w_0()
+                .h(px(32.))
+                .px(px(10.))
+                .rounded(px(radius::CONTROL))
+                .bg(white(0.08))
+                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                    window.focus(&this.offline_rename_focus, cx);
+                    cx.notify();
+                }))
+                .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+                    match line_edit::handle(&mut this.offline_rename_edit, ev, cx) {
+                        line_edit::Key::Pass => return,
+                        line_edit::Key::Enter => this.commit_offline_add(),
+                        line_edit::Key::Escape => {
+                            this.offline_add_open = false;
+                            this.offline_rename_error = None;
+                        }
+                        _ => {}
+                    }
+                    cx.stop_propagation();
+                    cx.notify();
+                }))
+                .child(line_edit::content_with(
+                    &self.offline_rename_edit,
+                    &t,
+                    focused,
+                    false,
+                    false,
+                    tr("Enter username (3–16 chars)").into(),
+                ));
+            list = list.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(line_edit::mouse(add_box, cx, |this| {
+                        &mut this.offline_rename_edit
+                    }))
+                    .child(
+                        button("offline-add-save", "Add", Kind::Primary, &t).on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| {
+                                this.commit_offline_add();
+                                cx.notify();
+                            }),
+                        ),
+                    )
+                    .child(
+                        button("offline-add-cancel", "Cancel", Kind::Secondary, &t).on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| {
+                                this.offline_add_open = false;
+                                this.offline_rename_error = None;
+                                cx.notify();
+                            }),
+                        ),
+                    ),
+            );
+        } else {
+            list = list.child(
+                div().pt(px(2.)).child(
+                    button("offline-add-btn", "Add offline name…", Kind::Secondary, &t).on_click(
+                        cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.start_offline_add();
+                            window.focus(&this.offline_rename_focus, cx);
+                            cx.notify();
+                        }),
+                    ),
+                ),
+            );
+        }
         if let Some(err) = &self.offline_rename_error {
             list = list.child(
                 ui::text(12., FontWeight::NORMAL, 1.)

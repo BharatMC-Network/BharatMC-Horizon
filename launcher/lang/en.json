@@ -460,6 +460,7 @@
   "Empty": "Empty",
   "Engine version: {label}": "Engine version: {label}",
   "Enter a cache limit in GiB; 0 disables automatic cleanup.": "Enter a cache limit in GiB; 0 disables automatic cleanup.",
+  "Enter username (3–16 chars)": "Enter username (3–16 chars)",
   "Environment": "Environment",
   "Environment variables": "Environment variables",
   "Equipped": "Equipped",

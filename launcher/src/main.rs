@@ -295,6 +295,7 @@ struct Launcher {
     settings_query: line_edit::LineEdit,
     settings_query_focus: FocusHandle,
     settings_query_focused: bool,
+    offline_add_open: bool,
     offline_rename_target: Option<String>,
     offline_rename_edit: line_edit::LineEdit,
     offline_rename_focus: FocusHandle,

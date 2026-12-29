@@ -6445,8 +6445,7 @@ mod tests {
         let asset = "horizon-linux-x86_64.tar.gz";
         let tag = |tag: &str, title: &str| serde_json::json!({"tag_name": tag, "name": title, "assets": [{"name": asset, "size": 1}]});
         let list = serde_json::json!([
-            tag("v1.0.0", "v1.0.0"),
-            tag("v1.1.0", "v1.1.0"),
+            tag("nightly-2026-12-03-8c40222", "Nightly 2026-12-03 · 8c40222"),
             tag("nightly-2026-12-06-11cd443", "Nightly 2026-12-06 · 11cd443"),
             tag("launcher@0.2.109", "launcher"),
             tag("sdk-11cd443", "sdk"),
@@ -6456,11 +6455,25 @@ mod tests {
             .iter()
             .map(|r| (r.tag.as_str(), r.prerelease, r.nightly.as_deref()))
             .collect();
-        assert_eq!(shown, [("v1.1.0", false, None), ("v1.0.0", false, None)]);
+        assert_eq!(
+            shown,
+            [
+                (
+                    "nightly-2026-12-06-11cd443",
+                    false,
+                    Some("nightly-2026-12-06-11cd443")
+                ),
+                (
+                    "nightly-2026-12-03-8c40222",
+                    true,
+                    Some("nightly-2026-12-03-8c40222")
+                ),
+            ]
+        );
         assert_eq!(
             releases[0].asset,
             Some((
-                "https://dl.example/v1.1.0/horizon-linux-x86_64.tar.gz".into(),
+                "https://dl.example/nightly-2026-12-06-11cd443/horizon-linux-x86_64.tar.gz".into(),
                 1
             ))
         );
@@ -6551,23 +6564,31 @@ mod tests {
     #[test]
     fn the_nightly_alias_keeps_its_catalog_order_within_a_day() {
         let asset = "horizon-linux-x86_64.tar.gz";
+        let (alias, earlier) = ("nightly-2026-12-06-bbbbbbb", "nightly-2026-12-06-aaaaaaa");
         let tag = |tag: &str, title: &str| serde_json::json!({"tag_name": tag, "name": title, "assets": [{"name": asset, "size": 1}]});
         let list = listed(&serde_json::json!([
             tag("nightly", "Nightly 2026-12-06 · bbbbbbb"),
-            tag("v1.1.0", "v1.1.0"),
-            tag("v1.0.0", "v1.0.0"),
+            tag(earlier, "Nightly 2026-12-06 · aaaaaaa"),
         ]));
         let releases = game_releases_with(&list, Some(asset), None);
         assert_eq!(
             releases.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(),
-            ["v1.1.0", "v1.0.0"]
+            [alias, earlier]
         );
-        assert_eq!(horizon_update(&releases, &[]).unwrap().tag, "v1.1.0");
-        assert!(horizon_update(&releases, &["v1.1.0".into()]).is_none());
         assert_eq!(
-            horizon_update(&releases, &["v1.0.0".into()]).unwrap().tag,
-            "v1.1.0"
+            release_selection::by_tag(&releases, "nightly")
+                .unwrap()
+                .tag,
+            alias
         );
+        assert_eq!(horizon_update(&releases, &[]).unwrap().tag, alias);
+        assert!(horizon_update(&releases, &[alias.into()]).is_none());
+        assert_eq!(
+            horizon_update(&releases, &[earlier.into()]).unwrap().tag,
+            alias
+        );
+        assert!(nightly_downgrade(&releases[1], &releases, &[alias.into()]).is_some());
+        assert!(nightly_downgrade(&releases[0], &releases, &[earlier.into()]).is_none());
     }
 
     #[test]
@@ -7211,17 +7232,17 @@ pub fn {f}("
              "published_at": "2026-11-13T10:00:00Z", "assets": asset(SNAPSHOT)},
             {"tag_name": "nightly", "name": "Nightly 2026-11-12 · aaaaaaa", "prerelease": true,
              "published_at": "2026-11-12T10:00:00Z", "assets": asset("nightly")},
-            {"tag_name": "v1.0.0", "name": "v1.0.0", "published_at": "2026-10-01T10:00:00Z",
-             "assets": asset("v1.0.0")},
+            {"tag_name": "v0.2.81", "name": "v0.2.81", "published_at": "2026-10-01T10:00:00Z",
+             "assets": asset("v0.2.81")},
         ]);
         let releases = game_releases_with(&listed(&list), Some(zip), None);
         assert_eq!(
             releases.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(),
-            ["v1.0.0"]
+            ["nightly-2026-11-12-aaaaaaa", "v0.2.81"]
         );
         for installed in [vec![], vec![SNAPSHOT.to_owned()]] {
             let update = horizon_update(&releases, &installed).unwrap();
-            assert_eq!(update.tag, "v1.0.0", "{installed:?}");
+            assert_eq!(update.tag, "nightly-2026-11-12-aaaaaaa", "{installed:?}");
         }
         // A snapshot the developer selected stays selected when that Nightly installs as an
         // update, whether it is the only version installed or beside a release.
@@ -8125,7 +8146,7 @@ pub fn {f}("
             .into_iter()
             .map(|r| r.tag)
             .collect();
-        assert_eq!(game, ["v2026.10.13", "v9.0.0", "v1.0.0"]);
+        assert_eq!(game, ["v9.0.0", "v1.0.0", "v2026.10.13"]);
         let launcher: Vec<_> = parse_releases(&listed(&list), LAUNCHER_ASSET, is_launcher_tag)
             .into_iter()
             .map(|r| r.tag)
@@ -8135,8 +8156,16 @@ pub fn {f}("
             {"tag_name": "nightly-2026-12-28-a397cae", "assets": [{"name": "horizon-windows-x64.zip", "size": 1}]},
             {"tag_name": "v2026.10.13", "assets": [{"name": "horizon-windows-x64.zip", "size": 1}]},
         ]);
-        let kept = game_releases_with(&listed(&nightly_list), Some("horizon-windows-x64.zip"), None);
-        assert_eq!(kept.len(), 2, "nightly and game tags must not be filtered out");
+        let kept = game_releases_with(
+            &listed(&nightly_list),
+            Some("horizon-windows-x64.zip"),
+            None,
+        );
+        assert_eq!(
+            kept.len(),
+            2,
+            "nightly and game tags must not be filtered out"
+        );
     }
 
     #[test]
@@ -9170,12 +9199,11 @@ pub fn {f}("
         let list = serde_json::json!([
             {"tag_name":"nightly","name":"Nightly 2026-02-30 · abc","assets":[]},
             {"tag_name":"v1./bad","assets":[]},
-            {"tag_name":"v1.2","assets":[]},
-            {"tag_name":"v1.0.0","assets":[]}
+            {"tag_name":"v1.2","assets":[]}
         ]);
         let releases = game_releases_with(&listed(&list), None, None);
         assert_eq!(releases.len(), 1);
-        assert_eq!(releases[0].tag, "v1.0.0");
+        assert_eq!(releases[0].tag, "v1.2");
     }
 
     #[test]
@@ -9185,22 +9213,48 @@ pub fn {f}("
         let list = serde_json::json!([
             {"tag_name": "nightly-2026-10-28-9b772b2", "name": "Nightly 2026-10-28 · 9b772b2", "prerelease": true,
              "published_at": "2026-10-28T09:58:01Z", "assets": build("n")},
-            {"tag_name": "launcher@0.2.150", "assets": build("up")},
-            {"tag_name": "v1.0.0", "assets": build("r")},
-            {"tag_name": "v0.2.95", "assets": build("old")},
+            {"tag_name": "launcher@0.2.21", "assets": []},
+            {"tag_name": "v0.2.95", "assets": build("r")},
+            {"tag_name": "nightly-2026-10-28-83f15fa", "name": "Nightly 2026-10-28 · 83f15fa", "prerelease": true,
+             "published_at": "2026-10-28T07:54:57Z", "assets": build("d")},
+            {"tag_name": "nightly-2026-10-27-7954902", "name": "Nightly 2026-10-27 · 7954902", "prerelease": true,
+             "published_at": "2026-10-28T00:15:40Z", "assets": build("e")},
         ]);
         let releases = game_releases(&listed(&list));
+        let listed: Vec<_> = releases
+            .iter()
+            .map(|r| (r.tag.as_str(), r.nightly.as_deref(), r.prerelease))
+            .collect();
         assert_eq!(
-            releases.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(),
-            ["v1.0.0", "v0.2.95"]
+            listed,
+            [
+                (
+                    "nightly-2026-10-28-9b772b2",
+                    Some("nightly-2026-10-28-9b772b2"),
+                    false
+                ),
+                (
+                    "nightly-2026-10-28-83f15fa",
+                    Some("nightly-2026-10-28-83f15fa"),
+                    true
+                ),
+                (
+                    "nightly-2026-10-27-7954902",
+                    Some("nightly-2026-10-27-7954902"),
+                    true
+                ),
+                ("v0.2.95", None, false),
+            ]
         );
         let offered = |installed: &[&str]| {
             let installed: Vec<String> = installed.iter().map(|t| t.to_string()).collect();
             horizon_update(&releases, &installed).map(|r| r.tag)
         };
-        assert_eq!(offered(&["v0.2.95"]), Some("v1.0.0".into()));
-        assert_eq!(offered(&[]), Some("v1.0.0".into()));
-        assert_eq!(offered(&["v1.0.0"]), None);
+        let current = Some("nightly-2026-10-28-9b772b2".to_string());
+        assert_eq!(offered(&["v0.2.95", "v0.2.94"]), current);
+        assert_eq!(offered(&[]), current);
+        assert_eq!(offered(&["nightly-2026-10-28-83f15fa", "v0.2.95"]), current);
+        assert_eq!(offered(&["nightly-2026-10-28-9b772b2"]), None);
     }
 
     #[test]
