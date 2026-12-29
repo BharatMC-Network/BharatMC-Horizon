@@ -501,7 +501,7 @@ fn agent(url: &str) -> Result<ureq::Agent, String> {
 
 /// Uploads `text` (already [`private`]) and returns its link.
 pub fn share(text: &str) -> Result<Shared, String> {
-    let body = serde_json::json!({ "content": fit(text), "source": "Horizon launcher" });
+    let body = serde_json::json!({ "content": fit(text), "source": "Helium Launcher" });
     let url = format!("{}/log", api());
     let answer: serde_json::Value = agent(&url)?
         .post(&url)

@@ -9224,8 +9224,11 @@ pub fn {f}("
     fn links_fall_back_to_the_built_in_ones() {
         let defaults = Links::default();
         assert_eq!(defaults.discord, "https://discord.gg/bharatmc");
-        assert_eq!(defaults.sponsor, "https://bharatmc.net/store");
-        assert_eq!(defaults.website, "https://bharatmc.net");
+        assert_eq!(defaults.sponsor, "");
+        assert_eq!(
+            defaults.website,
+            "https://github.com/BharatMC-Network/BharatMC-Horizon"
+        );
         assert_eq!(
             Links::parse(r#"{"roadmap":"https://example.org/tasks","docs":" "}"#),
             Links {

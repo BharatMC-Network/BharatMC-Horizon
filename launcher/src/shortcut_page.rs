@@ -100,7 +100,7 @@ mod steam {
             let mut rows = div().flex().flex_col().gap(px(6.)).p(px(12.));
             for (id, label, target) in [
                 ("game", tr("This instance"), game.clone()),
-                ("launcher", tr("Horizon Launcher"), Target::Launcher),
+                ("launcher", tr("Helium Launcher"), Target::Launcher),
             ] {
                 let mut row = div()
                     .flex()

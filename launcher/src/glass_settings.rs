@@ -619,8 +619,8 @@ impl Launcher {
             .when(!wide, |d| d.flex_col())
             .gap(px(8.))
             .child(tile(
-                self.bharatmc_mark(42.),
-                "Horizon".into(),
+                self.helium_mark(42.),
+                "Helium".into(),
                 installed.unwrap_or_else(|| tr("Nightly").to_string()),
                 div()
                     .flex()
@@ -720,7 +720,7 @@ impl Launcher {
             .child(index_row(
                 0,
                 tr("Publisher"),
-                Some(div().child("BharatMC Network").into_any_element()),
+                Some(div().child("Helium").into_any_element()),
                 None,
                 &t,
             ))
@@ -838,7 +838,7 @@ impl Launcher {
     fn version_row(&self, t: &Theme) -> Div {
         let nightly = tr("Nightly").to_string();
         let line = trf(
-            "BharatMC Horizon {launcher}, game {game}",
+            "Helium Launcher {launcher}, game {game}",
             &[
                 ("launcher", backend::VERSION),
                 (

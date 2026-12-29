@@ -863,14 +863,14 @@ fn page_after_startup(page: Page, data_folder_failed: bool) -> Page {
 fn menus() -> Vec<Menu> {
     vec![
         Menu {
-            name: "BharatMC Horizon".into(),
+            name: "Helium Launcher".into(),
             items: vec![
                 MenuItem::action(tr("Discord"), OpenDiscord),
                 MenuItem::action(tr("Website"), OpenWebsite),
                 MenuItem::action(tr("Wiki"), OpenWiki),
                 MenuItem::action(tr("Store"), OpenStore),
                 MenuItem::separator(),
-                MenuItem::action(tr("Quit BharatMC Horizon"), Quit),
+                MenuItem::action(tr("Quit Helium Launcher"), Quit),
             ],
             disabled: false,
         },
@@ -1336,10 +1336,10 @@ mod tests {
     #[test]
     fn the_app_menu_has_quit() {
         let menus = super::menus();
-        assert_eq!(menus[0].name, "BharatMC Horizon");
+        assert_eq!(menus[0].name, "Helium Launcher");
         assert!(menus[0].items.iter().any(|item| matches!(
             item,
-            gpui::MenuItem::Action { name, .. } if name == "Quit BharatMC Horizon"
+            gpui::MenuItem::Action { name, .. } if name == "Quit Helium Launcher"
         )));
     }
 

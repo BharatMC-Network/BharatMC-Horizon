@@ -76,8 +76,8 @@ impl Launcher {
         }
     }
 
-    /// BharatMC Network's mark for the Updates card.
-    pub(super) fn bharatmc_mark(&self, size: f32) -> AnyElement {
+    /// Helium Launcher's mark for the Updates card.
+    pub(super) fn helium_mark(&self, size: f32) -> AnyElement {
         div()
             .flex()
             .items_center()
@@ -85,12 +85,12 @@ impl Launcher {
             .flex_none()
             .size(px(size))
             .rounded(px((size * 0.26).round()))
-            .bg(gpui::rgb(0xFF9933))
-            .text_color(gpui::rgb(0x100A1F))
+            .bg(gpui::rgb(0x38BDF8))
+            .text_color(gpui::rgb(0x0B1120))
             .font_family(horizon_theme::glass::DISPLAY_FONT)
             .font_weight(FontWeight::BOLD)
-            .text_size(px(size * 0.52))
-            .child("B")
+            .text_size(px(size * 0.44))
+            .child("He")
             .into_any_element()
     }
 

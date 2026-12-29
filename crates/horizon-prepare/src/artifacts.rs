@@ -14,11 +14,11 @@ const LAUNCHER_HINT: &str =
     "Horizon does not download the game: play {version} once in the launcher you play \
 Minecraft Java Edition with so it downloads the game's files, then rerun. Horizon reads the \
 official launcher's folder, ATLauncher's and the CurseForge app's; for Prism Launcher or MultiMC, \
-pass --prism-dir with its folder; for the Modrinth App or GDLauncher, prepare from BharatMC Horizon, \
+pass --prism-dir with its folder; for the Modrinth App or GDLauncher, prepare from Helium Launcher, \
 which finds their files. If your launcher keeps \
 them in another folder, pass --minecraft-dir or set HORIZON_MINECRAFT_DIR, or name the files with \
 --version-json, --client-jar, --libraries-dir and --assets-dir. Or, signed in with an account that \
-owns the game, prepare with downloading: Download and prepare in BharatMC Horizon, or \
+owns the game, prepare with downloading: Download and prepare in Helium Launcher, or \
 horizon-launcher prepare --download, fetches every file {version} needs from Mojang.";
 const SERVER_HINT: &str = "Horizon does not download the game: download the {version} server jar yourself (minecraft.net/download/server \
 while {version} is the current release, otherwise the downloads.server.url in your launcher's \
@@ -1530,7 +1530,7 @@ pub fn verify(lock: &Lock) -> Result<Artifacts, String> {
         .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
     if !accepted && !manifest_pins_match(lock, &manifest) && !manifest_from_prism {
         return Err(format!(
-            "{} is not a pinned {0} manifest; prepare again with BharatMC Horizon",
+            "{} is not a pinned {0} manifest; prepare again with Helium Launcher",
             manifest_path.display()
         ));
     }

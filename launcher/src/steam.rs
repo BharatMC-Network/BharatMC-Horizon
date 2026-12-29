@@ -68,7 +68,7 @@ impl Target {
         // and a URL-safe, unpadded encoding enter that command. Display
         // names are data, never arguments or filenames.
         let (name, options) = match self {
-            Self::Launcher => ("Horizon Launcher".into(), "--steam-launcher".into()),
+            Self::Launcher => ("Helium Launcher".into(), "--steam-launcher".into()),
             Self::Instance { id, name } => (
                 format!("Horizon — {}", name.replace(char::is_control, " ")),
                 format!("play --steam-instance={}", URL_SAFE_NO_PAD.encode(id)),

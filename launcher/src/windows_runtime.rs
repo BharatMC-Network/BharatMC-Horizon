@@ -96,7 +96,7 @@ const ERROR_SHARING_VIOLATION: i32 = 32;
 fn still_running() -> io::Error {
     io::Error::new(
         io::ErrorKind::ResourceBusy,
-        crate::i18n::tr("this instance is still running, or another Horizon launcher is using it. Close the game and any other launcher, then press Play again."),
+        crate::i18n::tr("this instance is still running, or another Helium Launcher is using it. Close the game and any other launcher, then press Play again."),
     )
 }
 
