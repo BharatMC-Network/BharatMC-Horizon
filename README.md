@@ -1,27 +1,21 @@
+<h1 align="center">Helium Launcher</h1>
+
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/title-dark.png">
-    <img src="docs/media/readme/title-light.png" alt="Horizon" width="320">
-  </picture>
+  <b>An unofficial fork of <a href="https://github.com/horizon-rust/horizon">Horizon</a> — Minecraft: Java Edition 26.4.1 rewritten from scratch in Rust.</b><br>
+  Hybrid Microsoft + offline accounts, Windows installer, prebuilt resource bundles, and instant signed auto-updates.<br>
+  <sub>Microsoft sign-in is compiled in when <code>HORIZON_MSA_CLIENT_ID</code> is set at build time; offline accounts work out of the box.</sub>
 </p>
 
 <p align="center">
-  <b>Minecraft 26.4.1, rewritten from scratch in Rust.</b><br>
-  Play on existing worlds and servers.<br>
-  <sub>Microsoft sign-in is compiled in only when <code>HORIZON_MSA_CLIENT_ID</code> is set at build time; the current releases are offline-only.</sub>
+  <a href="https://github.com/brdshado/Helium-Launcher/releases"><b>Download Releases</b></a> ·
+  <a href="https://github.com/brdshado/Helium-Launcher/releases/latest"><b>All Tags</b></a> ·
+  <a href="#partner-server"><b>Partner Server</b></a> ·
+  <a href="https://discord.gg/bharatmc"><b>Discord</b></a> ·
+  <a href="LICENSE"><b>License (LGPL-3.0-or-later)</b></a>
 </p>
 
 <p align="center">
-  <a href="https://playhorizon.dev/download"><img src="docs/media/readme/download-button.png" alt="Download the Horizon launcher for Windows, macOS and Linux" width="400"></a><br>
-  <sub>You need your own copy of Minecraft: Java Edition. Download Horizon only from playhorizon.dev or this repository's <a href="https://github.com/horizon-rust/horizon/releases">Releases</a>. Other sources are not Horizon. See <a href="docs/security.md#official-download-sources">official download sources</a>.</sub>
-</p>
-
-<p align="center">
-  <a href="https://playhorizon.dev/docs/install"><b>Install guide</b></a> ·
-  <a href="https://playhorizon.dev/docs/"><b>Docs</b></a> ·
-  <a href="https://playhorizon.dev/mods"><b>Mods</b></a> ·
-  <a href="#official-smp"><b>SMP</b></a> ·
-  <a href="https://discord.gg/playhorizon"><b>Discord</b></a>
+  <sub>Unofficial fork of <a href="https://github.com/horizon-rust/horizon">Horizon</a>, not affiliated with Mojang, Microsoft, or Horizon.</sub>
 </p>
 
 <p align="center">
@@ -33,14 +27,14 @@
 </p>
 
 <p align="center">
-  <sub>*<a href="benchmarks/perf/windows-9800x3d-5080-2026-10-29.md">October 2026 benchmark</a> of Horizon v0.2.97 against Java Edition 26.3 with Sodium, Lithium, FerriteCore and ImmediatelyFast on a Ryzen 7 9800X3D with an RTX 5080. More computers on the <a href="https://playhorizon.dev/benchmarks">benchmarks page</a>.</sub>
+  <sub>*<a href="benchmarks/perf/windows-9800x3d-5080-2026-10-29.md">October 2026 benchmark</a> of Horizon v0.2.97 against Java Edition 26.3 with Sodium, Lithium, FerriteCore and ImmediatelyFast on a Ryzen 7 9800X3D with an RTX 5080.</sub>
 </p>
 
-<h2 align="center">Official SMP</h2>
+<h2 align="center" id="partner-server">Partner Server</h2>
 
 <p align="center">
-  Our community survival server at <code>play.playhorizon.dev</code> runs on Horizon's own Rust server.<br>
-  Everyone is welcome with Horizon or any 26.3+ client.
+  Featured partner server: <b>BharatMC</b> at <code>play.bharatmc.net</code>.<br>
+  Helium Launcher is an independent fork; BharatMC is a partner server.
 </p>
 
 <h2 align="center">What you get</h2>
@@ -66,8 +60,8 @@ Known limitations of the `offline` build:
 - Secure chat is off.
 - Only `26.4.1` is playable; the version manifest is fetched, but a version picker is not built.
 
-Release signing for offline builds:
-- Public verification keys are committed in [`release-keys.txt`](release-keys.txt) (and embedded in `horizon-release-sign` for `BharatMC-Network/BharatMC-Horizon`).
+Release signing for Helium Launcher builds:
+- Public verification keys are committed in [`release-keys.txt`](release-keys.txt) (and embedded in `horizon-release-sign` for `brdshado/Helium-Launcher`).
 - The private Ed25519 signing key is never committed; it lives only in the `RELEASE_SIGNING_KEY` repository secret to sign `SHA256SUMS` (`SHA256SUMS.sig`). **Losing this private key breaks all future updates** because installed launchers only trust signatures from the matching public key.
 
 <h2 align="center">Made by the Horizon Team</h2>
