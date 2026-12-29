@@ -217,35 +217,21 @@ pub(crate) fn version_tag(tag: &str) -> Div {
         )
 }
 
-/// Horizon's mark: two stems, their reflection below, and the horizon across in the accent.
+/// Helium Launcher's mark: a rounded accent tile with "He".
 pub(crate) fn mark(size: f32, t: &Theme) -> Div {
-    let u = size / 16.;
-    let stem = |x: f32, y: f32, color: Hsla| {
-        div()
-            .absolute()
-            .left(px(x * u))
-            .top(px(y * u))
-            .w(px(2. * u))
-            .h(px(4. * u))
-            .bg(color)
-    };
     div()
-        .relative()
+        .flex()
+        .items_center()
+        .justify_center()
         .flex_none()
         .size(px(size))
-        .child(stem(4., 3., t.ink))
-        .child(stem(10., 3., t.ink))
-        .child(stem(4., 8., t.ink.opacity(0.36)))
-        .child(stem(10., 8., t.ink.opacity(0.36)))
-        .child(
-            div()
-                .absolute()
-                .left(px(u))
-                .top(px(7. * u))
-                .w(px(14. * u))
-                .h(px(u))
-                .bg(t.accent),
-        )
+        .rounded(px((size * 0.26).round()))
+        .bg(t.accent)
+        .text_color(t.on_accent)
+        .font_family(horizon_theme::glass::DISPLAY_FONT)
+        .font_weight(FontWeight::BOLD)
+        .text_size(px(size * 0.44))
+        .child("He")
 }
 
 /// The last thing the player did was press Tab: focused controls show a ring (a click focuses them

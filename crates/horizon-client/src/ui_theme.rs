@@ -901,7 +901,7 @@ fn draw_boot_at(atlas: &HudAtlas, batch: &mut HudBatch, t: f32) {
     let mut ui = Ui::new(atlas, batch, (0.0, 0.0));
     let (size, small, block) = boot_wordmark_sizes(&ui);
     let top = (ui.h - block) / 2.0;
-    let word = "Horizon";
+    let word = "Helium";
     let left = (ui.w - ui.measure(Face::SemiBold, size, word)) / 2.0;
     let d = ui.density;
     let fill = |ui: &mut Ui, x: f32, y: f32, w: f32, h: f32, c: u32| {
@@ -985,7 +985,7 @@ fn draw_boot_at(atlas: &HudAtlas, batch: &mut HudBatch, t: f32) {
             ui.w / 2.0,
             top + size * 1.45 + small * 0.6,
             alpha(mix(BOOT_GLOW, 0x9BA1A6, tag), tag),
-            "Rust based minecraft client",
+            "Helium · Rust-based Minecraft client",
         );
     }
     ui.finish();

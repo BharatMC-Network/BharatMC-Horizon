@@ -6,14 +6,14 @@
 //! The mockup derives its colours with CSS `color-mix`: [`Glass::new`] does the same sums, so a
 //! player's own accent comes out as it does on the website.
 
-/// The mockup's defaults: accent, how much white the plates take, and their blur in px.
-pub const ACCENT: u32 = 0x6b4bff;
+/// Helium's defaults: sky-cyan accent, how much white the plates take, and their blur in px.
+pub const ACCENT: u32 = 0x38bdf8;
 pub const TINT: f32 = 0.06;
 pub const BLUR: f32 = 24.;
 /// Behind the scene before it is drawn.
-pub const PAGE: u32 = 0x0a0919;
+pub const PAGE: u32 = 0x070d18;
 /// The dark text on a light accent, and on the white buttons.
-pub const ON_LIGHT: u32 = 0x100a1f;
+pub const ON_LIGHT: u32 = 0x071324;
 /// A running game or server, and a ready instance.
 pub const LIVE: u32 = 0x4ade80;
 /// Busy (pulsing) and partly-working states.
@@ -299,7 +299,7 @@ mod tests {
 
     #[test]
     fn oklab_round_trips() {
-        for c in [0x000000, 0xffffff, 0x6b4bff, 0x14111d, 0x5865f2, 0xf89d62] {
+        for c in [0x000000, 0xffffff, 0x38bdf8, 0x070d18, 0x5865f2, 0xf89d62] {
             assert!(close(from_oklab(oklab(c)), c), "{c:06x}");
         }
     }

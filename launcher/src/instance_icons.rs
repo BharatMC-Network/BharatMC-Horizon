@@ -68,12 +68,9 @@ impl Launcher {
         self.icon_image("mark:grass".into(), size, false, || Some(GRASS.to_vec()))
     }
 
-    /// Horizon's own mark, `size` points square: the brand icon, its tile already rounded.
+    /// Helium Launcher's mark, `size` points square.
     pub(super) fn horizon_mark(&mut self, size: f32) -> AnyElement {
-        match self.icon_image("mark:horizon".into(), size, false, || Some(MARK.to_vec())) {
-            Some(image) => centred(image, size, self.scale).into_any_element(),
-            None => div().size(px(size)).flex_none().into_any_element(),
-        }
+        self.helium_mark(size)
     }
 
     /// Helium Launcher's mark for the Updates card.
