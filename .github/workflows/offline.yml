@@ -8,6 +8,7 @@ on:
     paths:
       - "launcher/**"
       - "crates/**"
+      - "docs/launcher-commands.md"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/offline.yml"
