@@ -590,9 +590,10 @@ pub fn is_semver_v_tag(tag: &str) -> bool {
             .all(|p| p.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// A Horizon release tag matching `^v\d+\.\d+\.\d+$`.
+/// A Horizon game tag: `v` then a digit (`v2026.10.13`). Launcher tags never match.
 pub fn is_game_tag(tag: &str) -> bool {
-    is_semver_v_tag(tag)
+    tag.strip_prefix('v')
+        .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
 }
 
 /// The launcher version in a `vX.Y.Z` tag (`^v\d+\.\d+\.\d+$`), or None for any other tag.
@@ -872,7 +873,10 @@ fn game_releases_with(
     asset: Option<&str>,
     fallback: Option<&str>,
 ) -> Vec<Release> {
-    let keep = |tag: &str| is_semver_v_tag(tag) && crate::browser::safe_name(tag).is_some();
+    let keep = |tag: &str| {
+        (is_game_tag(tag) || horizon_release_sign::is_nightly(tag))
+            && crate::browser::safe_name(tag).is_some()
+    };
     let mut out = parse_releases(list, asset, keep);
     if fallback.is_some() {
         // The same releases in the same order: only the asset looked for differs.
@@ -8088,12 +8092,16 @@ pub fn {f}("
 
     #[test]
     fn tags_never_mix() {
-        assert!(is_game_tag("v1.0.0"));
-        assert!(is_game_tag("v9.9.9"));
-        assert!(!is_game_tag("v2026.10"));
+        assert!(is_semver_v_tag("v1.0.0"));
+        assert!(is_semver_v_tag("v9.9.9"));
+        assert!(!is_semver_v_tag("v2026.10"));
+        assert!(!is_semver_v_tag("launcher-v0.2.0"));
+        assert!(!is_semver_v_tag("launcher@0.2.0"));
+        assert!(!is_semver_v_tag("offline-v0.2.2"));
+        assert!(!is_semver_v_tag("0.2.150"));
+        assert!(!is_semver_v_tag("vnext"));
+        assert!(is_game_tag("v2026.10.13"));
         assert!(!is_game_tag("launcher-v0.2.0"));
-        assert!(!is_game_tag("launcher@0.2.0"));
-        assert!(!is_game_tag("offline-v0.2.2"));
         assert!(!is_game_tag("0.2.150"));
         assert!(!is_game_tag("vnext"));
         assert_eq!(launcher_version("v1.0.0"), Some("1.0.0"));
@@ -8117,12 +8125,18 @@ pub fn {f}("
             .into_iter()
             .map(|r| r.tag)
             .collect();
-        assert_eq!(game, ["v9.0.0", "v1.0.0"]);
+        assert_eq!(game, ["v2026.10.13", "v9.0.0", "v1.0.0"]);
         let launcher: Vec<_> = parse_releases(&listed(&list), LAUNCHER_ASSET, is_launcher_tag)
             .into_iter()
             .map(|r| r.tag)
             .collect();
         assert_eq!(launcher, ["v9.0.0", "v1.0.0"]);
+        let nightly_list = serde_json::json!([
+            {"tag_name": "nightly-2026-12-28-a397cae", "assets": [{"name": "horizon-windows-x64.zip", "size": 1}]},
+            {"tag_name": "v2026.10.13", "assets": [{"name": "horizon-windows-x64.zip", "size": 1}]},
+        ]);
+        let kept = game_releases_with(&listed(&nightly_list), Some("horizon-windows-x64.zip"), None);
+        assert_eq!(kept.len(), 2, "nightly and game tags must not be filtered out");
     }
 
     #[test]
