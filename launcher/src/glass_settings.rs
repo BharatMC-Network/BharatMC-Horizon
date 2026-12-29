@@ -720,7 +720,7 @@ impl Launcher {
             .child(index_row(
                 0,
                 tr("Publisher"),
-                Some(div().child("Helium").into_any_element()),
+                Some(div().child("brdShado").into_any_element()),
                 None,
                 &t,
             ))

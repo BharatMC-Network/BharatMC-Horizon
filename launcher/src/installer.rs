@@ -22,7 +22,7 @@ use winreg::RegKey;
 
 pub const APP_NAME: &str = "Helium Launcher";
 const BINARY: &str = "horizon-launcher.exe";
-const PUBLISHER: &str = "Helium";
+const PUBLISHER: &str = "brdShado";
 const ABOUT_URL: &str = horizon_addresses::LAUNCHER_ABOUT;
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\HeliumLauncher";
 const OWN_KEY: &str = r"Software\Helium\Launcher";
