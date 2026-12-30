@@ -302,10 +302,7 @@ mod tests {
 
         let chosen = add_and_select_in(&game, Some(&launcher), "  Hero_42 ").unwrap();
         assert_eq!(chosen, "Hero_42");
-        assert_eq!(
-            crate::offline_name::kept(&game).as_deref(),
-            Some("Hero_42")
-        );
+        assert_eq!(crate::offline_name::kept(&game).as_deref(), Some("Hero_42"));
 
         let parsed: Value = serde_json::from_str(&fs::read_to_string(&acct_file).unwrap()).unwrap();
         assert_eq!(parsed["selected_player"]["Offline"], "Hero_42");

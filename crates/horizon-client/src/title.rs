@@ -182,10 +182,6 @@ struct Edition3d {
 
 impl Default for Edition3d {
     fn default() -> Self {
-        let active_player = saves.parent().map_or_else(
-            || crate::offline_name::generate(0),
-            |dir| crate::account_switcher::resolve_active_name(dir, None),
-        );
         Self {
             main_secs: 0.0,
             yaw_deg: 0.0,
@@ -324,10 +320,6 @@ impl WorldEntry {
     }
     /// `CorruptedLevelSummary`: named after its folder, nothing else known.
     fn corrupted(folder: String, modified: std::time::SystemTime) -> Self {
-        let active_player = saves.parent().map_or_else(
-            || crate::offline_name::generate(0),
-            |dir| crate::account_switcher::resolve_active_name(dir, None),
-        );
         Self {
             name: folder.clone(),
             folder,
@@ -1026,6 +1018,7 @@ impl Mode {
             Self::Onboarding(_) => "onboarding",
             Self::GraphicsApi(_) => "graphics_api",
             Self::BanNotice(_) => "ban_notice",
+            Self::Accounts => "account_switcher",
         }
     }
 }
@@ -3035,7 +3028,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                     join(&[&notice.title().plain(), &notice.message(now).plain()]),
                 )
             }
-            Mode::Accounts => ScreenInfo::new("account_switcher", "Account Switcher".into()),
+            Mode::Accounts => ScreenInfo::new("account_switcher", "Account Switcher".to_owned()),
             Mode::Delete { world } => ScreenInfo::new(
                 "delete_world",
                 join(&[
@@ -3934,9 +3927,11 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
         match &mut self.mode {
             Mode::Multiplayer(screen) => screen.focused_text(),
             Mode::Realms(screen) => screen.focused_text(),
-            Mode::Accounts if self.account_focused => {
-                Some((crate::account_switcher::FIELD_ID, &mut self.account_input, 16))
-            }
+            Mode::Accounts if self.account_focused => Some((
+                crate::account_switcher::FIELD_ID,
+                &mut self.account_input,
+                16,
+            )),
             mode => caret_field(mode, self.search_focused, &mut self.search),
         }
     }

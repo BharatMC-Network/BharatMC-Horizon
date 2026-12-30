@@ -10644,12 +10644,6 @@ impl Game<'_> {
         // A mod hiding the reload overlay drew over this frame in
         // `reload_overlay`; its vertices ride on top of the HUD and screen.
         if let Some(mut draw) = self.reload_overlay_draw.take() {
-            hud.append(&mut draw);
-        }
-        self.resolve_inline_profiles(&hud.inline_profiles);
-        if let Some((frame, style, logo)) = reload {
-            frame.draw(&mut hud, &self.gui.atlas, &style, &logo);
-        }
         self.hud_built(&hud, size, !transient_overlay);
         hud
     }

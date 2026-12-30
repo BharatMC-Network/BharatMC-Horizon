@@ -2301,6 +2301,7 @@
   "Helium never turns on Funnel: the server isn't put on the public internet, only shared with the people you invite.": "Helium never turns on Funnel: the server isn't put on the public internet, only shared with the people you invite.",
   "Helium options require a Helium instance. {name} plays Minecraft {version} (Java Edition).": "Helium options require a Helium instance. {name} plays Minecraft {version} (Java Edition).",
   "Helium runs a data pack's functions, function tags, predicates, item modifiers, recipes, loot tables, advancements, villager trades, damage types, most tags and most worldgen (biomes, features, structures, dimensions). Other files, such as world presets, are not read yet.": "Helium runs a data pack's functions, function tags, predicates, item modifiers, recipes, loot tables, advancements, villager trades, damage types, most tags and most worldgen (biomes, features, structures, dimensions). Other files, such as world presets, are not read yet.",
+  "Helium runs the mods it can port, from your own downloads.": "Helium runs the mods it can port, from your own downloads.",
   "Helium sets up the command line tool automatically.": "Helium sets up the command line tool automatically.",
   "Helium stopped before starting because its folders weren't marked as in use. Press Play again.": "Helium stopped before starting because its folders weren't marked as in use. Press Play again.",
   "Helium will first download a compiler ({size}) to build them.": "Helium will first download a compiler ({size}) to build them.",

@@ -217,10 +217,6 @@ impl Title {
                 wrapped(atlas, &missing_biome_regions::message(missing), w - 50.0).len()
             }
             Mode::Onboarding(_) => onboarding::title_lines(atlas).len(),
-            Mode::Accounts => {
-                self.account_button.set([0.0; 4]);
-                self.draw_accounts(atlas, batch, cursor, phases);
-            }
             Mode::BanNotice(notice) => {
                 self.ban_layout(atlas, w, h, notice);
                 return;

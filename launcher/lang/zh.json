@@ -2417,6 +2417,7 @@
   "Helium never turns on Funnel: the server isn't put on the public internet, only shared with the people you invite.": "Helium 绝不会开启 Funnel：服务器不会暴露在公共互联网上，仅与受邀好友共享。",
   "Helium options require a Helium instance. {name} plays Minecraft {version} (Java Edition).": "Helium 选项仅适用于 Helium 实例。{name} 运行的是 Minecraft {version}（Java 版）。",
   "Helium runs a data pack's functions, function tags, predicates, item modifiers, recipes, loot tables, advancements, villager trades, damage types, most tags and most worldgen (biomes, features, structures, dimensions). Other files, such as world presets, are not read yet.": "Helium 会运行数据包中的函数、函数标签、谓词、物品修饰器、配方、战利品表、进度、村民交易、伤害类型、大部分标签以及大部分世界生成内容（生物群系、地物、结构、维度）。世界预设等其他文件暂时还不会读取。",
+  "Helium runs the mods it can port, from your own downloads.": "Helium 会运行它可以移植的模组，均来自您自己的下载。",
   "Helium sets up the command line tool automatically.": "Helium 会自动设置命令行工具。",
   "Helium stopped before starting because its folders weren't marked as in use. Press Play again.": "Helium 在启动前停止，因为其文件夹未标记为正在使用。请再次点击开始游戏。",
   "Helium will first download a compiler ({size}) to build them.": "Helium 会先下载一个编译器（{size}）来构建它们。",

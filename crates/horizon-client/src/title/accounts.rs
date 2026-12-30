@@ -92,10 +92,7 @@ impl Title {
         batch.text(atlas, title, ((w - tw) * 0.5).floor(), 14.0, u32::MAX, true);
 
         let active_uuid = account_switcher::short_uuid(&self.active_player);
-        let sub = format!(
-            "Active: {} (Offline · {})",
-            self.active_player, active_uuid
-        );
+        let sub = format!("Active: {} (Offline · {})", self.active_player, active_uuid);
         let sw = HudBatch::text_width(atlas, &sub);
         batch.text(
             atlas,
@@ -135,22 +132,8 @@ impl Title {
             );
         }
 
-        let draw_btn = |r: [f32; 4], label: &str, enabled: bool| {
-            let hov = enabled && crate::ui::hovered(cursor, r[0], r[1], r[2], r[3]);
-            crate::ui::button(
-                batch,
-                atlas,
-                r[0],
-                r[1],
-                r[2],
-                r[3],
-                &Text::literal(label),
-                enabled,
-                hov,
-            );
-        };
-        draw_btn(l.add_rect, "Add & Use", true);
-        draw_btn(l.random_rect, "Random", true);
+        draw_acct_btn(batch, atlas, cursor, l.add_rect, "Add & Use", true);
+        draw_acct_btn(batch, atlas, cursor, l.random_rect, "Random", true);
 
         let (page, pages, end) = visible_slice(self.accounts_list.len(), self.account_scroll);
         let start = page * PER_PAGE;
@@ -179,8 +162,22 @@ impl Title {
             );
             let del_rect = [l.box_left + l.box_w - 28.0, y + 1.0, 26.0, 20.0];
             let use_rect = [del_rect[0] - 66.0, y + 1.0, 62.0, 20.0];
-            draw_btn(use_rect, if active { "Active" } else { "Switch" }, !active);
-            draw_btn(del_rect, "X", self.accounts_list.len() > 1);
+            draw_acct_btn(
+                batch,
+                atlas,
+                cursor,
+                use_rect,
+                if active { "Active" } else { "Switch" },
+                !active,
+            );
+            draw_acct_btn(
+                batch,
+                atlas,
+                cursor,
+                del_rect,
+                "X",
+                self.accounts_list.len() > 1,
+            );
         }
 
         if let Some((is_err, msg)) = &self.account_status {
@@ -194,10 +191,17 @@ impl Title {
         }
 
         if pages > 1 {
-            draw_btn(l.prev_rect, "< Prev", page > 0);
-            draw_btn(l.next_rect, "Next >", page + 1 < pages);
+            draw_acct_btn(batch, atlas, cursor, l.prev_rect, "< Prev", page > 0);
+            draw_acct_btn(
+                batch,
+                atlas,
+                cursor,
+                l.next_rect,
+                "Next >",
+                page + 1 < pages,
+            );
         }
-        draw_btn(l.back_rect, "Back", true);
+        draw_acct_btn(batch, atlas, cursor, l.back_rect, "Back", true);
     }
 
     pub(super) fn switch_to_offline(&mut self, raw: &str) -> Action {
@@ -242,7 +246,13 @@ impl Title {
             return (Action::None, false);
         }
         self.account_focused = false;
-        if crate::ui::hovered((x, y), l.add_rect[0], l.add_rect[1], l.add_rect[2], l.add_rect[3]) {
+        if crate::ui::hovered(
+            (x, y),
+            l.add_rect[0],
+            l.add_rect[1],
+            l.add_rect[2],
+            l.add_rect[3],
+        ) {
             let raw = self.account_input.clone();
             let act = self.switch_to_offline(&raw);
             return (act, true);
@@ -315,7 +325,11 @@ impl Title {
                     self.game_root_dir(),
                     Some(&self.active_player),
                 );
-                let max_page = self.accounts_list.len().div_ceil(PER_PAGE).saturating_sub(1);
+                let max_page = self
+                    .accounts_list
+                    .len()
+                    .div_ceil(PER_PAGE)
+                    .saturating_sub(1);
                 self.account_scroll = self.account_scroll.min(max_page);
                 self.account_status = Some((false, format!("Removed {name}")));
                 return (Action::None, true);
@@ -323,6 +337,28 @@ impl Title {
         }
         (Action::None, false)
     }
+}
+
+fn draw_acct_btn(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    cursor: (f32, f32),
+    r: [f32; 4],
+    label: &str,
+    enabled: bool,
+) {
+    let hov = enabled && crate::ui::hovered(cursor, r[0], r[1], r[2], r[3]);
+    crate::ui::button(
+        batch,
+        atlas,
+        r[0],
+        r[1],
+        r[2],
+        r[3],
+        &Text::literal(label),
+        enabled,
+        hov,
+    );
 }
 
 #[cfg(test)]
