@@ -79,16 +79,16 @@ jobs:
         run: |
           cargo test -p horizon-pvp-hud --lib
           cargo test -p horizon-client-render --lib pvp::tests
-      - name: Test horizon-client-lib offline_name & account_switcher
+      - name: Test horizon-client-lib offline_name, account_switcher & lan online mode
         run: |
           cargo test -p horizon-client-lib --lib --features offline offline_name
           cargo test -p horizon-client-lib --lib --features offline account_switcher
-      - name: Test horizon-client offline_name
-        run: cargo test -p horizon-client --lib --features offline offline_name
+          cargo test -p horizon-client-lib --lib online_mode_lan_follows_host_account
       - name: Test horizon-client helium_mods
+        env:
+          CARGO_BUILD_JOBS: "1"
+          RUSTFLAGS: "-C link-arg=-Wl,--no-keep-memory"
         run: cargo test -p horizon-client --lib --features offline helium_mods
-      - name: Test horizon-client online_mode_lan_follows_host_account
-        run: cargo test -p horizon-client --lib online_mode_lan_follows_host_account
 
   build:
     name: build ${{ matrix.os }}
