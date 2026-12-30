@@ -2139,6 +2139,7 @@ impl Game<'_> {
             Screen::Mod => "mod",
             Screen::HudEditor => "hud-editor",
             Screen::HeliumMods => "helium-mods",
+            Screen::AccountSwitcher => "account-switcher",
             Screen::Overlay(_) => self.overlay_control_name().unwrap_or("overlay"),
         }
     }

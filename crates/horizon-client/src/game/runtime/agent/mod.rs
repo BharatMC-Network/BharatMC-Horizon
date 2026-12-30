@@ -574,6 +574,7 @@ impl Game<'_> {
             Screen::Mod => "mod",
             Screen::HudEditor => "hud-editor",
             Screen::HeliumMods => "helium-mods",
+            Screen::AccountSwitcher => "account-switcher",
             Screen::Overlay(_) => self.overlay_control_name().unwrap_or("overlay"),
         }
     }
@@ -874,6 +875,10 @@ impl Game<'_> {
             }
             Mode::Onboarding(_) => json!({ "mode": "accessibility-onboarding" }),
             Mode::BanNotice(_) => json!({ "mode": "ban-notice" }),
+            Mode::Accounts => json!({
+                "mode": "account-switcher",
+                "active": title.active_player,
+            }),
         }
     }
 

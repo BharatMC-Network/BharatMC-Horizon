@@ -28,12 +28,25 @@ const C_OK: u32 = 0xFF_34_D3_99;
 const C_ERR: u32 = 0xFF_F8_71_71;
 const C_OFF_PILL: u32 = 0xFF_1E_29_3B;
 
-#[derive(Default)]
 pub(in crate::game) struct AccountUi {
     pub(super) accounts: Vec<String>,
     pub(super) input: EditBox,
     pub(super) status: Option<(bool, String)>,
     pub(super) page: usize,
+}
+
+impl Default for AccountUi {
+    fn default() -> Self {
+        let mut input = EditBox::new(0.0, 0.0, 200.0, 24.0);
+        input.edit.max_length = 16;
+        input.focused = false;
+        Self {
+            accounts: Vec::new(),
+            input,
+            status: None,
+            page: 0,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -109,11 +122,9 @@ impl Game<'_> {
         let active = self.options.player_name();
         let accounts = account_switcher::load_accounts(&Game::game_dir(), Some(&active));
         self.account_ui.accounts = accounts;
-        self.account_ui.input = EditBox {
-            max_length: 16,
-            focused: true,
-            ..Default::default()
-        };
+        self.account_ui.input = EditBox::new(0.0, 0.0, 200.0, 24.0);
+        self.account_ui.input.edit.max_length = 16;
+        self.account_ui.input.focused = true;
         self.account_ui.status = None;
         self.account_ui.page = 0;
         self.set_screen(Screen::AccountSwitcher);
@@ -130,9 +141,9 @@ impl Game<'_> {
                 self.options.player_name = Some(name.clone());
                 self.account_ui.accounts =
                     account_switcher::load_accounts(&Game::game_dir(), Some(&name));
-                self.account_ui.input.value.clear();
-                self.account_ui.input.cursor = 0;
-                self.account_ui.input.highlight = 0;
+                self.account_ui.input.edit.value.clear();
+                self.account_ui.input.edit.cursor = 0;
+                self.account_ui.input.edit.highlight = 0;
                 self.account_ui.status = Some((
                     false,
                     format!("Switched to {name} (reconnect or open a server to use it)"),

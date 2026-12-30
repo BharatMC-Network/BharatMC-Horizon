@@ -499,6 +499,7 @@ fn screen_ids_are_distinct_and_stable() {
         Screen::Mod,
         Screen::HudEditor,
         Screen::HeliumMods,
+        Screen::AccountSwitcher,
         Screen::DebugOptions,
     ];
     let ids: Vec<&'static str> = all.iter().map(|screen| screen.id()).collect();

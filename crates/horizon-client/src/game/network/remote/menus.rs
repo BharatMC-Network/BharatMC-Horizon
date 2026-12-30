@@ -559,6 +559,7 @@ impl Game<'_> {
             }
             Screen::Playing
             | Screen::HeliumMods
+            | Screen::AccountSwitcher
             | Screen::Chat
             | Screen::Dead
             | Screen::Stats
