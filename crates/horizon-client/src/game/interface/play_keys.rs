@@ -68,6 +68,17 @@ impl Game<'_> {
             }
             return Ok(false);
         }
+        if self.settings.extras.pvp.freelook
+            && self.settings.extras.pvp.freelook_toggle
+            && self.screen == Screen::Playing
+            && !self.screen_over_playing()
+            && self.player.is_some()
+            && horizon_client::keybinds::key_code(&self.settings.extras.pvp.freelook_key)
+                == Some(raw)
+        {
+            self.pvp.freelook_toggled_on = !self.pvp.freelook_toggled_on;
+            return Ok(false);
+        }
         if raw == KeyCode::ShiftRight {
             if self.screen == Screen::Playing
                 && !self.screen_over_playing()

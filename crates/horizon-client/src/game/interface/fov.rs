@@ -344,8 +344,10 @@ impl Game<'_> {
             death_time: self.death_time().map(|t| t as f32 + partial),
         };
         let vanilla_strength = self.settings.file.double("damageTiltStrength");
-        let mut strength = vanilla_strength;
-        let mut canceled = false;
+        let helium_hurt_scale =
+            f64::from(self.settings.extras.pvp.tweaks.hurt_cam_shake.min(100)) / 100.0;
+        let mut strength = vanilla_strength * helium_hurt_scale;
+        let mut canceled = self.settings.extras.pvp.tweaks.hurt_cam_shake == 0;
         if (hurt.hurt_time > 0.0 || hurt.death_time.is_some())
             && mod_api::__private::enabled_listened(mod_api::HookId::HurtCamera)
         {
@@ -358,7 +360,7 @@ impl Game<'_> {
             });
             // Vanilla's damage waveform can scale strength by up to 14 before narrowing to f32.
             if !strength.is_finite() || strength.abs() > f64::from(f32::MAX) / 14.0 {
-                strength = vanilla_strength;
+                strength = vanilla_strength * helium_hurt_scale;
             }
             if hurt_dir.is_finite() && hurt_dir != hurt.hurt_dir {
                 hurt.hurt_dir = hurt_dir % 360.0;

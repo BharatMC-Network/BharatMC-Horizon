@@ -48,24 +48,28 @@ pub(in crate::game) struct PvpState {
     pub(in crate::game) editor: Option<crate::game::hud_editor::HudEditor>,
     /// Active category tab in the Right-Shift Helium Mods menu.
     pub(in crate::game) helium_mods_tab: crate::game::helium_mods::Tab,
-    /// When true, built-in C-key OptiZoom is turned off.
+    /// When true, built-in Scroll Zoom key is turned off.
     pub(in crate::game) helium_zoom_off: bool,
-    /// Current OptiZoom magnification multiplier (defaults to 4.0 when <= 0).
+    /// Current Scroll Zoom magnification multiplier (defaults to 4.0 when <= 0).
     pub(in crate::game) helium_zoom_factor: f32,
-    /// When true, holding Left Alt rotates camera view only (server yaw/pitch stay fixed).
-    pub(in crate::game) freelook_enabled: bool,
+    /// Toggle-mode latch for FreeLook when `pvp.freelook_toggle` is enabled.
+    pub(in crate::game) freelook_toggled_on: bool,
+    /// Previous `CameraType` stashed while FreeLook or Snaplook overrides the camera.
+    pub(in crate::game) freelook_saved_camera: Option<horizon_client::camera::CameraType>,
     pub(in crate::game) freelook_yaw: Option<f32>,
     pub(in crate::game) freelook_pitch: Option<f32>,
+    /// Last targeted entity HP `(entity_id, last_hp, hit_time_sec, last_delta)` for Damage Indicator.
+    pub(in crate::game) target_last_health: Option<(u32, f32, f64, f32)>,
     /// The open chat's box holds a chat search's query (Ctrl+F).
     pub(in crate::game) chat_search: bool,
     /// What the chat box held when the search borrowed it.
     pub(in crate::game) chat_search_aside: String,
 }
 impl PvpState {
-    /// Active OptiZoom magnification multiplier (`4.0x` by default, scrollable `1.5x..=12.0x`).
+    /// Active Scroll Zoom magnification multiplier (`4.0x` by default, scrollable `1.25x..=20.0x`).
     pub(in crate::game) fn zoom_factor(&self) -> f32 {
-        if self.helium_zoom_factor >= 1.5 {
-            self.helium_zoom_factor
+        if self.helium_zoom_factor >= 1.25 {
+            self.helium_zoom_factor.min(20.0)
         } else {
             4.0
         }

@@ -3,7 +3,7 @@
 use super::subtitles::{Subtitles, in_game_ui, subtitles};
 use super::{Game, GuiMetrics, Screen};
 use horizon_client::{
-    hud::{HudAtlas, HudBatch},
+    hud::{HudAtlas, HudBatch, rgba},
     hud_layout, hud_overlays,
 };
 use std::time::Duration;
@@ -88,6 +88,68 @@ impl Game<'_> {
         self.draw_touch_controls(size, batch);
         #[cfg(target_os = "ios")]
         self.draw_touch_over_hud(batch);
+    }
+
+    fn draw_helium_damage_indicator(&mut self, batch: &mut HudBatch, wi: i32, hi: i32) {
+        let now = self.started.elapsed().as_secs_f64();
+        let target = self
+            .mob_hit()
+            .and_then(|(i, _, _)| self.mobs.get(i))
+            .map(|m| (m.id, m.health.max(0.0), m.attrs.max_health));
+        if let Some((id, hp, max_hp)) = target {
+            match self.pvp.target_last_health {
+                Some((prev_id, prev_hp, hit_t, prev_delta)) if prev_id == id => {
+                    if hp + 0.05 < prev_hp {
+                        self.pvp.target_last_health = Some((id, hp, now, prev_hp - hp));
+                    } else {
+                        self.pvp.target_last_health = Some((id, hp, hit_t, prev_delta));
+                    }
+                }
+                _ => {
+                    self.pvp.target_last_health = Some((id, hp, 0.0, 0.0));
+                }
+            }
+            if max_hp > 0.0 {
+                let cx = wi as f32 * 0.5 + 14.0;
+                let cy = hi as f32 * 0.5 - 4.0;
+                let ratio = (hp / max_hp).clamp(0.0, 1.0);
+                let bw = 34.0;
+                batch.fill(
+                    &self.gui.atlas,
+                    cx - 1.0,
+                    cy - 1.0,
+                    bw + 2.0,
+                    5.0,
+                    rgba(7, 17, 32, 180),
+                );
+                let bar_c = if ratio > 0.6 {
+                    rgba(74, 222, 128, 235)
+                } else if ratio > 0.3 {
+                    rgba(250, 204, 21, 235)
+                } else {
+                    rgba(248, 113, 113, 240)
+                };
+                if ratio > 0.0 {
+                    batch.fill(&self.gui.atlas, cx, cy, (bw * ratio).max(1.0), 3.0, bar_c);
+                }
+            }
+        }
+        if let Some((_, _, hit_t, delta)) = self.pvp.target_last_health
+            && delta > 0.05
+            && hit_t > 0.0
+            && (now - hit_t) <= 1.2
+        {
+            let age = ((now - hit_t) / 1.2) as f32;
+            let alpha = ((1.0 - age) * 245.0).round().clamp(0.0, 255.0) as u8;
+            let tx = wi as f32 * 0.5 + 14.0;
+            let ty = hi as f32 * 0.5 - 15.0 - age * 6.0;
+            let msg = if (delta - delta.round()).abs() < 0.05 {
+                format!("-{:.0}", delta.round())
+            } else {
+                format!("-{delta:.1}")
+            };
+            batch.text_styled(&self.gui.atlas, &msg, tx, ty, rgba(248, 113, 113, alpha), true);
+        }
     }
     #[cfg(test)]
     pub(super) fn hud_layers(&mut self, size: [u32; 2]) -> HudBatch {
@@ -371,7 +433,37 @@ impl Game<'_> {
                             &mut glyph_scratch,
                         );
                     }
+                    if g.settings.extras.pvp.tweaks.attack_indicator_bar {
+                        let cx = wi as f32 * 0.5;
+                        let cy = hi as f32 * 0.5 + 12.0;
+                        let bar_w = 34.0;
+                        let frac = strength.clamp(0.0, 1.0);
+                        let bx = (cx - bar_w * 0.5).floor();
+                        let by = cy.floor();
+                        batch.fill(
+                            &g.gui.atlas,
+                            bx - 1.0,
+                            by - 1.0,
+                            bar_w + 2.0,
+                            5.0,
+                            rgba(7, 17, 32, 180),
+                        );
+                        let fill_c = if frac >= 1.0 {
+                            rgba(74, 222, 128, 240)
+                        } else {
+                            rgba(56, 189, 248, 230)
+                        };
+                        if frac > 0.0 {
+                            batch.fill(&g.gui.atlas, bx, by, (bar_w * frac).max(1.0), 3.0, fill_c);
+                        }
+                    }
                 });
+            }
+            if !spectator
+                && !self.overlay_holds_view()
+                && self.settings.extras.pvp.tweaks.damage_indicator
+            {
+                self.draw_helium_damage_indicator(batch, wi, hi);
             }
             self.gui_layer("minecraft:hotbar", batch, |g, batch| {
                 if spectator {

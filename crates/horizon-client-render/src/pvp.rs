@@ -756,6 +756,14 @@ pub struct Tweaks {
     pub time: Option<ViewTime>,
     /// The weather this player sees, `None` for the world's. Never sent to the server.
     pub weather: Option<ViewWeather>,
+    /// Damage camera tilt intensity in percent (`100` is vanilla, `0` disables hurt shake).
+    pub hurt_cam_shake: u8,
+    /// Draws a wide progress bar below the crosshair for the attack cooldown indicator.
+    pub attack_indicator_bar: bool,
+    /// Draws live client-side heart/HP readouts below player and targeted mob nametags.
+    pub health_indicator: bool,
+    /// Shows target damage delta readout when a hovered living entity loses health.
+    pub damage_indicator: bool,
 }
 impl Default for Tweaks {
     fn default() -> Self {
@@ -771,12 +779,17 @@ impl Default for Tweaks {
             legacy_crouch_pose: false,
             time: None,
             weather: None,
+            hurt_cam_shake: 100,
+            attack_indicator_bar: false,
+            health_indicator: false,
+            damage_indicator: false,
         }
     }
 }
 pub const FIRE_LOWER: (u8, u8) = (0, 80);
 pub const SHIELD_SIZES: (u8, u8) = (50, 100);
 pub const TOTEM_SIZES: (u8, u8) = (25, 100);
+pub const HURT_CAM_SHAKES: (u8, u8) = (0, 100);
 impl Tweaks {
     /// `colour` as the glint shaders read it: `0` for vanilla's, else `0xFF` alpha over RGB in
     /// little-endian bytes (`unpack4x8unorm`'s order).
@@ -831,6 +844,17 @@ pub struct Pvp {
     /// The key that opens the HUD editor from the game (unbound at first).
     pub editor_key: String,
     pub combat: Combat,
+    /// Built-in 360° 3rd-person FreeLook toggle (key defaults to `key.keyboard.z`).
+    pub freelook: bool,
+    pub freelook_key: String,
+    /// When true, FreeLook toggles on/off per press instead of hold-to-orbit.
+    pub freelook_toggle: bool,
+    /// Optional quick front-view peek key (unbound by default).
+    pub snaplook_key: String,
+    /// Editable hotkey for Scroll Zoom (defaults to `key.keyboard.c`).
+    pub zoom_key: String,
+    /// Reset scroll zoom factor back to 4.0x on key release.
+    pub zoom_reset_on_release: bool,
 }
 /// The HUD editor key's name for the controls (`Extras::set_key`).
 pub const HUD_EDITOR_KEY: &str = "horizon.hud_editor";
@@ -847,6 +871,12 @@ impl Default for Pvp {
             layout: crate::pvp_hud::Layout::default(),
             editor_key: "key.keyboard.unknown".into(),
             combat: Combat::default(),
+            freelook: true,
+            freelook_key: "key.keyboard.z".into(),
+            freelook_toggle: false,
+            snaplook_key: "key.keyboard.unknown".into(),
+            zoom_key: "key.keyboard.c".into(),
+            zoom_reset_on_release: true,
         }
     }
 }
@@ -980,6 +1010,18 @@ impl Pvp {
                     v => ViewWeather::parse(v).or(t.weather),
                 }
             }
+            "hurtCamShake" => t.hurt_cam_shake = num(value, HURT_CAM_SHAKES, t.hurt_cam_shake),
+            "attackIndicatorBar" => t.attack_indicator_bar = flag(value, t.attack_indicator_bar),
+            "healthIndicator" => t.health_indicator = flag(value, t.health_indicator),
+            "damageIndicator" => t.damage_indicator = flag(value, t.damage_indicator),
+            "freelook" => self.freelook = flag(value, self.freelook),
+            "freelookKey" if value.starts_with("key.") => self.freelook_key = value.to_owned(),
+            "freelookToggle" => self.freelook_toggle = flag(value, self.freelook_toggle),
+            "snaplookKey" if value.starts_with("key.") => self.snaplook_key = value.to_owned(),
+            "zoomKey" if value.starts_with("key.") => self.zoom_key = value.to_owned(),
+            "zoomResetOnRelease" => {
+                self.zoom_reset_on_release = flag(value, self.zoom_reset_on_release)
+            }
             _ => return false,
         }
         true
@@ -1112,6 +1154,20 @@ impl Pvp {
             out,
             "combatFeel:{feel}\ncombatIndicator:{}\ncombatSounds:{}\ncombatRules:{}\n",
             c.indicator, c.sounds, c.rules
+        );
+        let _ = write!(
+            out,
+            "hurtCamShake:{}\nattackIndicatorBar:{}\nhealthIndicator:{}\ndamageIndicator:{}\nfreelook:{}\nfreelookKey:{}\nfreelookToggle:{}\nsnaplookKey:{}\nzoomKey:{}\nzoomResetOnRelease:{}\n",
+            t.hurt_cam_shake,
+            t.attack_indicator_bar,
+            t.health_indicator,
+            t.damage_indicator,
+            self.freelook,
+            self.freelook_key,
+            self.freelook_toggle,
+            self.snaplook_key,
+            self.zoom_key,
+            self.zoom_reset_on_release,
         );
     }
 }

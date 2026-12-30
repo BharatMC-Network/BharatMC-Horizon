@@ -255,7 +255,9 @@ impl Game<'_> {
             .board
             .display_objective(sb::SLOT_BELOW_NAME)
             .is_some();
+        let health_ind = self.settings.extras.pvp.tweaks.health_indicator;
         let has_mob_candidates = hooks
+            || health_ind
             || !players.is_empty()
             || own.is_some()
             || self.mobs.iter().any(|m| {
@@ -287,7 +289,10 @@ impl Game<'_> {
                 // A mannequin with no name still shows its description.
                 let name = match &m.custom_name {
                     Some(name) => Cow::Borrowed(name.as_str()),
-                    None if hooks || m.species() == horizon_client::mobs::Species::Mannequin => {
+                    None if hooks
+                        || (health_ind && Some(m.id) == target)
+                        || m.species() == horizon_client::mobs::Species::Mannequin =>
+                    {
                         Cow::Borrowed("")
                     }
                     None => return None,
@@ -376,7 +381,7 @@ impl Game<'_> {
                 let name_shown = sb::name_shown(team, viewer, view)
                     && (!is_own || !view.is_vehicle)
                     && (player || m.name_visible || Some(m.id) == target)
-                    && (player || m.custom_name.is_some());
+                    && (player || m.custom_name.is_some() || (health_ind && Some(m.id) == target));
                 let mut visible = name_shown;
                 let mut text = None;
                 let mut faded_alpha = None;
@@ -460,7 +465,33 @@ impl Game<'_> {
                         lift = f64::from(9.0f32 * 1.15 * 0.025);
                     }
                 }
-                lines.push((shown, lift));
+                if health_ind
+                    && lines.is_empty()
+                    && m.attrs.max_health > 0.0
+                    && (player || Some(m.id) == target)
+                    && distance_sqr < m.below_name_distance().powi(2)
+                {
+                    let hp = m.health.max(0.0);
+                    let max = m.attrs.max_health;
+                    let ratio = (hp / max).clamp(0.0, 1.0);
+                    let color = if ratio > 0.6 {
+                        0x55_FF_55
+                    } else if ratio > 0.3 {
+                        0xFF_E0_55
+                    } else {
+                        0xFF_55_55
+                    };
+                    let label = if (hp - hp.round()).abs() < 0.05 {
+                        format!("♥ {:.0}/{:.0}", hp.round(), max.round())
+                    } else {
+                        format!("♥ {hp:.1}/{:.0}", max.round())
+                    };
+                    lines.push((Text::colored(label, color), 0.0));
+                    lift = f64::from(9.0f32 * 1.15 * 0.025);
+                }
+                if player || m.custom_name.is_some() || lines.is_empty() {
+                    lines.push((shown, lift));
+                }
                 let l = self.world.light(
                     m.position.x.floor() as i32,
                     (m.position.y + f64::from(m.height())).floor() as i32,

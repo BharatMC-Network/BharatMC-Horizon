@@ -414,3 +414,42 @@ fn shield_and_apple_skin_hud_options_round_trip() {
     assert_eq!(back.hud.shield_corner, Corner::TopRight);
     assert!(back.hud.apple_skin);
 }
+
+#[test]
+fn helium_camera_and_indicator_options_round_trip() {
+    let mut pvp = Pvp::default();
+    assert!(pvp.freelook);
+    assert_eq!(pvp.freelook_key, "key.keyboard.z");
+    assert_eq!(pvp.zoom_key, "key.keyboard.c");
+    assert_eq!(pvp.tweaks.hurt_cam_shake, 100);
+
+    pvp.freelook = false;
+    pvp.freelook_key = "key.keyboard.v".into();
+    pvp.freelook_toggle = true;
+    pvp.snaplook_key = "key.keyboard.b".into();
+    pvp.zoom_key = "key.keyboard.x".into();
+    pvp.zoom_reset_on_release = false;
+    pvp.tweaks.hurt_cam_shake = 0;
+    pvp.tweaks.attack_indicator_bar = true;
+    pvp.tweaks.health_indicator = true;
+    pvp.tweaks.damage_indicator = true;
+
+    let mut text = String::new();
+    pvp.serialize(&mut text);
+    let mut back = Pvp::default();
+    for line in text.lines() {
+        if let Some((k, v)) = line.split_once(':') {
+            back.parse_line(k, v);
+        }
+    }
+    assert!(!back.freelook);
+    assert_eq!(back.freelook_key, "key.keyboard.v");
+    assert!(back.freelook_toggle);
+    assert_eq!(back.snaplook_key, "key.keyboard.b");
+    assert_eq!(back.zoom_key, "key.keyboard.x");
+    assert!(!back.zoom_reset_on_release);
+    assert_eq!(back.tweaks.hurt_cam_shake, 0);
+    assert!(back.tweaks.attack_indicator_bar);
+    assert!(back.tweaks.health_indicator);
+    assert!(back.tweaks.damage_indicator);
+}

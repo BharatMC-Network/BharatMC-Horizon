@@ -353,7 +353,27 @@ impl Game<'_> {
         // Minecraft.cameraEntity: a server's spectator camera on a mob or
         // another player.
         let freelook = self.freelook_active();
-        if !freelook {
+        let snaplook = !freelook && self.snaplook_active();
+        if freelook {
+            if self.pvp.freelook_saved_camera.is_none() {
+                self.pvp.freelook_saved_camera = Some(self.camera_type);
+            }
+            if self.camera_type != CameraType::ThirdPersonBack {
+                self.apply_camera_type(CameraType::ThirdPersonBack);
+            }
+        } else if snaplook {
+            if self.pvp.freelook_saved_camera.is_none() {
+                self.pvp.freelook_saved_camera = Some(self.camera_type);
+            }
+            if self.camera_type != CameraType::ThirdPersonFront {
+                self.apply_camera_type(CameraType::ThirdPersonFront);
+            }
+        } else {
+            if let Some(prev) = self.pvp.freelook_saved_camera.take()
+                && self.camera_type != prev
+            {
+                self.apply_camera_type(prev);
+            }
             self.pvp.freelook_yaw = None;
             self.pvp.freelook_pitch = None;
         }
@@ -812,15 +832,50 @@ impl Game<'_> {
             self.yaw += crate::camera::wrap_degrees(yaw - self.yaw);
         }
     }
-    /// True when Freelook is toggled on and the player holds Left Alt in live play.
+    /// True when the player triggers a configured keybind without Ctrl interference.
+    pub(super) fn helium_hotkey_held(&self, binding: &str) -> bool {
+        let Some(code) = horizon_client::keybinds::key_code(binding) else {
+            return false;
+        };
+        if !self.physical_keys.contains(&code) {
+            return false;
+        }
+        let is_modifier = matches!(
+            code,
+            winit::keyboard::KeyCode::ControlLeft
+                | winit::keyboard::KeyCode::ControlRight
+                | winit::keyboard::KeyCode::AltLeft
+                | winit::keyboard::KeyCode::AltRight
+                | winit::keyboard::KeyCode::SuperLeft
+                | winit::keyboard::KeyCode::SuperRight
+        );
+        if !is_modifier
+            && (self.physical_keys.contains(&winit::keyboard::KeyCode::ControlLeft)
+                || self.physical_keys.contains(&winit::keyboard::KeyCode::ControlRight))
+        {
+            return false;
+        }
+        true
+    }
+    /// True when 360° 3rd-person FreeLook (`Z` by default, editable) is active in live play.
     pub(in crate::game) fn freelook_active(&self) -> bool {
-        self.pvp.freelook_enabled
+        let pvp = &self.settings.extras.pvp;
+        pvp.freelook
             && self.screen == Screen::Playing
             && !self.screen_over_playing()
             && self.player.is_some()
-            && self
-                .physical_keys
-                .contains(&winit::keyboard::KeyCode::AltLeft)
+            && if pvp.freelook_toggle {
+                self.pvp.freelook_toggled_on
+            } else {
+                self.helium_hotkey_held(&pvp.freelook_key)
+            }
+    }
+    /// True when Snaplook quick front-view peek key is held in live play.
+    pub(in crate::game) fn snaplook_active(&self) -> bool {
+        self.screen == Screen::Playing
+            && !self.screen_over_playing()
+            && self.player.is_some()
+            && self.helium_hotkey_held(&self.settings.extras.pvp.snaplook_key)
     }
     /// Rotate only the client-side Freelook camera angles without moving server yaw/pitch.
     pub(in crate::game) fn turn_freelook(&mut self, xo: f64, yo: f64) {

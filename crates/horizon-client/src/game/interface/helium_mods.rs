@@ -1,15 +1,13 @@
-//! Feather/Dawn-style Right-Shift mod menu overlay for Helium Client (`Screen::HeliumMods`).
-//! Uses `horizon_client::ui_theme::Ui` in resolution-independent dp and directly drives
-//! built-in PvP/HUD/utility settings (`self.settings.extras.pvp`, `self.settings`, hitboxes,
-//! fullbright, zoom, time changer).
+//! Right-Shift Helium overlay (`Screen::HeliumMods`) arranged by gameplay importance.
+//! Uses `horizon_client::ui_theme::Ui` in resolution-independent dp with zero per-frame heap
+//! allocations and drives `self.settings.extras.pvp` directly.
 use super::{Game, Screen};
 use horizon_client::hud::HudBatch;
 use horizon_client::pvp::ViewTime;
 use horizon_client::ui_theme::{Face, Ui};
-use winit::keyboard::KeyCode;
 
-const PANEL_W: f32 = 780.0;
-const PANEL_H: f32 = 562.0;
+const PANEL_W: f32 = 820.0;
+const PANEL_H: f32 = 590.0;
 const PAD: f32 = 22.0;
 const HEADER_H: f32 = 48.0;
 const TABS_Y: f32 = 62.0;
@@ -46,49 +44,53 @@ impl Tab {
 
     fn label(self) -> &'static str {
         match self {
-            Tab::All => "All Mods",
+            Tab::All => "By Priority",
             Tab::Hud => "HUD",
-            Tab::Pvp => "PvP & Movement",
+            Tab::Pvp => "Combat & Camera",
             Tab::Visual => "Visual & World",
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum ModId {
+    Freelook,
+    OptiZoom,
+    BetterHurtCam,
+    AttackBar,
+    HealthInd,
+    DamageInd,
+    LegacyPose,
+    Crosshair,
+    ToggleSprint,
+    LowFire,
+    HitColor,
+    Hitboxes,
     Fps,
     Ping,
-    Coords,
     Keystrokes,
     Cps,
     Armour,
+    AppleSkin,
+    Coords,
     Effects,
-    HeldItem,
-    Combo,
+    ShieldStatus,
     Reach,
+    Combo,
+    HeldItem,
     Speed,
     Clock,
     ServerAddr,
     HudBoxes,
-    AppleSkin,
-    ShieldStatus,
-    ToggleSprint,
-    ToggleSneak,
-    Freelook,
-    LegacyPose,
-    LegacyRules,
-    Crosshair,
-    HitColor,
-    Hitboxes,
-    SneakSnap,
     Fullbright,
-    OptiZoom,
-    ClearWater,
-    ClearLava,
-    LowFire,
+    ToggleSneak,
+    SneakSnap,
     ShieldSize,
     TotemSize,
+    ClearWater,
+    ClearLava,
     NumericEnchants,
+    LegacyRules,
     TimeChanger,
     WeatherChanger,
     CompactChat,
@@ -104,40 +106,46 @@ const fn entry(id: ModId, name: &'static str, tab: Tab) -> ModEntry {
     ModEntry { id, name, tab }
 }
 
+/// Ordered strictly by gameplay importance (core camera/combat first, then telemetry HUD, then
+/// situational world/visual tweaks).
 const MODS: &[ModEntry] = &[
+    entry(ModId::Freelook, "FreeLook 360 (Z)", Tab::Pvp),
+    entry(ModId::OptiZoom, "Zoom (C+Scroll)", Tab::Pvp),
+    entry(ModId::BetterHurtCam, "Better Hurt Cam", Tab::Pvp),
+    entry(ModId::AttackBar, "Attack Bar", Tab::Pvp),
+    entry(ModId::HealthInd, "Health Indicator", Tab::Pvp),
+    entry(ModId::DamageInd, "Damage Indicator", Tab::Pvp),
+    entry(ModId::LegacyPose, "1.8 Swing & Block", Tab::Pvp),
+    entry(ModId::Crosshair, "Custom Crosshair", Tab::Pvp),
+    entry(ModId::ToggleSprint, "Toggle Sprint", Tab::Pvp),
+    entry(ModId::LowFire, "Low Fire (50%)", Tab::Visual),
+    entry(ModId::HitColor, "Hit Color", Tab::Pvp),
+    entry(ModId::Hitboxes, "Hitboxes (F3+B)", Tab::Pvp),
     entry(ModId::Fps, "FPS Counter", Tab::Hud),
     entry(ModId::Ping, "Ping Display", Tab::Hud),
-    entry(ModId::Coords, "Coordinates", Tab::Hud),
     entry(ModId::Keystrokes, "Keystrokes", Tab::Hud),
     entry(ModId::Cps, "CPS Counter", Tab::Hud),
     entry(ModId::Armour, "Armor Status", Tab::Hud),
+    entry(ModId::AppleSkin, "AppleSkin HUD", Tab::Hud),
+    entry(ModId::Coords, "Coordinates", Tab::Hud),
     entry(ModId::Effects, "Potion Effects", Tab::Hud),
-    entry(ModId::HeldItem, "Held Count", Tab::Hud),
-    entry(ModId::Combo, "Combo Counter", Tab::Hud),
+    entry(ModId::ShieldStatus, "Shield Status", Tab::Hud),
     entry(ModId::Reach, "Reach Display", Tab::Hud),
+    entry(ModId::Combo, "Combo Counter", Tab::Hud),
+    entry(ModId::HeldItem, "Held Count", Tab::Hud),
     entry(ModId::Speed, "Speedometer", Tab::Hud),
     entry(ModId::Clock, "Clock", Tab::Hud),
     entry(ModId::ServerAddr, "Server IP", Tab::Hud),
     entry(ModId::HudBoxes, "HUD Boxes", Tab::Hud),
-    entry(ModId::AppleSkin, "AppleSkin HUD", Tab::Hud),
-    entry(ModId::ShieldStatus, "Shield Status", Tab::Hud),
-    entry(ModId::ToggleSprint, "Toggle Sprint", Tab::Pvp),
-    entry(ModId::ToggleSneak, "Toggle Sneak", Tab::Pvp),
-    entry(ModId::Freelook, "Freelook (Alt)", Tab::Pvp),
-    entry(ModId::LegacyPose, "1.8 Swing & Block", Tab::Pvp),
-    entry(ModId::LegacyRules, "1.8 Combat Rules", Tab::Pvp),
-    entry(ModId::Crosshair, "Custom Crosshair", Tab::Pvp),
-    entry(ModId::HitColor, "Hit Color", Tab::Pvp),
-    entry(ModId::Hitboxes, "Hitboxes (F3+B)", Tab::Pvp),
-    entry(ModId::SneakSnap, "1.8 Sneak Snap", Tab::Pvp),
     entry(ModId::Fullbright, "Fullbright", Tab::Visual),
-    entry(ModId::OptiZoom, "Zoom (C+Scroll)", Tab::Visual),
-    entry(ModId::ClearWater, "Clear Water", Tab::Visual),
-    entry(ModId::ClearLava, "Clear Lava", Tab::Visual),
-    entry(ModId::LowFire, "Low Fire (50%)", Tab::Visual),
+    entry(ModId::ToggleSneak, "Toggle Sneak", Tab::Pvp),
+    entry(ModId::SneakSnap, "1.8 Sneak Snap", Tab::Pvp),
     entry(ModId::ShieldSize, "Shield Size (60%)", Tab::Visual),
     entry(ModId::TotemSize, "Totem Size (50%)", Tab::Visual),
+    entry(ModId::ClearWater, "Clear Water", Tab::Visual),
+    entry(ModId::ClearLava, "Clear Lava", Tab::Visual),
     entry(ModId::NumericEnchants, "Numeric Enchants", Tab::Visual),
+    entry(ModId::LegacyRules, "1.8 Combat Rules", Tab::Pvp),
     entry(ModId::TimeChanger, "Time Changer", Tab::Visual),
     entry(ModId::WeatherChanger, "Weather Changer", Tab::Visual),
     entry(ModId::CompactChat, "Compact Chat", Tab::Visual),
@@ -184,7 +192,7 @@ fn panel_geometry(w: f32, h: f32, tab: Tab) -> PanelGeo {
     let reset = rect(px + pw - PAD - 88.0, py + ph - FOOTER_H + 8.0, 88.0, 24.0);
 
     let mut tx = px + PAD;
-    let tab_widths = [84.0, 62.0, 124.0, 114.0];
+    let tab_widths = [92.0, 62.0, 128.0, 114.0];
     let tabs = std::array::from_fn(|i| {
         let tw = tab_widths[i];
         let r = rect(tx, py + TABS_Y, tw, 26.0);
@@ -194,7 +202,7 @@ fn panel_geometry(w: f32, h: f32, tab: Tab) -> PanelGeo {
 
     let inner_w = pw - 2.0 * PAD;
     let card_w = ((inner_w - (COLS as f32 - 1.0) * CARD_GAP) / COLS as f32).floor();
-    let mut cards = Vec::new();
+    let mut cards = Vec::with_capacity(MODS.len());
     let mut idx = 0usize;
     for item in MODS {
         if tab != Tab::All && item.tab != tab {
@@ -266,13 +274,13 @@ fn next_view_weather(
 }
 
 impl Game<'_> {
-    /// True when the built-in OptiZoom key (`C`) is active during live gameplay.
+    /// True when the configurable Scroll Zoom key (`C` by default) is held during live play.
     pub(super) fn helium_zoom_active(&self) -> bool {
         !self.pvp.helium_zoom_off
             && self.screen == Screen::Playing
             && !self.screen_over_playing()
             && self.player.is_some()
-            && self.physical_keys.contains(&KeyCode::KeyC)
+            && self.helium_hotkey_held(&self.settings.extras.pvp.zoom_key)
     }
 
     pub(super) fn open_helium_mods(&mut self) {
@@ -303,6 +311,20 @@ impl Game<'_> {
         let pvp = &self.settings.extras.pvp;
         let on_off = |on: bool| (on, if on { "ON" } else { "OFF" });
         match id {
+            ModId::Freelook => on_off(pvp.freelook),
+            ModId::OptiZoom => on_off(!self.pvp.helium_zoom_off),
+            ModId::BetterHurtCam => {
+                if pvp.tweaks.hurt_cam_shake == 0 {
+                    (true, "0% SHAKE")
+                } else if pvp.tweaks.hurt_cam_shake < 100 {
+                    (true, "REDUCED")
+                } else {
+                    (false, "OFF")
+                }
+            }
+            ModId::AttackBar => on_off(pvp.tweaks.attack_indicator_bar),
+            ModId::HealthInd => on_off(pvp.tweaks.health_indicator),
+            ModId::DamageInd => on_off(pvp.tweaks.damage_indicator),
             ModId::Fps => on_off(pvp.hud.fps),
             ModId::Ping => on_off(pvp.hud.ping),
             ModId::Coords => on_off(pvp.hud.coords),
@@ -321,7 +343,6 @@ impl Game<'_> {
             ModId::ShieldStatus => on_off(pvp.hud.shield),
             ModId::ToggleSprint => on_off(self.settings.toggle_sprint),
             ModId::ToggleSneak => on_off(self.settings.toggle_crouch),
-            ModId::Freelook => on_off(self.pvp.freelook_enabled),
             ModId::LegacyPose => on_off(pvp.combat.legacy),
             ModId::LegacyRules => on_off(pvp.combat.rules),
             ModId::Crosshair => on_off(pvp.crosshair.custom),
@@ -333,7 +354,6 @@ impl Game<'_> {
             )),
             ModId::SneakSnap => on_off(pvp.tweaks.sneak_snap),
             ModId::Fullbright => on_off(self.fullbright()),
-            ModId::OptiZoom => on_off(!self.pvp.helium_zoom_off),
             ModId::ClearWater => on_off(pvp.tweaks.clear_water),
             ModId::ClearLava => on_off(pvp.tweaks.clear_lava),
             ModId::LowFire => on_off(pvp.tweaks.fire_lower > 0),
@@ -351,6 +371,38 @@ impl Game<'_> {
 
     fn toggle_mod(&mut self, id: ModId) {
         match id {
+            ModId::Freelook => {
+                self.settings.extras.pvp.freelook = !self.settings.extras.pvp.freelook;
+                if !self.settings.extras.pvp.freelook {
+                    self.pvp.freelook_toggled_on = false;
+                    self.pvp.freelook_yaw = None;
+                    self.pvp.freelook_pitch = None;
+                }
+            }
+            ModId::OptiZoom => self.pvp.helium_zoom_off = !self.pvp.helium_zoom_off,
+            ModId::BetterHurtCam => {
+                self.settings.extras.pvp.tweaks.hurt_cam_shake =
+                    if self.settings.extras.pvp.tweaks.hurt_cam_shake > 0 {
+                        0
+                    } else {
+                        100
+                    };
+            }
+            ModId::AttackBar => {
+                self.settings.extras.pvp.tweaks.attack_indicator_bar =
+                    !self.settings.extras.pvp.tweaks.attack_indicator_bar;
+            }
+            ModId::HealthInd => {
+                self.settings.extras.pvp.tweaks.health_indicator =
+                    !self.settings.extras.pvp.tweaks.health_indicator;
+            }
+            ModId::DamageInd => {
+                self.settings.extras.pvp.tweaks.damage_indicator =
+                    !self.settings.extras.pvp.tweaks.damage_indicator;
+                if !self.settings.extras.pvp.tweaks.damage_indicator {
+                    self.pvp.target_last_health = None;
+                }
+            }
             ModId::Fps => self.settings.extras.pvp.hud.fps = !self.settings.extras.pvp.hud.fps,
             ModId::Ping => self.settings.extras.pvp.hud.ping = !self.settings.extras.pvp.hud.ping,
             ModId::Coords => {
@@ -395,13 +447,6 @@ impl Game<'_> {
             }
             ModId::ToggleSprint => self.settings.toggle_sprint = !self.settings.toggle_sprint,
             ModId::ToggleSneak => self.settings.toggle_crouch = !self.settings.toggle_crouch,
-            ModId::Freelook => {
-                self.pvp.freelook_enabled = !self.pvp.freelook_enabled;
-                if !self.pvp.freelook_enabled {
-                    self.pvp.freelook_yaw = None;
-                    self.pvp.freelook_pitch = None;
-                }
-            }
             ModId::LegacyPose => {
                 self.settings.extras.pvp.combat.legacy = !self.settings.extras.pvp.combat.legacy;
             }
@@ -426,7 +471,6 @@ impl Game<'_> {
                 let on = !self.fullbright();
                 let _ = self.set_fullbright(on);
             }
-            ModId::OptiZoom => self.pvp.helium_zoom_off = !self.pvp.helium_zoom_off,
             ModId::ClearWater => {
                 self.settings.extras.pvp.tweaks.clear_water =
                     !self.settings.extras.pvp.tweaks.clear_water;
@@ -481,17 +525,6 @@ impl Game<'_> {
     pub(super) fn draw_helium_mods(&mut self, batch: &mut HudBatch) {
         self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Background);
         let tab = self.pvp.helium_mods_tab;
-        let player_tag = self
-            .options
-            .player_name
-            .clone()
-            .unwrap_or_else(|| "Offline".into());
-        let statuses: Vec<(bool, &'static str)> =
-            MODS.iter().map(|m| self.mod_status(m.id)).collect();
-        let mut status_by_id = std::collections::HashMap::with_capacity(MODS.len());
-        for (item, st) in MODS.iter().zip(statuses) {
-            status_by_id.insert(item.name, st);
-        }
 
         let mut ui = Ui::new(&self.gui.atlas, batch, self.cursor.input());
         let geo = panel_geometry(ui.w, ui.h, tab);
@@ -514,15 +547,7 @@ impl Game<'_> {
             geo.px + PAD + 38.0,
             geo.py + 17.0,
             C_INK,
-            "HELIUM MODS",
-        );
-        ui.text(
-            Face::Mono,
-            10.5,
-            geo.px + PAD + 148.0,
-            geo.py + 22.0,
-            C_MUTED,
-            &format!("Player: {player_tag}"),
+            "HELIUM",
         );
 
         let edit_bg = if geo.edit_hud.contains(ui.cursor) {
@@ -584,9 +609,22 @@ impl Game<'_> {
             ui.text_centered(Face::Medium, 11.5, r.x + r.w * 0.5, r.y + 6.0, fg, t.label());
         }
 
+        // Draw cards without mutating `ui` until status is computed (zero frame allocations).
+        let cur = ui.cursor;
+        ui.finish();
+        // Second pass via `Ui::new` avoids borrowing `self` and `batch` together while calling `mod_status`.
+        let mut statuses = [(false, "OFF"); MODS.len()];
+        for (i, item) in MODS.iter().enumerate() {
+            statuses[i] = self.mod_status(item.id);
+        }
+        let mut ui = Ui::new(&self.gui.atlas, batch, self.cursor.input());
         for (item, r) in &geo.cards {
-            let (on, badge) = status_by_id[item.name];
-            let hov = r.contains(ui.cursor);
+            let idx = MODS
+                .iter()
+                .position(|m| m.id == item.id)
+                .unwrap_or(0);
+            let (on, badge) = statuses[idx];
+            let hov = r.contains(cur);
             let card_bg = if hov {
                 C_CARD_HOVER
             } else if on {
@@ -624,9 +662,9 @@ impl Game<'_> {
             geo.px + PAD,
             geo.py + geo.ph - FOOTER_H + 13.0,
             C_MUTED,
-            "Press Right Shift or Esc to return  •  Drag HUD widgets with Edit HUD  •  Hold C to Zoom",
+            "Right-Shift or Esc to return  •  Hold Z FreeLook  •  Hold C + Wheel Zoom",
         );
-        let reset_bg = if geo.reset.contains(ui.cursor) {
+        let reset_bg = if geo.reset.contains(cur) {
             C_CARD_HOVER
         } else {
             C_OFF_PILL
@@ -638,7 +676,7 @@ impl Game<'_> {
             geo.reset.x + geo.reset.w * 0.5,
             geo.reset.y + 5.0,
             C_INK,
-            "Reset Mods",
+            "Reset All",
         );
 
         ui.finish();
@@ -673,9 +711,10 @@ impl Game<'_> {
             self.settings.extras.pvp = Default::default();
             self.pvp.helium_zoom_off = false;
             self.pvp.helium_zoom_factor = 4.0;
-            self.pvp.freelook_enabled = false;
+            self.pvp.freelook_toggled_on = false;
             self.pvp.freelook_yaw = None;
             self.pvp.freelook_pitch = None;
+            self.pvp.target_last_health = None;
             self.settings.save(&Self::options_path());
             return;
         }

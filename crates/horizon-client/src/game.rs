@@ -11496,8 +11496,13 @@ impl Game<'_> {
                     // book, lectern, sign or prompt drawn over gameplay is one.
                     if self.hotbar_takes_wheel() {
                         if self.helium_zoom_active() && d != 0.0 {
-                            self.pvp.helium_zoom_factor =
-                                (self.pvp.zoom_factor() + d * 0.5).clamp(1.5, 12.0);
+                            let cur = self.pvp.zoom_factor();
+                            let next = if d > 0.0 {
+                                cur * 1.15f32.powf(d)
+                            } else {
+                                cur / 1.15f32.powf(-d)
+                            };
+                            self.pvp.helium_zoom_factor = next.clamp(1.25, 20.0);
                             return Ok(());
                         }
                         let scroll =

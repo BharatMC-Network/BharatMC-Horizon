@@ -621,7 +621,7 @@ impl Game<'_> {
             batch.height - 26.0,
             146.0,
             18.0,
-            &Text::literal("Helium Mods [R-Shift]"),
+            &Text::literal("Helium [R-Shift]"),
             true,
             mods_hover,
         );

@@ -76,6 +76,12 @@ impl Game<'_> {
         if !playing {
             self.extras.mouse = [false; 2];
         }
+        if self.settings.extras.pvp.zoom_reset_on_release
+            && !self.helium_zoom_active()
+            && (self.pvp.helium_zoom_factor - 4.0).abs() > f32::EPSILON
+        {
+            self.pvp.helium_zoom_factor = 4.0;
+        }
         self.sync_reconnect_setting();
         self.update_minimap();
         // For mods (`render.frame-stats`, `native_frame_rate`).
