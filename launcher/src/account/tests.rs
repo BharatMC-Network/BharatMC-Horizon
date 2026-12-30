@@ -1865,6 +1865,9 @@ impl SecretStore for Shared {
     fn persistent(&self) -> bool {
         true
     }
+    fn operations(&self) -> &Mutex<()> {
+        self.0.kept.operations()
+    }
 }
 
 /// A launcher starting with this keychain and secrets file.

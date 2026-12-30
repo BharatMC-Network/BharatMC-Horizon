@@ -551,10 +551,11 @@ pub struct ItemStep {
     movement: Option<Vec3>,
     pub vertical_contact: Option<BlockPos>,
     /// `Entity.move` with physics: where it started, what it moved, and
-    /// whether the move was applied. `None` while idle or without physics,
-    /// where `checkFallDamage` does not run.
+    /// whether the move was applied. `None` while idle or without physics.
     pub fall_move: Option<(Vec3, Vec3, bool)>,
     prior_fall: f64,
+    /// The movement touched water before the final immersion sample.
+    touched_water: bool,
 }
 impl ItemStep {
     /// The landing position and accumulated fall distance, before block contact.
@@ -1175,17 +1176,19 @@ pub struct ExperienceOrb {
     /// `dims` and `bounds` use it while it holds.
     pub size_answer: Option<crate::pose::SizeAnswer>,
 }
-/// An orb's `Entity.move` this tick, for the fall bookkeeping its caller
-/// finishes (the long-move cast, `checkFallDamage`'s HIT_GROUND).
+/// An orb's move and fluid sample for the `applyEffectsFromBlocks` fall check.
 #[derive(Clone, Copy, Debug)]
 pub struct OrbMove {
     /// A canceled Entity.move has no checkFallDamage, even on a grounded orb.
     pub skipped: bool,
     pub from: Vec3,
-    pub moved: Vec3,
-    /// `Entity.isInWater` from this tick's fluid step.
+    /// `Entity.Movement.axisDependentOriginalMovement` determines the order
+    /// of the horizontal legs, even when a collision shortened one of them.
+    pub original: Option<Vec3>,
+    /// `EntityFluidInteraction` at the start of the tick.
     pub in_water: bool,
-    /// A bubble column the orb is inside reset its fall after the move
+    pub in_lava: bool,
+    /// A bubble column the orb is inside reset its fall before the drop
     /// (`Entity.onInsideBubbleColumn`).
     pub reset_fall: bool,
     /// `LavaCauldronBlock.entityInside` queued `CLEAR_FREEZE`.
@@ -1489,8 +1492,9 @@ impl ExperienceOrb {
                 OrbMove {
                     skipped: true,
                     from: self.position,
-                    moved: Vec3::ZERO,
+                    original: None,
                     in_water: false,
+                    in_lava: false,
                     reset_fall: false,
                     clear_freeze: false,
                 },
@@ -1646,7 +1650,7 @@ impl ExperienceOrb {
         // column lifts or drags the orb. `applyEffectsFromBlocks` walks the move's
         // axis-ordered path, the lava contact's walk, so a column the orb leaves this tick
         // still counts and one beside its path does not; one it is inside resets its fall
-        // after the move counted it (the caller's `OrbMove::reset_fall`).
+        // before the drop is added (the caller's `OrbMove::reset_fall`).
         let mut reset_fall = false;
         let mut velocity = self.velocity;
         let dims = crate::pose::Dimensions::from_array(self.dims());
@@ -1716,8 +1720,9 @@ impl ExperienceOrb {
         let step = OrbMove {
             skipped: gate.skipped(),
             from,
-            moved,
+            original: move_applies(wanted, moved).then_some(wanted),
             in_water,
+            in_lava,
             reset_fall,
             clear_freeze,
         };
@@ -2360,9 +2365,9 @@ pub struct ArmorStand {
     pub stuck: Vec3,
     /// Last equipment seen by `collectEquipmentChanges`; not saved to NBT.
     pub enchantment_equipment: horizon_items::equipment::Equipment,
-    /// What its boots' Soul Speed adds to its `movement_efficiency` while it is active
+    /// What Soul Speed in each slot adds to its `movement_efficiency` while it is active there
     /// (`LivingEntity.activeLocationDependentEnchantments`); not saved to NBT.
-    pub soul_speed: Option<f64>,
+    pub soul_speed: [Option<f64>; 8],
     /// The live attribute map (`AttributeMap`), built when an item with
     /// attribute modifiers is worn or it is read.
     pub live: crate::living_attributes::LivingAttributes,
@@ -2861,7 +2866,7 @@ impl ArmorStand {
             enchantment_fall_distance: 0.0,
             stuck: Vec3::ZERO,
             enchantment_equipment: Default::default(),
-            soul_speed: None,
+            soul_speed: [None; 8],
             live: Default::default(),
             first_tick: true,
             support: Default::default(),
@@ -5038,6 +5043,7 @@ mod slime_bounce_tests {
                 landed: None,
                 prior_fall: item.fall_distance,
                 fall_move: None,
+                touched_water: false,
             },
             None,
             crate::test_resources::server_loop_context(),

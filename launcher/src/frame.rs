@@ -1060,7 +1060,7 @@ impl Launcher {
                     }
                     this.account_menu = !this.account_menu;
                     if this.account_menu {
-                        this.accounts = Accounts::load();
+                        this.replace_accounts(Accounts::load());
                         this.load_profile_heads();
                     } else {
                         this.offline_add_open = false;
