@@ -2,8 +2,8 @@
 //! Caches instance state per `game_dir` so Home redraws perform zero per-frame disk I/O.
 use super::*;
 use crate::glass_ui::{self as ui, white};
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
 use horizon_theme::glass::{fill, ink, radius};
 use serde::{Deserialize, Serialize};
 use std::{
