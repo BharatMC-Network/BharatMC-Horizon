@@ -3048,7 +3048,9 @@ fn java(
     #[cfg(feature = "offline")]
     if major == 25 {
         if let Ok(home) = crate::java::resolve_java25(log) {
-            return Ok(home);
+            if !compiler || find(std::slice::from_ref(&home)).is_ok() {
+                return Ok(home);
+            }
         }
     }
     let component = read_json(manifest)
