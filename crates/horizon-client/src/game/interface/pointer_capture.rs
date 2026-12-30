@@ -58,6 +58,10 @@ impl Game<'_> {
     pub(super) fn look_turn(&mut self, x: f64, y: f64) {
         self.tutorial.mouse(x, y);
         let zoom = self.zoom_turn_scale();
+        if self.freelook_active() {
+            self.turn_freelook(x * zoom, y * zoom);
+            return;
+        }
         self.turn_player(x * zoom, y * zoom);
     }
     /// `Minecraft.pause`: a single-player game with a pausing screen open, or

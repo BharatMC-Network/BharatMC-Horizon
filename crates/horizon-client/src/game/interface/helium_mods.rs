@@ -8,8 +8,8 @@ use horizon_client::pvp::ViewTime;
 use horizon_client::ui_theme::{Face, Ui};
 use winit::keyboard::KeyCode;
 
-const PANEL_W: f32 = 740.0;
-const PANEL_H: f32 = 468.0;
+const PANEL_W: f32 = 780.0;
+const PANEL_H: f32 = 562.0;
 const PAD: f32 = 22.0;
 const HEADER_H: f32 = 48.0;
 const TABS_Y: f32 = 62.0;
@@ -70,20 +70,28 @@ enum ModId {
     Clock,
     ServerAddr,
     HudBoxes,
+    AppleSkin,
+    ShieldStatus,
     ToggleSprint,
     ToggleSneak,
+    Freelook,
     LegacyPose,
     LegacyRules,
     Crosshair,
     HitColor,
     Hitboxes,
+    SneakSnap,
     Fullbright,
     OptiZoom,
     ClearWater,
     ClearLava,
     LowFire,
+    ShieldSize,
+    TotemSize,
     NumericEnchants,
     TimeChanger,
+    WeatherChanger,
+    CompactChat,
 }
 
 struct ModEntry {
@@ -111,20 +119,28 @@ const MODS: &[ModEntry] = &[
     entry(ModId::Clock, "Clock", Tab::Hud),
     entry(ModId::ServerAddr, "Server IP", Tab::Hud),
     entry(ModId::HudBoxes, "HUD Boxes", Tab::Hud),
+    entry(ModId::AppleSkin, "AppleSkin HUD", Tab::Hud),
+    entry(ModId::ShieldStatus, "Shield Status", Tab::Hud),
     entry(ModId::ToggleSprint, "Toggle Sprint", Tab::Pvp),
     entry(ModId::ToggleSneak, "Toggle Sneak", Tab::Pvp),
+    entry(ModId::Freelook, "Freelook (Alt)", Tab::Pvp),
     entry(ModId::LegacyPose, "1.8 Swing & Block", Tab::Pvp),
     entry(ModId::LegacyRules, "1.8 Combat Rules", Tab::Pvp),
     entry(ModId::Crosshair, "Custom Crosshair", Tab::Pvp),
     entry(ModId::HitColor, "Hit Color", Tab::Pvp),
     entry(ModId::Hitboxes, "Hitboxes (F3+B)", Tab::Pvp),
+    entry(ModId::SneakSnap, "1.8 Sneak Snap", Tab::Pvp),
     entry(ModId::Fullbright, "Fullbright", Tab::Visual),
-    entry(ModId::OptiZoom, "Zoom (Hold C)", Tab::Visual),
+    entry(ModId::OptiZoom, "Zoom (C+Scroll)", Tab::Visual),
     entry(ModId::ClearWater, "Clear Water", Tab::Visual),
     entry(ModId::ClearLava, "Clear Lava", Tab::Visual),
     entry(ModId::LowFire, "Low Fire (50%)", Tab::Visual),
+    entry(ModId::ShieldSize, "Shield Size (60%)", Tab::Visual),
+    entry(ModId::TotemSize, "Totem Size (50%)", Tab::Visual),
     entry(ModId::NumericEnchants, "Numeric Enchants", Tab::Visual),
     entry(ModId::TimeChanger, "Time Changer", Tab::Visual),
+    entry(ModId::WeatherChanger, "Weather Changer", Tab::Visual),
+    entry(ModId::CompactChat, "Compact Chat", Tab::Visual),
 ];
 
 #[derive(Clone, Copy)]
@@ -227,6 +243,28 @@ fn next_view_time(t: Option<ViewTime>) -> Option<ViewTime> {
     }
 }
 
+fn weather_label(w: Option<horizon_client::pvp::ViewWeather>) -> &'static str {
+    use horizon_client::pvp::ViewWeather;
+    match w {
+        None => "WORLD",
+        Some(ViewWeather::Clear) => "CLEAR",
+        Some(ViewWeather::Rain) => "RAIN",
+        Some(ViewWeather::Thunder) => "STORM",
+    }
+}
+
+fn next_view_weather(
+    w: Option<horizon_client::pvp::ViewWeather>,
+) -> Option<horizon_client::pvp::ViewWeather> {
+    use horizon_client::pvp::ViewWeather;
+    match w {
+        None => Some(ViewWeather::Clear),
+        Some(ViewWeather::Clear) => Some(ViewWeather::Rain),
+        Some(ViewWeather::Rain) => Some(ViewWeather::Thunder),
+        Some(ViewWeather::Thunder) => None,
+    }
+}
+
 impl Game<'_> {
     /// True when the built-in OptiZoom key (`C`) is active during live gameplay.
     pub(super) fn helium_zoom_active(&self) -> bool {
@@ -279,8 +317,11 @@ impl Game<'_> {
             ModId::Clock => on_off(pvp.hud.clock),
             ModId::ServerAddr => on_off(pvp.hud.server),
             ModId::HudBoxes => on_off(pvp.hud.background),
+            ModId::AppleSkin => on_off(pvp.hud.apple_skin),
+            ModId::ShieldStatus => on_off(pvp.hud.shield),
             ModId::ToggleSprint => on_off(self.settings.toggle_sprint),
             ModId::ToggleSneak => on_off(self.settings.toggle_crouch),
+            ModId::Freelook => on_off(self.pvp.freelook_enabled),
             ModId::LegacyPose => on_off(pvp.combat.legacy),
             ModId::LegacyRules => on_off(pvp.combat.rules),
             ModId::Crosshair => on_off(pvp.crosshair.custom),
@@ -290,13 +331,21 @@ impl Game<'_> {
                 self.debug,
                 self.reduced_debug_info(),
             )),
+            ModId::SneakSnap => on_off(pvp.tweaks.sneak_snap),
             ModId::Fullbright => on_off(self.fullbright()),
             ModId::OptiZoom => on_off(!self.pvp.helium_zoom_off),
             ModId::ClearWater => on_off(pvp.tweaks.clear_water),
             ModId::ClearLava => on_off(pvp.tweaks.clear_lava),
             ModId::LowFire => on_off(pvp.tweaks.fire_lower > 0),
+            ModId::ShieldSize => on_off(pvp.tweaks.shield_size < 100),
+            ModId::TotemSize => on_off(pvp.tweaks.totem_size < 100),
             ModId::NumericEnchants => on_off(pvp.tweaks.numeric_enchants),
             ModId::TimeChanger => (pvp.tweaks.time.is_some(), time_label(pvp.tweaks.time)),
+            ModId::WeatherChanger => (
+                pvp.tweaks.weather.is_some(),
+                weather_label(pvp.tweaks.weather),
+            ),
+            ModId::CompactChat => on_off(pvp.chat.compact),
         }
     }
 
@@ -338,8 +387,21 @@ impl Game<'_> {
             ModId::HudBoxes => {
                 self.settings.extras.pvp.hud.background = !self.settings.extras.pvp.hud.background;
             }
+            ModId::AppleSkin => {
+                self.settings.extras.pvp.hud.apple_skin = !self.settings.extras.pvp.hud.apple_skin;
+            }
+            ModId::ShieldStatus => {
+                self.settings.extras.pvp.hud.shield = !self.settings.extras.pvp.hud.shield;
+            }
             ModId::ToggleSprint => self.settings.toggle_sprint = !self.settings.toggle_sprint,
             ModId::ToggleSneak => self.settings.toggle_crouch = !self.settings.toggle_crouch,
+            ModId::Freelook => {
+                self.pvp.freelook_enabled = !self.pvp.freelook_enabled;
+                if !self.pvp.freelook_enabled {
+                    self.pvp.freelook_yaw = None;
+                    self.pvp.freelook_pitch = None;
+                }
+            }
             ModId::LegacyPose => {
                 self.settings.extras.pvp.combat.legacy = !self.settings.extras.pvp.combat.legacy;
             }
@@ -355,6 +417,10 @@ impl Game<'_> {
             }
             ModId::Hitboxes => {
                 let _ = self.debug_entries.toggle_status("entity_hitboxes", self.debug);
+            }
+            ModId::SneakSnap => {
+                self.settings.extras.pvp.tweaks.sneak_snap =
+                    !self.settings.extras.pvp.tweaks.sneak_snap;
             }
             ModId::Fullbright => {
                 let on = !self.fullbright();
@@ -377,6 +443,22 @@ impl Game<'_> {
                         50
                     };
             }
+            ModId::ShieldSize => {
+                self.settings.extras.pvp.tweaks.shield_size =
+                    if self.settings.extras.pvp.tweaks.shield_size < 100 {
+                        100
+                    } else {
+                        60
+                    };
+            }
+            ModId::TotemSize => {
+                self.settings.extras.pvp.tweaks.totem_size =
+                    if self.settings.extras.pvp.tweaks.totem_size < 100 {
+                        100
+                    } else {
+                        50
+                    };
+            }
             ModId::NumericEnchants => {
                 self.settings.extras.pvp.tweaks.numeric_enchants =
                     !self.settings.extras.pvp.tweaks.numeric_enchants;
@@ -384,6 +466,13 @@ impl Game<'_> {
             ModId::TimeChanger => {
                 self.settings.extras.pvp.tweaks.time =
                     next_view_time(self.settings.extras.pvp.tweaks.time);
+            }
+            ModId::WeatherChanger => {
+                self.settings.extras.pvp.tweaks.weather =
+                    next_view_weather(self.settings.extras.pvp.tweaks.weather);
+            }
+            ModId::CompactChat => {
+                self.settings.extras.pvp.chat.compact = !self.settings.extras.pvp.chat.compact;
             }
         }
         self.settings.save(&Self::options_path());
@@ -583,6 +672,10 @@ impl Game<'_> {
             self.audio.play_button_click();
             self.settings.extras.pvp = Default::default();
             self.pvp.helium_zoom_off = false;
+            self.pvp.helium_zoom_factor = 4.0;
+            self.pvp.freelook_enabled = false;
+            self.pvp.freelook_yaw = None;
+            self.pvp.freelook_pitch = None;
             self.settings.save(&Self::options_path());
             return;
         }

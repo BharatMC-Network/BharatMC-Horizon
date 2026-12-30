@@ -394,3 +394,23 @@ fn shield_chat_fluids_and_frame_colours_reach_the_look() {
     assert!(look.chat.timestamps && look.chat.compact && look.chat.copy && look.chat.search);
     assert!(look.hide_effect_icons);
 }
+
+#[test]
+fn shield_and_apple_skin_hud_options_round_trip() {
+    let mut pvp = Pvp::default();
+    pvp.hud.shield = true;
+    pvp.hud.shield_corner = Corner::TopRight;
+    pvp.hud.apple_skin = true;
+    assert!(pvp.hud.any());
+    let mut text = String::new();
+    pvp.serialize(&mut text);
+    let mut back = Pvp::default();
+    for line in text.lines() {
+        if let Some((k, v)) = line.split_once(':') {
+            back.parse_line(k, v);
+        }
+    }
+    assert!(back.hud.shield);
+    assert_eq!(back.hud.shield_corner, Corner::TopRight);
+    assert!(back.hud.apple_skin);
+}

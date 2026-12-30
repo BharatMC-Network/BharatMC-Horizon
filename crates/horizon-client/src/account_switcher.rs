@@ -152,8 +152,7 @@ pub fn generate_fresh(existing: &[String]) -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos() as u64);
     for attempt in 0u64..32 {
-        let seed = base
-            .wrapping_add(attempt.wrapping_mul(7919))
+        let seed = base.wrapping_add(attempt.wrapping_mul(7919))
             ^ u64::from(std::process::id()).rotate_left(17);
         let candidate = crate::offline_name::generate(seed);
         if !existing.iter().any(|n| n.eq_ignore_ascii_case(&candidate)) {

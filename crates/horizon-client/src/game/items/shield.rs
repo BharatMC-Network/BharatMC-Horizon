@@ -59,7 +59,7 @@ impl Game<'_> {
     /// The stack's `blocks_attacks`: its own component, else its item's, as the stack's item
     /// parts allow (`shield_block`): a stack they grant the ability to blocks with the
     /// component's defaults when it has none, and one they deny it blocks with nothing.
-    pub(super) fn blocks_attacks(
+    pub(in crate::game) fn blocks_attacks(
         &self,
         stack: &ItemStack,
     ) -> Option<std::borrow::Cow<'_, horizon_client::items::BlocksAttacks>> {

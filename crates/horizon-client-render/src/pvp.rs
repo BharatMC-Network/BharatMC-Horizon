@@ -636,6 +636,11 @@ pub struct Hud {
     /// Horizontal speed in blocks per second.
     pub speed: bool,
     pub speed_corner: Corner,
+    /// Shield ready / blocking / stun cooldown status.
+    pub shield: bool,
+    pub shield_corner: Corner,
+    /// AppleSkin-style saturation overlay and food value tooltips.
+    pub apple_skin: bool,
     /// A dark box behind each widget.
     pub background: bool,
     /// The boxes' opacity, in percent.
@@ -662,6 +667,7 @@ impl Hud {
             self.clock,
             self.reach,
             self.speed,
+            self.shield,
         ]
         .contains(&true)
     }
@@ -696,6 +702,9 @@ impl Default for Hud {
             reach_corner: Corner::TopLeft,
             speed: false,
             speed_corner: Corner::TopLeft,
+            shield: false,
+            shield_corner: Corner::BottomLeft,
+            apple_skin: false,
             background: true,
             opacity: HUD_OPACITY,
             text: Colour::White,
@@ -930,6 +939,9 @@ impl Pvp {
             "hudReachCorner" => u.reach_corner = Corner::parse(value, u.reach_corner),
             "hudSpeed" => u.speed = flag(value, u.speed),
             "hudSpeedCorner" => u.speed_corner = Corner::parse(value, u.speed_corner),
+            "hudShield" => u.shield = flag(value, u.shield),
+            "hudShieldCorner" => u.shield_corner = Corner::parse(value, u.shield_corner),
+            "hudAppleSkin" => u.apple_skin = flag(value, u.apple_skin),
             "numericEnchants" => t.numeric_enchants = flag(value, t.numeric_enchants),
             "lowFire" => t.fire_lower = num(value, FIRE_LOWER, t.fire_lower),
             "shieldSize" => t.shield_size = num(value, SHIELD_SIZES, t.shield_size),
@@ -1048,13 +1060,16 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "hudClock:{}\nhudClockCorner:{}\nhudReach:{}\nhudReachCorner:{}\nhudSpeed:{}\nhudSpeedCorner:{}\n",
+            "hudClock:{}\nhudClockCorner:{}\nhudReach:{}\nhudReachCorner:{}\nhudSpeed:{}\nhudSpeedCorner:{}\nhudShield:{}\nhudShieldCorner:{}\nhudAppleSkin:{}\n",
             u.clock,
             u.clock_corner.name(),
             u.reach,
             u.reach_corner.name(),
             u.speed,
             u.speed_corner.name(),
+            u.shield,
+            u.shield_corner.name(),
+            u.apple_skin,
         );
         let _ = write!(
             out,

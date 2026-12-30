@@ -2171,6 +2171,17 @@ impl Game<'_> {
             push(&mut lines, text, c);
         }
         lines.extend(added);
+        if self.settings.extras.pvp.hud.apple_skin
+            && let Some(info) = item_info
+            && let Some((n, sat)) = horizon_client::item_sync::food(stack, info.food)
+        {
+            let food_line = if sat > 0.0 {
+                format!("Food: +{n}  Saturation: +{sat:.1}")
+            } else {
+                format!("Food: +{n}")
+            };
+            push(&mut lines, food_line, rgba(255, 210, 85, 255));
+        }
         details.start("minecraft:intangible_projectile", lines.len());
         // ItemStack.INTANGIBLE_TOOLTIP.
         if let Some(text) =

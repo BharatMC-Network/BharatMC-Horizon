@@ -186,7 +186,9 @@ impl Game<'_> {
             return (z.factor, z.smooth, f64::from(z.turn));
         }
         if self.helium_zoom_active() {
-            return (4.0, true, 0.25);
+            let factor = self.pvp.zoom_factor();
+            let turn = (1.0 / f64::from(factor)).clamp(0.08, 0.5);
+            return (factor, true, turn);
         }
         (1.0, true, 1.0)
     }

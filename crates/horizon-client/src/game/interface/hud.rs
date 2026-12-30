@@ -535,6 +535,45 @@ impl Game<'_> {
                         &mut glyph_scratch,
                     );
                 });
+                if self.settings.extras.pvp.hud.apple_skin && vehicle_hearts == 0 {
+                    let preview = self
+                        .inventory
+                        .get(self.selected)
+                        .and_then(|o| o.as_ref())
+                        .or(self.offhand.as_ref())
+                        .and_then(|s| {
+                            self.items()
+                                .get(&s.item)
+                                .and_then(|info| horizon_client::item_sync::food(s, info.food))
+                        });
+                    let x_right = wi / 2 + 91;
+                    let y = (hi - 39) as f32;
+                    let atlas = &self.gui.atlas;
+                    for n in 0..10 {
+                        let x = (x_right - n * 8 - 9) as f32;
+                        let fill = ((inputs.saturation - (n * 2) as f32) * 0.5).clamp(0.0, 1.0);
+                        if fill > 0.0 {
+                            let w = (fill * 7.0).round().max(1.0);
+                            let gold = horizon_client::hud::rgba(255, 208, 40, 230);
+                            batch.fill(atlas, x + 1.0, y, w, 1.0, gold);
+                            batch.fill(atlas, x + 1.0, y + 8.0, w, 1.0, gold);
+                        }
+                        if let Some((add_food, add_sat)) = preview {
+                            let gain_hi = (inputs.food + add_food as i32).min(20);
+                            if n * 2 + 1 <= gain_hi && n * 2 + 2 > inputs.food {
+                                let green = horizon_client::hud::rgba(140, 255, 110, 125);
+                                batch.fill(atlas, x + 2.0, y + 3.0, 5.0, 3.0, green);
+                            }
+                            let gain_sat = (inputs.saturation + add_sat).min(gain_hi as f32);
+                            let sat_fill = ((gain_sat - (n * 2) as f32) * 0.5).clamp(0.0, 1.0);
+                            if sat_fill > fill {
+                                let w = (sat_fill * 7.0).round().max(1.0);
+                                let preview_gold = horizon_client::hud::rgba(255, 230, 110, 165);
+                                batch.fill(atlas, x + 1.0, y + 7.0, w, 1.0, preview_gold);
+                            }
+                        }
+                    }
+                }
                 // Hud.playAirBubblePoppedSound: Player.playSound (PLAYERS), heard
                 // by this client only.
                 if let Some((volume, pitch)) = self.health_hud.bubble_pop_sound.take() {

@@ -41,6 +41,7 @@ pub(in crate::game) struct PvpState {
     reach_shown: Widget<Option<u32>>,
     speed: pvp_hud::Speed,
     speed_shown: Widget<u32>,
+    shield_status: Widget<(u8, u32)>,
     /// Each widget drawn last frame and its box on screen, for the HUD editor.
     pub(in crate::game) boxes: Vec<(pvp_hud::WidgetId, [f32; 4])>,
     /// The HUD editor, while it is open.
@@ -49,10 +50,27 @@ pub(in crate::game) struct PvpState {
     pub(in crate::game) helium_mods_tab: crate::game::helium_mods::Tab,
     /// When true, built-in C-key OptiZoom is turned off.
     pub(in crate::game) helium_zoom_off: bool,
+    /// Current OptiZoom magnification multiplier (defaults to 4.0 when <= 0).
+    pub(in crate::game) helium_zoom_factor: f32,
+    /// When true, holding Left Alt rotates camera view only (server yaw/pitch stay fixed).
+    pub(in crate::game) freelook_enabled: bool,
+    pub(in crate::game) freelook_yaw: Option<f32>,
+    pub(in crate::game) freelook_pitch: Option<f32>,
     /// The open chat's box holds a chat search's query (Ctrl+F).
     pub(in crate::game) chat_search: bool,
     /// What the chat box held when the search borrowed it.
     pub(in crate::game) chat_search_aside: String,
+    /// Horizontal speed & shield state read cleanly before borrowing `self.pvp`.
+}
+impl PvpState {
+    /// Active OptiZoom magnification multiplier (`4.0x` by default, scrollable `1.5x..=12.0x`).
+    pub(in crate::game) fn zoom_factor(&self) -> f32 {
+        if self.helium_zoom_factor >= 1.5 {
+            self.helium_zoom_factor
+        } else {
+            4.0
+        }
+    }
 }
 /// `GuiGraphicsExtractor`'s grey for a detail line (an effect's time left).
 const DETAIL: u32 = 0xFF7F_7F7F;
@@ -376,6 +394,28 @@ impl Game<'_> {
         let now = self.started.elapsed().as_secs_f64();
         let fps = self.fps.round() as u32;
         let position = self.player.as_ref().map(|p| (p.position.x, p.position.z));
+        let shield_state = if hud.shield {
+            let held_shield = self
+                .inventory
+                .get(self.selected)
+                .and_then(|o| o.as_ref())
+                .is_some_and(|s| self.blocks_attacks(s).is_some())
+                || self
+                    .offhand
+                    .as_ref()
+                    .is_some_and(|s| self.blocks_attacks(s).is_some());
+            if self.player_is_blocking() {
+                (2u8, 0u32)
+            } else if self.shield_cooldown > 0 {
+                (3u8, (self.shield_cooldown + 1) / 2)
+            } else if held_shield {
+                (1u8, 0u32)
+            } else {
+                (0u8, 0u32)
+            }
+        } else {
+            (0u8, 0u32)
+        };
         if hud.keys {
             let held = Key::ALL.map(|k| self.binding_held(k.mapping()));
             self.pvp.keys.held = held;
@@ -572,6 +612,22 @@ impl Game<'_> {
         } else if !hud.speed {
             state.speed_shown.clear();
         }
+        if hud.shield {
+            state.shield_status.next = shield_state;
+            state.shield_status.refresh(|&(mode, tenths), lines| {
+                let (label, colour) = match mode {
+                    2 => ("Shield: BLOCKING".to_owned(), 0xFF38_BDF8),
+                    3 => (format!("Shield: {}.{}s", tenths / 10, tenths % 10), 0xFFF8_7171),
+                    1 => ("Shield: READY".to_owned(), 0xFF4A_DE80),
+                    _ => ("Shield: NONE".to_owned(), 0xFF94_A3B8),
+                };
+                let mut line = Line::new(Icon::None, label, &width);
+                line.colour = colour;
+                lines.push(line);
+            });
+        } else {
+            state.shield_status.clear();
+        }
         let style = Style {
             background: hud.background.then(|| hud.background_argb()),
             text: hud.text.argb(),
@@ -655,6 +711,13 @@ impl Game<'_> {
                 hud.speed_corner,
                 &p.speed_shown.lines,
                 p.speed_shown.size,
+            ),
+            (
+                W::Shield,
+                hud.shield,
+                hud.shield_corner,
+                &p.shield_status.lines,
+                p.shield_status.size,
             ),
         ];
         // The editor shows a widget with nothing to show yet by its name.

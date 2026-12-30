@@ -352,6 +352,11 @@ impl Game<'_> {
     pub(super) fn camera_view(&mut self, partial: f32) -> Option<(glam::DVec3, f32, f32)> {
         // Minecraft.cameraEntity: a server's spectator camera on a mob or
         // another player.
+        let freelook = self.freelook_active();
+        if !freelook {
+            self.pvp.freelook_yaw = None;
+            self.pvp.freelook_pitch = None;
+        }
         let (entity, descending, entity_kind) = match self.spectated_camera_snapshot() {
             Some(e) => (
                 e,
@@ -360,6 +365,14 @@ impl Game<'_> {
             ),
             None => {
                 let mut entity = self.player_camera_entity()?;
+                if freelook {
+                    let fy = *self.pvp.freelook_yaw.get_or_insert(self.yaw);
+                    let fp = *self.pvp.freelook_pitch.get_or_insert(self.pitch);
+                    entity.y_rot = fy;
+                    entity.y_rot_o = fy;
+                    entity.x_rot = fp;
+                    entity.x_rot_o = fp;
+                }
                 if let Some(position) = self.remote_minecart_rider_position(partial) {
                     // Already evaluated at partial: do not linearly interpolate
                     // between tick endpoints across a corner a second time.
@@ -798,6 +811,24 @@ impl Game<'_> {
         if yaw.is_finite() {
             self.yaw += crate::camera::wrap_degrees(yaw - self.yaw);
         }
+    }
+    /// True when Freelook is toggled on and the player holds Left Alt in live play.
+    pub(in crate::game) fn freelook_active(&self) -> bool {
+        self.pvp.freelook_enabled
+            && self.screen == Screen::Playing
+            && !self.screen_over_playing()
+            && self.player.is_some()
+            && self
+                .physical_keys
+                .contains(&winit::keyboard::KeyCode::AltLeft)
+    }
+    /// Rotate only the client-side Freelook camera angles without moving server yaw/pitch.
+    pub(in crate::game) fn turn_freelook(&mut self, xo: f64, yo: f64) {
+        let fy = self.pvp.freelook_yaw.unwrap_or(self.yaw);
+        let fp = self.pvp.freelook_pitch.unwrap_or(self.pitch);
+        let rotation = turn_rotation(fy, fp, None, xo, yo);
+        self.pvp.freelook_yaw = Some(rotation.y_rot);
+        self.pvp.freelook_pitch = Some(rotation.x_rot);
     }
     /// `Entity.turn` for the player, by the mouse, a pad, the arrow keys or an
     /// agent's `turn`.
