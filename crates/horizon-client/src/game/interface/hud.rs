@@ -148,6 +148,7 @@ impl Game<'_> {
             } else {
                 format!("-{delta:.1}")
             };
+            let msg = horizon_client::text::Text::literal(msg);
             batch.text_styled(&self.gui.atlas, &msg, tx, ty, rgba(248, 113, 113, alpha), true);
         }
     }
