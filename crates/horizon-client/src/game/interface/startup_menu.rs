@@ -15,6 +15,8 @@ pub(super) struct StartupMenu {
     title: Option<Title>,
     options: OptionsUi,
     options_open: bool,
+    helium_open: bool,
+    helium_deck: super::helium_mods::HeliumDeckState,
     /// The credits from Credits & Attribution, and their last frame.
     win: Option<(horizon_client::win_screen::WinScreen, Instant)>,
     root: PathBuf,
@@ -993,6 +995,10 @@ impl Loading {
                     o.player_name = Some(name);
                 }
             }
+            Action::Helium => {
+                self.menu.helium_deck.on_open(&Game::game_dir());
+                self.menu.helium_open = true;
+            }
             Action::DataPacks { dir, selected } => {
                 let resources = self.vanilla_root.clone();
                 let additional = self.options.as_ref().map_or_else(Vec::new, |options| {
@@ -1362,7 +1368,9 @@ impl Loading {
             WindowEvent::CursorMoved { position, .. } => {
                 self.menu.pointer = (position.x, position.y);
                 self.update_menu_cursor();
-                if self.menu.options_open && self.menu.dragging {
+                if self.menu.helium_open {
+                    // Helium consumes cursor hover without passing drag to the title screen below.
+                } else if self.menu.options_open && self.menu.dragging {
                     self.menu_options_click(true, false);
                 } else if let Some(title) = &mut self.menu.title {
                     let size = self
@@ -1375,6 +1383,11 @@ impl Loading {
                         &self.gui.as_ref().unwrap().atlas,
                         self.menu.cursor.input().0,
                     );
+                }
+            }
+            WindowEvent::MouseInput { state, button, .. } if self.menu.helium_open => {
+                if state == ElementState::Pressed && button == MouseButton::Left {
+                    self.menu_helium_click();
                 }
             }
             WindowEvent::MouseInput { state, button, .. } if self.menu.options_open => {
@@ -1452,7 +1465,9 @@ impl Loading {
                 } * self.settings.mouse_wheel_sensitivity;
                 let size = self.menu_size();
                 let batch = HudBatch::new(size, self.settings.gui_scale_inputs());
-                if self.menu.options_open {
+                if self.menu.helium_open && amount != 0.0 {
+                    self.menu_helium_scroll(amount);
+                } else if self.menu.options_open {
                     let events = self.menu.options.wheel(
                         &mut self.settings,
                         (batch.width, batch.height),
@@ -1483,6 +1498,15 @@ impl Loading {
                     self.settings.fullscreen = !self.settings.fullscreen;
                     self.apply_menu_settings();
                     self.save_menu_settings();
+                } else if self.menu.helium_open {
+                    self.menu_helium_key(&event);
+                } else if !self.menu.options_open
+                    && self.menu.win.is_none()
+                    && self.menu.pending.is_none()
+                    && event.physical_key == PhysicalKey::Code(KeyCode::ShiftRight)
+                {
+                    self.menu.helium_deck.on_open(&Game::game_dir());
+                    self.menu.helium_open = true;
                 } else if self.menu.options_open {
                     let shortcut = self.menu.shortcut(&event);
                     let atlas = &self.gui.as_ref().unwrap().atlas;
@@ -1638,6 +1662,9 @@ impl Loading {
                 &mut |_, _| {},
                 None, // A ClientHost is not available until the game takes over.
             );
+            if self.menu.helium_open {
+                self.draw_menu_helium(batch);
+            }
         }
         if let Some(focus) = self.menu.key_focus
             && self.menu.pending.is_none()
@@ -1647,6 +1674,131 @@ impl Loading {
         }
         // No ClientHost exists while resources load. Toast candidates are
         // admitted on handoff to Game, before their first animation or sound.
+    }
+
+    fn menu_helium_ui_space(&self) -> ((f32, f32), f32, f32) {
+        let size = self.menu_size();
+        let batch = HudBatch::new(size, self.settings.gui_scale_inputs());
+        let scale = batch.scale;
+        let (pw, ph) = (batch.width * scale, batch.height * scale);
+        let density = (pw / 1040.0).min(ph / 700.0).clamp(1.0, 4.0);
+        let (uw, uh) = (pw / density, ph / density);
+        let raw = self.menu.cursor.input();
+        let cursor = (raw.0 * scale / density, raw.1 * scale / density);
+        (cursor, uw, uh)
+    }
+
+    fn draw_menu_helium(&mut self, batch: &mut HudBatch) {
+        let Some(gui) = &self.gui else { return };
+        let dir = Game::game_dir();
+        let host = super::helium_mods::HeliumDeckHost {
+            settings: &mut self.settings,
+            atlas: &gui.atlas,
+            clipboard: &mut self.menu.clipboard,
+            game_dir: &dir,
+            in_world: false,
+            hitboxes_on: false,
+            toggle_hitboxes: None,
+            fullbright_on: self.settings.gamma >= 9.0,
+            toggle_fullbright: None,
+            on_pvp_reset: None,
+            on_freelook_disabled: None,
+            on_damage_ind_disabled: None,
+        };
+        self.menu
+            .helium_deck
+            .draw(&host, false, batch, self.menu.cursor.input());
+    }
+
+    fn menu_helium_scroll(&mut self, delta: f32) {
+        let (_, uw, uh) = self.menu_helium_ui_space();
+        self.menu
+            .helium_deck
+            .scroll(delta, uw, uh, &self.settings.extras.pvp);
+    }
+
+    fn menu_helium_click(&mut self) {
+        let (cursor, uw, uh) = self.menu_helium_ui_space();
+        let Some(gui) = &self.gui else { return };
+        let dir = Game::game_dir();
+        let mut toggle_fb = false;
+        let fullbright_on = self.settings.gamma >= 9.0;
+        let mut zoom_off = false;
+        let mut zoom_factor = 4.0;
+        let mut deck = std::mem::take(&mut self.menu.helium_deck);
+        let ev = {
+            let mut fb_cb = || toggle_fb = true;
+            let mut host = super::helium_mods::HeliumDeckHost {
+                settings: &mut self.settings,
+                atlas: &gui.atlas,
+                clipboard: &mut self.menu.clipboard,
+                game_dir: &dir,
+                in_world: false,
+                hitboxes_on: false,
+                toggle_hitboxes: None,
+                fullbright_on,
+                toggle_fullbright: Some(&mut fb_cb),
+                on_pvp_reset: None,
+                on_freelook_disabled: None,
+                on_damage_ind_disabled: None,
+            };
+            deck.click(&mut host, &mut zoom_off, &mut zoom_factor, cursor, uw, uh)
+        };
+        self.menu.helium_deck = deck;
+        if toggle_fb {
+            self.settings.gamma = if fullbright_on { 1.0 } else { 10.0 };
+        }
+        self.save_menu_settings();
+        if matches!(ev, super::helium_mods::DeckEvent::Close) {
+            self.menu.helium_open = false;
+        }
+    }
+
+    fn menu_helium_key(&mut self, event: &KeyEvent) {
+        let PhysicalKey::Code(key) = event.physical_key else {
+            return;
+        };
+        let Some(gui) = &self.gui else { return };
+        let shortcut = self.menu.shortcut(event);
+        let ctrl = if cfg!(target_os = "macos") {
+            self.menu.modifiers.super_key()
+        } else {
+            self.menu.modifiers.control_key()
+        };
+        let shift = self.menu.modifiers.shift_key();
+        let dir = Game::game_dir();
+        let mut deck = std::mem::take(&mut self.menu.helium_deck);
+        let ev = {
+            let mut host = super::helium_mods::HeliumDeckHost {
+                settings: &mut self.settings,
+                atlas: &gui.atlas,
+                clipboard: &mut self.menu.clipboard,
+                game_dir: &dir,
+                in_world: false,
+                hitboxes_on: false,
+                toggle_hitboxes: None,
+                fullbright_on: self.settings.gamma >= 9.0,
+                toggle_fullbright: None,
+                on_pvp_reset: None,
+                on_freelook_disabled: None,
+                on_damage_ind_disabled: None,
+            };
+            deck.handle_key(
+                &mut host,
+                super::helium_mods::DeckKey {
+                    key,
+                    text: event.text.as_deref(),
+                    ctrl,
+                    shift,
+                    shortcut,
+                },
+            )
+        };
+        self.menu.helium_deck = deck;
+        self.save_menu_settings();
+        if matches!(ev, super::helium_mods::DeckEvent::Close) {
+            self.menu.helium_open = false;
+        }
     }
 
     pub(super) fn restart_menu_resources(&mut self) -> Result<()> {

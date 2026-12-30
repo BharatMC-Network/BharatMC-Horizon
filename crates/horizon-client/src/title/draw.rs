@@ -465,6 +465,22 @@ impl Title {
                     true,
                     a_hov,
                 );
+                let hlabel = "Helium Studio";
+                let hw = (HudBatch::text_width(atlas, hlabel) + 16.0).clamp(96.0, 140.0);
+                let hrect = [arect[0] + aw + 6.0, arect[1], hw, 18.0];
+                self.helium_button.set(hrect);
+                let h_hov = crate::ui::hovered(cursor, hrect[0], hrect[1], hrect[2], hrect[3]);
+                crate::ui::button(
+                    batch,
+                    atlas,
+                    hrect[0],
+                    hrect[1],
+                    hrect[2],
+                    hrect[3],
+                    &Text::literal(hlabel),
+                    true,
+                    h_hov,
+                );
                 // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
                 // scale, so screenshots and reports say which build they come from.
                 if let Some(nightly) = horizon_core::release::nightly_label() {

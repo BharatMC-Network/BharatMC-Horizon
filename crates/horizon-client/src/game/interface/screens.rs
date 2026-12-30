@@ -27,6 +27,7 @@ impl Screen {
             | Self::CommandBlock
             | Self::DebugOptions
             | Self::BlockEditor
+            | Self::HeliumMods
             | Self::AccountSwitcher
         )
     }
@@ -40,6 +41,7 @@ impl Game<'_> {
             Screen::CommandBlock => self.command_block_key(event),
             Screen::DebugOptions => self.debug_options_key(event),
             Screen::BlockEditor => self.block_editor_key(event),
+            Screen::HeliumMods => self.helium_mods_key(event),
             Screen::AccountSwitcher => self.account_switcher_key(event),
             _ => {}
         }

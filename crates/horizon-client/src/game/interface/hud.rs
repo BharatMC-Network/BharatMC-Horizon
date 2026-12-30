@@ -350,6 +350,9 @@ impl Game<'_> {
             // over them here (a pack browser over Create New World, say), and the
             // toasts still come after, as over any screen.
             self.draw_title_screen_with_post_hook(batch);
+            if self.screen == Screen::HeliumMods {
+                self.draw_helium_mods(batch);
+            }
             self.draw_toasts(batch, false);
             self.draw_tutorial_toasts(batch, false);
             self.draw_pack_toasts(batch, false);

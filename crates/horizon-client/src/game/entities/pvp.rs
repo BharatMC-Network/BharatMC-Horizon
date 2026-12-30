@@ -46,8 +46,8 @@ pub(in crate::game) struct PvpState {
     pub(in crate::game) boxes: Vec<(pvp_hud::WidgetId, [f32; 4])>,
     /// The HUD editor, while it is open.
     pub(in crate::game) editor: Option<crate::game::hud_editor::HudEditor>,
-    /// Active category tab in the Right-Shift Helium Mods menu.
-    pub(in crate::game) helium_mods_tab: crate::game::helium_mods::Tab,
+    /// State for the Right-Shift / Title-Screen Helium Command Deck.
+    pub(in crate::game) helium_deck: crate::game::helium_mods::HeliumDeckState,
     /// When true, built-in Scroll Zoom key is turned off.
     pub(in crate::game) helium_zoom_off: bool,
     /// Current Scroll Zoom magnification multiplier (defaults to 4.0 when <= 0).

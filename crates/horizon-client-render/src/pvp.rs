@@ -855,6 +855,10 @@ pub struct Pvp {
     pub zoom_key: String,
     /// Reset scroll zoom factor back to 4.0x on key release.
     pub zoom_reset_on_release: bool,
+    /// Active portable Helium profile name (`"default"` by default).
+    pub active_profile: String,
+    /// Module IDs pinned (`★`) by the player in Helium Command Deck.
+    pub pinned: Vec<String>,
 }
 /// The HUD editor key's name for the controls (`Extras::set_key`).
 pub const HUD_EDITOR_KEY: &str = "horizon.hud_editor";
@@ -877,6 +881,14 @@ impl Default for Pvp {
             snaplook_key: "key.keyboard.unknown".into(),
             zoom_key: "key.keyboard.c".into(),
             zoom_reset_on_release: true,
+            active_profile: "default".into(),
+            pinned: vec![
+                "freelook".into(),
+                "optizoom".into(),
+                "hurtcam".into(),
+                "attackbar".into(),
+                "healthind".into(),
+            ],
         }
     }
 }
@@ -1022,6 +1034,17 @@ impl Pvp {
             "zoomResetOnRelease" => {
                 self.zoom_reset_on_release = flag(value, self.zoom_reset_on_release)
             }
+            "activeProfile" if !value.trim().is_empty() => {
+                self.active_profile = value.trim().to_owned();
+            }
+            "heliumPinned" => {
+                self.pinned = value
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .collect();
+            }
             _ => return false,
         }
         true
@@ -1157,7 +1180,7 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "hurtCamShake:{}\nattackIndicatorBar:{}\nhealthIndicator:{}\ndamageIndicator:{}\nfreelook:{}\nfreelookKey:{}\nfreelookToggle:{}\nsnaplookKey:{}\nzoomKey:{}\nzoomResetOnRelease:{}\n",
+            "hurtCamShake:{}\nattackIndicatorBar:{}\nhealthIndicator:{}\ndamageIndicator:{}\nfreelook:{}\nfreelookKey:{}\nfreelookToggle:{}\nsnaplookKey:{}\nzoomKey:{}\nzoomResetOnRelease:{}\nactiveProfile:{}\nheliumPinned:{}\n",
             t.hurt_cam_shake,
             t.attack_indicator_bar,
             t.health_indicator,
@@ -1168,6 +1191,8 @@ impl Pvp {
             self.snaplook_key,
             self.zoom_key,
             self.zoom_reset_on_release,
+            self.active_profile,
+            self.pinned.join(","),
         );
     }
 }

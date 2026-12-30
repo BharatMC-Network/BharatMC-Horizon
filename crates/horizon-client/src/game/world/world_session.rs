@@ -67,6 +67,7 @@ impl Game<'_> {
             Action::SwitchAccount(name) => {
                 self.options.player_name = Some(name);
             }
+            Action::Helium => self.open_helium_mods(),
             Action::Play { folder } => self.open_existing_world(&folder)?,
             Action::Create {
                 folder,

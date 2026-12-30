@@ -517,6 +517,8 @@ pub enum Action {
     CopyText(String),
     /// Title-screen account switch (`Mode::Accounts`).
     SwitchAccount(String),
+    /// Opens Helium Command Deck directly from the Title Screen.
+    Helium,
     Play {
         folder: String,
     },
@@ -617,6 +619,8 @@ pub struct Title {
     pub active_player: String,
     /// Home-screen Account button rect (`x, y, w, h`) as last drawn.
     account_button: Cell<[f32; 4]>,
+    /// Home-screen Helium Studio button rect (`x, y, w, h`) as last drawn.
+    helium_button: Cell<[f32; 4]>,
     accounts_list: Vec<String>,
     account_input: String,
     account_focused: bool,
@@ -1366,6 +1370,7 @@ impl Title {
             allows_multiplayer: true,
             active_player,
             account_button: Cell::new([0.0; 4]),
+            helium_button: Cell::new([0.0; 4]),
             accounts_list: Vec::new(),
             account_input: String::new(),
             account_focused: false,
@@ -3355,6 +3360,10 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
             if aw > 0.0 && (ax..ax + aw).contains(&x) && (ay..ay + ah).contains(&y) {
                 self.open_accounts();
                 return (Action::None, true);
+            }
+            let [hx, hy, hw, hh] = self.helium_button.get();
+            if hw > 0.0 && (hx..hx + hw).contains(&x) && (hy..hy + hh).contains(&y) {
+                return (Action::Helium, true);
             }
         }
         if matches!(self.mode, Mode::Accounts) {

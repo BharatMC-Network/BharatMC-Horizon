@@ -5974,7 +5974,7 @@ impl Game<'_> {
         self.title.is_some()
             && !matches!(
                 self.screen,
-                Screen::DebugOptions | Screen::ConfirmLink | Screen::Mod
+                Screen::DebugOptions | Screen::ConfirmLink | Screen::Mod | Screen::HeliumMods
             )
     }
     /// `EditBox.keyPressed` on the title screens' caret fields: Backspace,
@@ -11573,6 +11573,9 @@ impl Game<'_> {
                     }
                     if self.screen == Screen::HudEditor && d != 0.0 {
                         self.hud_editor_scroll(f64::from(d));
+                    }
+                    if self.screen == Screen::HeliumMods && d != 0.0 {
+                        self.helium_mods_scroll(d);
                     }
                     if self.screen == Screen::Advancements {
                         self.advancements_scroll(scaled(raw_x) as f32, d);
