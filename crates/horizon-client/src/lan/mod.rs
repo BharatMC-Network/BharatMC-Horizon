@@ -260,12 +260,16 @@ impl OnlineMode {
     /// IntegratedServer.initServer (`setUsesAuthentication(true)`): a LAN or
     /// friends world authenticates its guests when the host is signed in;
     /// an offline name hosts in offline mode.
-    pub fn lan() -> Option<Arc<Self>> {
-        crate::auth::current()?;
+    pub fn lan_for(host: Option<&crate::auth::AuthSession>) -> Option<Arc<Self>> {
+        host?;
         Self::generate(false)
             .map_err(|e| log::warn!("LAN stays in offline mode: {e}"))
             .ok()
             .map(Arc::new)
+    }
+
+    pub fn lan() -> Option<Arc<Self>> {
+        Self::lan_for(crate::auth::current().as_deref())
     }
 }
 
