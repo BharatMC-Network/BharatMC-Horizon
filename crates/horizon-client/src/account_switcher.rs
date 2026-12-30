@@ -156,10 +156,7 @@ pub fn generate_fresh(existing: &[String]) -> String {
             .wrapping_add(attempt.wrapping_mul(7919))
             ^ u64::from(std::process::id()).rotate_left(17);
         let candidate = crate::offline_name::generate(seed);
-        if !existing
-            .iter()
-            .any(|n| n.eq_ignore_ascii_case(&candidate))
-        {
+        if !existing.iter().any(|n| n.eq_ignore_ascii_case(&candidate)) {
             return candidate;
         }
     }
@@ -252,10 +249,7 @@ fn remove_from_json(path: &Path, target: &str) -> std::io::Result<()> {
     if let Some(arr) = obj.get("offline").and_then(Value::as_array) {
         let filtered: Vec<Value> = arr
             .iter()
-            .filter(|v| {
-                v.as_str()
-                    .is_some_and(|s| !s.eq_ignore_ascii_case(target))
-            })
+            .filter(|v| v.as_str().is_some_and(|s| !s.eq_ignore_ascii_case(target)))
             .cloned()
             .collect();
         obj.insert("offline".into(), Value::Array(filtered));
