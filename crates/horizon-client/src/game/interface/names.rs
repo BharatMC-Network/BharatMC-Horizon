@@ -256,6 +256,8 @@ impl Game<'_> {
             .display_objective(sb::SLOT_BELOW_NAME)
             .is_some();
         let health_ind = self.settings.extras.pvp.tweaks.health_indicator;
+        let tnt_timer = self.settings.extras.pvp.tweaks.tnt_timer && !self.tnts.is_empty();
+        let item_despawn = self.settings.extras.pvp.tweaks.item_despawn && !self.dropped.is_empty();
         let has_mob_candidates = hooks
             || health_ind
             || !players.is_empty()
@@ -269,7 +271,12 @@ impl Game<'_> {
                 .iter()
                 .any(|a| a.custom_name.is_some() && a.name_visible);
         let has_frame_candidates = hooks || (!self.ui.hide_gui && !self.item_frames.is_empty());
-        if !has_mob_candidates && !has_stand_candidates && !has_frame_candidates {
+        if !has_mob_candidates
+            && !has_stand_candidates
+            && !has_frame_candidates
+            && !tnt_timer
+            && !item_despawn
+        {
             return Vec::new();
         }
         let mut tags = Vec::new();
@@ -440,7 +447,11 @@ impl Game<'_> {
                 {
                     shown = self.player_text(&name, uuid);
                 }
-                let shown = resolve_tag_text(text.map(Text::untrusted).unwrap_or(shown));
+                let shown = if is_own && self.settings.extras.pvp.tweaks.nick_hider {
+                    Text::literal("HeliumPlayer")
+                } else {
+                    resolve_tag_text(text.map(Text::untrusted).unwrap_or(shown))
+                };
                 let mut lines = Vec::new();
                 // EntityRenderer.extractNameTags: the score shows within the
                 // per-entity below-name distance (10 by default), under the name.
@@ -580,7 +591,11 @@ impl Game<'_> {
                     Some(t) => t.formatted_name(name),
                     None => name,
                 };
-                let shown = resolve_tag_text(text.map(Text::untrusted).unwrap_or(shown));
+                let shown = if is_own && self.settings.extras.pvp.tweaks.nick_hider {
+                    Text::literal("HeliumPlayer")
+                } else {
+                    resolve_tag_text(text.map(Text::untrusted).unwrap_or(shown))
+                };
                 let mut lines = Vec::new();
                 let mut lift = 0.0;
                 if has_below_name
@@ -689,6 +704,76 @@ impl Game<'_> {
                         exact_light,
                     });
                 }
+            }
+        }
+        if tnt_timer {
+            for t in self.tnts.iter() {
+                if t.fuse <= 0 {
+                    continue;
+                }
+                let at = glam::DVec3::new(
+                    t.previous.x + (t.position.x - t.previous.x) * alpha,
+                    t.previous.y + (t.position.y - t.previous.y) * alpha,
+                    t.previous.z + (t.position.z - t.previous.z) * alpha,
+                );
+                if at.distance_squared(camera) > 24.0 * 24.0 {
+                    continue;
+                }
+                let secs = t.fuse as f32 / 20.0;
+                let color = if t.fuse <= 20 {
+                    0xFF_55_55
+                } else if t.fuse <= 40 {
+                    0xFF_AA_00
+                } else {
+                    0xFF_FF_55
+                };
+                let l = self.world.light(
+                    t.position.x.floor() as i32,
+                    t.position.y.floor() as i32,
+                    t.position.z.floor() as i32,
+                );
+                tags.push(NameTag {
+                    at: at + glam::DVec3::Y * 1.35,
+                    lines: vec![(Text::colored(format!("{secs:.1}s"), color), 0.0)],
+                    light: l,
+                    discrete: false,
+                    marks: Marks::default(),
+                    faded_alpha: None,
+                    exact_light: false,
+                });
+            }
+        }
+        if item_despawn {
+            for d in self.dropped.iter() {
+                let left_ticks = (6000 - d.age).max(0);
+                if left_ticks <= 0 {
+                    continue;
+                }
+                let at = glam::DVec3::new(
+                    d.previous.x + (d.position.x - d.previous.x) * alpha,
+                    d.previous.y + (d.position.y - d.previous.y) * alpha,
+                    d.previous.z + (d.position.z - d.previous.z) * alpha,
+                );
+                if at.distance_squared(camera) > 12.0 * 12.0 {
+                    continue;
+                }
+                let rem = left_ticks / 20;
+                let color = if rem <= 30 { 0xFF_55_55 } else { 0xB8_C5_D6 };
+                let label = format!("{}:{:02}", rem / 60, rem % 60);
+                let l = self.world.light(
+                    d.position.x.floor() as i32,
+                    d.position.y.floor() as i32,
+                    d.position.z.floor() as i32,
+                );
+                tags.push(NameTag {
+                    at: at + glam::DVec3::Y * 0.72,
+                    lines: vec![(Text::colored(label, color), 0.0)],
+                    light: l,
+                    discrete: false,
+                    marks: Marks::default(),
+                    faded_alpha: None,
+                    exact_light: false,
+                });
             }
         }
         tags

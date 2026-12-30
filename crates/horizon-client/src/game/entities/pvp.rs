@@ -42,6 +42,8 @@ pub(in crate::game) struct PvpState {
     speed: pvp_hud::Speed,
     speed_shown: Widget<u32>,
     shield_status: Widget<(u8, u32)>,
+    direction: Widget<Option<&'static str>>,
+    playtime: Widget<u64>,
     /// Each widget drawn last frame and its box on screen, for the HUD editor.
     pub(in crate::game) boxes: Vec<(pvp_hud::WidgetId, [f32; 4])>,
     /// The HUD editor, while it is open.
@@ -60,6 +62,8 @@ pub(in crate::game) struct PvpState {
     pub(in crate::game) freelook_pitch: Option<f32>,
     /// Last targeted entity HP `(entity_id, last_hp, hit_time_sec, last_delta)` for Damage Indicator.
     pub(in crate::game) target_last_health: Option<(u32, f32, f64, f32)>,
+    /// First `Q` press confirmation `(hotbar_slot, timestamp)` for Drop Prevention.
+    pub(in crate::game) drop_confirm: Option<(usize, f64)>,
     /// The open chat's box holds a chat search's query (Ctrl+F).
     pub(in crate::game) chat_search: bool,
     /// What the chat box held when the search borrowed it.
@@ -631,6 +635,32 @@ impl Game<'_> {
         } else {
             state.shield_status.clear();
         }
+        if hud.direction {
+            let facing = coords.map(|(_, f)| f);
+            state.direction.next = facing;
+            state.direction.refresh(|f, lines| {
+                if let Some(facing) = f {
+                    let key = format!("horizon.pvp.hud.direction.{facing}");
+                    let name = horizon_client::lang::get_or(&key, facing);
+                    lines.push(text("horizon.pvp.hud.facing", &[&name]));
+                }
+            });
+        } else {
+            state.direction.clear();
+        }
+        if hud.playtime {
+            let secs = now as u64;
+            state.playtime.next = secs;
+            state.playtime.refresh(|&s, lines| {
+                let h = s / 3600;
+                let m = (s % 3600) / 60;
+                let rem = s % 60;
+                let label = format!("Time: {h:02}:{m:02}:{rem:02}");
+                lines.push(Line::new(Icon::None, label, &width));
+            });
+        } else {
+            state.playtime.clear();
+        }
         let style = Style {
             background: hud.background.then(|| hud.background_argb()),
             text: hud.text.argb(),
@@ -721,6 +751,20 @@ impl Game<'_> {
                 hud.shield_corner,
                 &p.shield_status.lines,
                 p.shield_status.size,
+            ),
+            (
+                W::Direction,
+                hud.direction,
+                hud.direction_corner,
+                &p.direction.lines,
+                p.direction.size,
+            ),
+            (
+                W::Playtime,
+                hud.playtime,
+                hud.playtime_corner,
+                &p.playtime.lines,
+                p.playtime.size,
             ),
         ];
         // The editor shows a widget with nothing to show yet by its name.

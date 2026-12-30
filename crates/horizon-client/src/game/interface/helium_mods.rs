@@ -6,7 +6,7 @@ use horizon_client::{
     clipboard::{Clipboard, EditShortcut},
     hud::HudBatch,
     keybinds,
-    pvp::{Opt, Pvp, ViewTime, ViewWeather},
+    pvp::{Corner, Opt, Pvp, ViewTime, ViewWeather},
     settings::Settings,
     ui::EditBox,
     ui_theme::{Face, Ui},
@@ -103,6 +103,9 @@ pub(in crate::game) enum ModId {
     LegacyPose,
     Crosshair,
     ToggleSprint,
+    StaticFov,
+    DropPrevention,
+    TntTimer,
     LowFire,
     HitColor,
     Hitboxes,
@@ -113,6 +116,7 @@ pub(in crate::game) enum ModId {
     Armour,
     AppleSkin,
     Coords,
+    DirectionHud,
     Effects,
     ShieldStatus,
     Reach,
@@ -120,6 +124,7 @@ pub(in crate::game) enum ModId {
     HeldItem,
     Speed,
     Clock,
+    PlaytimeHud,
     ServerAddr,
     HudBoxes,
     Fullbright,
@@ -130,6 +135,9 @@ pub(in crate::game) enum ModId {
     ClearWater,
     ClearLava,
     NumericEnchants,
+    ItemDespawn,
+    NickHider,
+    OrbitalHome,
     LegacyRules,
     TimeChanger,
     WeatherChanger,
@@ -148,6 +156,9 @@ impl ModId {
             ModId::LegacyPose => "legacypose",
             ModId::Crosshair => "crosshair",
             ModId::ToggleSprint => "togglesprint",
+            ModId::StaticFov => "staticfov",
+            ModId::DropPrevention => "dropprev",
+            ModId::TntTimer => "tnttimer",
             ModId::LowFire => "lowfire",
             ModId::HitColor => "hitcolor",
             ModId::Hitboxes => "hitboxes",
@@ -158,6 +169,7 @@ impl ModId {
             ModId::Armour => "armour",
             ModId::AppleSkin => "appleskin",
             ModId::Coords => "coords",
+            ModId::DirectionHud => "directionhud",
             ModId::Effects => "effects",
             ModId::ShieldStatus => "shieldstatus",
             ModId::Reach => "reach",
@@ -165,6 +177,7 @@ impl ModId {
             ModId::HeldItem => "helditem",
             ModId::Speed => "speed",
             ModId::Clock => "clock",
+            ModId::PlaytimeHud => "playtimehud",
             ModId::ServerAddr => "serveraddr",
             ModId::HudBoxes => "hudboxes",
             ModId::Fullbright => "fullbright",
@@ -175,6 +188,9 @@ impl ModId {
             ModId::ClearWater => "clearwater",
             ModId::ClearLava => "clearlava",
             ModId::NumericEnchants => "numericenchants",
+            ModId::ItemDespawn => "itemdespawn",
+            ModId::NickHider => "nickhider",
+            ModId::OrbitalHome => "orbitalhome",
             ModId::LegacyRules => "legacyrules",
             ModId::TimeChanger => "timechanger",
             ModId::WeatherChanger => "weatherchanger",
@@ -327,6 +343,13 @@ const MODS: &[ModEntry] = &[
         false,
     ),
     entry(
+        ModId::StaticFov,
+        "Static FOV",
+        "Lock FOV against sprint & speed",
+        Tab::Core,
+        false,
+    ),
+    entry(
         ModId::LowFire,
         "Low Fire",
         "Lower first-person fire clutter",
@@ -344,6 +367,20 @@ const MODS: &[ModEntry] = &[
         ModId::Hitboxes,
         "Hitboxes (F3+B)",
         "Entity bounding boxes & eye line",
+        Tab::Combat,
+        false,
+    ),
+    entry(
+        ModId::DropPrevention,
+        "Drop Guard",
+        "Double-press Q to drop key gear",
+        Tab::Combat,
+        false,
+    ),
+    entry(
+        ModId::TntTimer,
+        "TNT Timer",
+        "Fuse countdown above primed TNT",
         Tab::Combat,
         false,
     ),
@@ -397,6 +434,13 @@ const MODS: &[ModEntry] = &[
         false,
     ),
     entry(
+        ModId::DirectionHud,
+        "Direction HUD",
+        "Compass facing badge on HUD",
+        Tab::Hud,
+        false,
+    ),
+    entry(
         ModId::Effects,
         "Potion Effects",
         "Timers & levels in compact corner",
@@ -442,6 +486,13 @@ const MODS: &[ModEntry] = &[
         ModId::Clock,
         "Clock",
         "System local time on HUD",
+        Tab::Hud,
+        false,
+    ),
+    entry(
+        ModId::PlaytimeHud,
+        "Playtime HUD",
+        "Session timer in compact corner",
         Tab::Hud,
         false,
     ),
@@ -512,6 +563,27 @@ const MODS: &[ModEntry] = &[
         ModId::NumericEnchants,
         "Numeric Enchants",
         "Sharpness 5 instead of Roman V",
+        Tab::Visual,
+        false,
+    ),
+    entry(
+        ModId::ItemDespawn,
+        "Item Despawn",
+        "Countdown above dropped items",
+        Tab::Visual,
+        false,
+    ),
+    entry(
+        ModId::NickHider,
+        "Nick Hider",
+        "Mask own name as HeliumPlayer",
+        Tab::Visual,
+        false,
+    ),
+    entry(
+        ModId::OrbitalHome,
+        "Orbital Home",
+        "Left-dock panorama title screen",
         Tab::Visual,
         false,
     ),
@@ -689,7 +761,13 @@ enum InspAction {
     ToggleSecondary,
     CycleOpt(Opt, bool),
     CycleCorner(Opt),
+    CycleCustomCorner(ModId),
     BackToModule,
+}
+
+fn next_corner(c: Corner) -> Corner {
+    let i = Corner::ALL.iter().position(|&x| x == c).unwrap_or(0);
+    Corner::ALL[(i + 1) % Corner::ALL.len()]
 }
 
 fn filtered_indices(pvp: &Pvp, tab: Tab, query: &str) -> Vec<usize> {
@@ -771,6 +849,7 @@ fn mod_status(
         ModId::Fps => on_off(pvp.hud.fps),
         ModId::Ping => on_off(pvp.hud.ping),
         ModId::Coords => on_off(pvp.hud.coords),
+        ModId::DirectionHud => on_off(pvp.hud.direction),
         ModId::Keystrokes => on_off(pvp.hud.keys),
         ModId::Cps => on_off(pvp.hud.cps),
         ModId::Armour => on_off(pvp.hud.armour),
@@ -780,17 +859,21 @@ fn mod_status(
         ModId::Reach => on_off(pvp.hud.reach),
         ModId::Speed => on_off(pvp.hud.speed),
         ModId::Clock => on_off(pvp.hud.clock),
+        ModId::PlaytimeHud => on_off(pvp.hud.playtime),
         ModId::ServerAddr => on_off(pvp.hud.server),
         ModId::HudBoxes => on_off(pvp.hud.background),
         ModId::AppleSkin => on_off(pvp.hud.apple_skin),
         ModId::ShieldStatus => on_off(pvp.hud.shield),
         ModId::ToggleSprint => on_off(settings.toggle_sprint),
+        ModId::StaticFov => on_off(pvp.tweaks.static_fov),
         ModId::ToggleSneak => on_off(settings.toggle_crouch),
         ModId::LegacyPose => on_off(pvp.combat.legacy),
         ModId::LegacyRules => on_off(pvp.combat.rules),
         ModId::Crosshair => on_off(pvp.crosshair.custom),
         ModId::HitColor => on_off(pvp.hit.custom),
         ModId::Hitboxes => on_off(hitboxes_on),
+        ModId::DropPrevention => on_off(pvp.tweaks.drop_prevention),
+        ModId::TntTimer => on_off(pvp.tweaks.tnt_timer),
         ModId::SneakSnap => on_off(pvp.tweaks.sneak_snap),
         ModId::Fullbright => on_off(fullbright_on),
         ModId::ClearWater => on_off(pvp.tweaks.clear_water),
@@ -799,6 +882,9 @@ fn mod_status(
         ModId::ShieldSize => on_off(pvp.tweaks.shield_size < 100),
         ModId::TotemSize => on_off(pvp.tweaks.totem_size < 100),
         ModId::NumericEnchants => on_off(pvp.tweaks.numeric_enchants),
+        ModId::ItemDespawn => on_off(pvp.tweaks.item_despawn),
+        ModId::NickHider => on_off(pvp.tweaks.nick_hider),
+        ModId::OrbitalHome => on_off(pvp.tweaks.orbital_home),
         ModId::TimeChanger => (pvp.tweaks.time.is_some(), time_label(pvp.tweaks.time)),
         ModId::WeatherChanger => (
             pvp.tweaks.weather.is_some(),
@@ -977,6 +1063,12 @@ fn deck_geometry(
         ModId::HudBoxes => {
             push_opt(Opt::HudOpacity, cx, cw, oy);
             push_opt(Opt::HudTextColour, cx, cw, oy + 30.0);
+        }
+        ModId::DirectionHud | ModId::PlaytimeHud => {
+            insp_controls.push((
+                InspAction::CycleCustomCorner(state.selected),
+                rect(cx, oy, cw, 24.0),
+            ));
         }
         id => {
             if let Some(corner_opt) = id.corner_opt() {
@@ -1424,6 +1516,14 @@ impl HeliumDeckState {
                     let c = opt.value(pvp).unwrap_or_default();
                     format!("Corner: {c}")
                 }
+                InspAction::CycleCustomCorner(id) => {
+                    let c = match id {
+                        ModId::DirectionHud => pvp.hud.direction_corner,
+                        ModId::PlaytimeHud => pvp.hud.playtime_corner,
+                        _ => Corner::TopLeft,
+                    };
+                    format!("Corner: {}", c.label())
+                }
                 InspAction::BackToModule => "Module".into(),
             };
             ui.text_centered(Face::Medium, 10.0, r.x + r.w * 0.5, r.y + 5.5, C_INK, &label);
@@ -1483,6 +1583,39 @@ impl HeliumDeckState {
                 if c.dot {
                     ui.rounded(cx - 1.5, cy - 1.5, 3.0, 3.0, 1.0, col);
                 }
+            }
+            ModId::StaticFov => {
+                ui.text_centered(Face::Mono, 11.5, cx, cy - 8.0, C_ACCENT, "FOV Effect Scale: 0%");
+            }
+            ModId::DropPrevention => {
+                ui.text_centered(
+                    Face::Mono,
+                    10.5,
+                    cx,
+                    cy - 8.0,
+                    C_AMBER,
+                    "Double-press Q to drop gear",
+                );
+            }
+            ModId::TntTimer => {
+                ui.text_centered(Face::Mono, 12.0, cx, cy - 8.0, C_ERR, "TNT 2.4s");
+            }
+            ModId::ItemDespawn => {
+                ui.text_centered(Face::Mono, 11.5, cx, cy - 8.0, C_OK, "Despawn 4:52");
+            }
+            ModId::NickHider => {
+                ui.text_centered(Face::SemiBold, 11.5, cx, cy - 8.0, C_ACCENT, "HeliumPlayer");
+            }
+            ModId::DirectionHud => {
+                ui.text_centered(Face::Mono, 11.5, cx, cy - 8.0, C_INK, "Facing: North (-Z)");
+            }
+            ModId::PlaytimeHud => {
+                ui.text_centered(Face::Mono, 11.5, cx, cy - 8.0, C_OK, "Session: 01:12:04");
+            }
+            ModId::OrbitalHome => {
+                ui.rounded(cx - 56.0, cy - 18.0, 34.0, 36.0, 5.0, C_ACCENT);
+                ui.border(cx - 16.0, cy - 18.0, 72.0, 36.0, 5.0, C_BORDER_DIM);
+                ui.text(Face::Mono, 9.5, cx - 8.0, cy - 6.0, C_MUTED, "Left-Dock Home");
             }
             _ => {
                 ui.text_centered(
@@ -1712,6 +1845,17 @@ impl HeliumDeckState {
                                 }
                                 InspAction::CycleOpt(opt, back) => opt.cycle(pvp, back),
                                 InspAction::CycleCorner(opt) => opt.cycle(pvp, false),
+                                InspAction::CycleCustomCorner(id) => match id {
+                                    ModId::DirectionHud => {
+                                        pvp.hud.direction_corner =
+                                            next_corner(pvp.hud.direction_corner);
+                                    }
+                                    ModId::PlaytimeHud => {
+                                        pvp.hud.playtime_corner =
+                                            next_corner(pvp.hud.playtime_corner);
+                                    }
+                                    _ => {}
+                                }
                                 InspAction::BackToModule => {}
                             }
                             return DeckEvent::PlayClick;
@@ -1964,6 +2108,9 @@ fn toggle_mod_in_host(host: &mut HeliumDeckHost<'_>, zoom_off: &mut bool, id: Mo
         ModId::Fps => settings.extras.pvp.hud.fps = !settings.extras.pvp.hud.fps,
         ModId::Ping => settings.extras.pvp.hud.ping = !settings.extras.pvp.hud.ping,
         ModId::Coords => settings.extras.pvp.hud.coords = !settings.extras.pvp.hud.coords,
+        ModId::DirectionHud => {
+            settings.extras.pvp.hud.direction = !settings.extras.pvp.hud.direction;
+        }
         ModId::Keystrokes => settings.extras.pvp.hud.keys = !settings.extras.pvp.hud.keys,
         ModId::Cps => settings.extras.pvp.hud.cps = !settings.extras.pvp.hud.cps,
         ModId::Armour => settings.extras.pvp.hud.armour = !settings.extras.pvp.hud.armour,
@@ -1973,6 +2120,9 @@ fn toggle_mod_in_host(host: &mut HeliumDeckHost<'_>, zoom_off: &mut bool, id: Mo
         ModId::Reach => settings.extras.pvp.hud.reach = !settings.extras.pvp.hud.reach,
         ModId::Speed => settings.extras.pvp.hud.speed = !settings.extras.pvp.hud.speed,
         ModId::Clock => settings.extras.pvp.hud.clock = !settings.extras.pvp.hud.clock,
+        ModId::PlaytimeHud => {
+            settings.extras.pvp.hud.playtime = !settings.extras.pvp.hud.playtime;
+        }
         ModId::ServerAddr => settings.extras.pvp.hud.server = !settings.extras.pvp.hud.server,
         ModId::HudBoxes => settings.extras.pvp.hud.background = !settings.extras.pvp.hud.background,
         ModId::AppleSkin => {
@@ -1980,6 +2130,9 @@ fn toggle_mod_in_host(host: &mut HeliumDeckHost<'_>, zoom_off: &mut bool, id: Mo
         }
         ModId::ShieldStatus => settings.extras.pvp.hud.shield = !settings.extras.pvp.hud.shield,
         ModId::ToggleSprint => settings.toggle_sprint = !settings.toggle_sprint,
+        ModId::StaticFov => {
+            settings.extras.pvp.tweaks.static_fov = !settings.extras.pvp.tweaks.static_fov;
+        }
         ModId::ToggleSneak => settings.toggle_crouch = !settings.toggle_crouch,
         ModId::LegacyPose => {
             settings.extras.pvp.combat.legacy = !settings.extras.pvp.combat.legacy;
@@ -1995,6 +2148,13 @@ fn toggle_mod_in_host(host: &mut HeliumDeckHost<'_>, zoom_off: &mut bool, id: Mo
             if let Some(f) = host.toggle_hitboxes.as_deref_mut() {
                 f();
             }
+        }
+        ModId::DropPrevention => {
+            settings.extras.pvp.tweaks.drop_prevention =
+                !settings.extras.pvp.tweaks.drop_prevention;
+        }
+        ModId::TntTimer => {
+            settings.extras.pvp.tweaks.tnt_timer = !settings.extras.pvp.tweaks.tnt_timer;
         }
         ModId::SneakSnap => {
             settings.extras.pvp.tweaks.sneak_snap = !settings.extras.pvp.tweaks.sneak_snap;
@@ -2025,6 +2185,15 @@ fn toggle_mod_in_host(host: &mut HeliumDeckHost<'_>, zoom_off: &mut bool, id: Mo
         ModId::NumericEnchants => {
             settings.extras.pvp.tweaks.numeric_enchants =
                 !settings.extras.pvp.tweaks.numeric_enchants;
+        }
+        ModId::ItemDespawn => {
+            settings.extras.pvp.tweaks.item_despawn = !settings.extras.pvp.tweaks.item_despawn;
+        }
+        ModId::NickHider => {
+            settings.extras.pvp.tweaks.nick_hider = !settings.extras.pvp.tweaks.nick_hider;
+        }
+        ModId::OrbitalHome => {
+            settings.extras.pvp.tweaks.orbital_home = !settings.extras.pvp.tweaks.orbital_home;
         }
         ModId::TimeChanger => {
             settings.extras.pvp.tweaks.time = next_view_time(settings.extras.pvp.tweaks.time);

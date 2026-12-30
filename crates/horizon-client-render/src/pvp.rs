@@ -639,6 +639,12 @@ pub struct Hud {
     /// Shield ready / blocking / stun cooldown status.
     pub shield: bool,
     pub shield_corner: Corner,
+    /// Standalone compass facing direction widget.
+    pub direction: bool,
+    pub direction_corner: Corner,
+    /// Session playtime counter (`HH:MM:SS`) updated once per second.
+    pub playtime: bool,
+    pub playtime_corner: Corner,
     /// AppleSkin-style saturation overlay and food value tooltips.
     pub apple_skin: bool,
     /// A dark box behind each widget.
@@ -668,6 +674,8 @@ impl Hud {
             self.reach,
             self.speed,
             self.shield,
+            self.direction,
+            self.playtime,
         ]
         .contains(&true)
     }
@@ -704,6 +712,10 @@ impl Default for Hud {
             speed_corner: Corner::TopLeft,
             shield: false,
             shield_corner: Corner::BottomLeft,
+            direction: false,
+            direction_corner: Corner::TopLeft,
+            playtime: false,
+            playtime_corner: Corner::TopRight,
             apple_skin: false,
             background: true,
             opacity: HUD_OPACITY,
@@ -764,6 +776,18 @@ pub struct Tweaks {
     pub health_indicator: bool,
     /// Shows target damage delta readout when a hovered living entity loses health.
     pub damage_indicator: bool,
+    /// Ignores potion speed/slowness and sprint FOV stretch (`0%` FOV effects).
+    pub static_fov: bool,
+    /// Requires double-press `Q` within 1.5s to drop non-stackable or enchanted gear.
+    pub drop_prevention: bool,
+    /// Renders countdown tags (`2.4s`) above nearby primed TNT.
+    pub tnt_timer: bool,
+    /// Renders despawn countdowns (`4:52`) above nearby dropped items.
+    pub item_despawn: bool,
+    /// Locally masks own player name tag and home screen account pill as `HeliumPlayer`.
+    pub nick_hider: bool,
+    /// Uses Helium's left-dock Orbital Home Screen instead of centered vanilla layout.
+    pub orbital_home: bool,
 }
 impl Default for Tweaks {
     fn default() -> Self {
@@ -783,6 +807,12 @@ impl Default for Tweaks {
             attack_indicator_bar: false,
             health_indicator: false,
             damage_indicator: false,
+            static_fov: false,
+            drop_prevention: false,
+            tnt_timer: false,
+            item_despawn: false,
+            nick_hider: false,
+            orbital_home: true,
         }
     }
 }
@@ -983,6 +1013,10 @@ impl Pvp {
             "hudSpeedCorner" => u.speed_corner = Corner::parse(value, u.speed_corner),
             "hudShield" => u.shield = flag(value, u.shield),
             "hudShieldCorner" => u.shield_corner = Corner::parse(value, u.shield_corner),
+            "hudDirection" => u.direction = flag(value, u.direction),
+            "hudDirectionCorner" => u.direction_corner = Corner::parse(value, u.direction_corner),
+            "hudPlaytime" => u.playtime = flag(value, u.playtime),
+            "hudPlaytimeCorner" => u.playtime_corner = Corner::parse(value, u.playtime_corner),
             "hudAppleSkin" => u.apple_skin = flag(value, u.apple_skin),
             "numericEnchants" => t.numeric_enchants = flag(value, t.numeric_enchants),
             "lowFire" => t.fire_lower = num(value, FIRE_LOWER, t.fire_lower),
@@ -1026,6 +1060,12 @@ impl Pvp {
             "attackIndicatorBar" => t.attack_indicator_bar = flag(value, t.attack_indicator_bar),
             "healthIndicator" => t.health_indicator = flag(value, t.health_indicator),
             "damageIndicator" => t.damage_indicator = flag(value, t.damage_indicator),
+            "staticFov" => t.static_fov = flag(value, t.static_fov),
+            "dropPrevention" => t.drop_prevention = flag(value, t.drop_prevention),
+            "tntTimer" => t.tnt_timer = flag(value, t.tnt_timer),
+            "itemDespawn" => t.item_despawn = flag(value, t.item_despawn),
+            "nickHider" => t.nick_hider = flag(value, t.nick_hider),
+            "orbitalHome" => t.orbital_home = flag(value, t.orbital_home),
             "freelook" => self.freelook = flag(value, self.freelook),
             "freelookKey" if value.starts_with("key.") => self.freelook_key = value.to_owned(),
             "freelookToggle" => self.freelook_toggle = flag(value, self.freelook_toggle),
@@ -1125,7 +1165,7 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "hudClock:{}\nhudClockCorner:{}\nhudReach:{}\nhudReachCorner:{}\nhudSpeed:{}\nhudSpeedCorner:{}\nhudShield:{}\nhudShieldCorner:{}\nhudAppleSkin:{}\n",
+            "hudClock:{}\nhudClockCorner:{}\nhudReach:{}\nhudReachCorner:{}\nhudSpeed:{}\nhudSpeedCorner:{}\nhudShield:{}\nhudShieldCorner:{}\nhudDirection:{}\nhudDirectionCorner:{}\nhudPlaytime:{}\nhudPlaytimeCorner:{}\nhudAppleSkin:{}\n",
             u.clock,
             u.clock_corner.name(),
             u.reach,
@@ -1134,6 +1174,10 @@ impl Pvp {
             u.speed_corner.name(),
             u.shield,
             u.shield_corner.name(),
+            u.direction,
+            u.direction_corner.name(),
+            u.playtime,
+            u.playtime_corner.name(),
             u.apple_skin,
         );
         let _ = write!(
@@ -1180,11 +1224,17 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "hurtCamShake:{}\nattackIndicatorBar:{}\nhealthIndicator:{}\ndamageIndicator:{}\nfreelook:{}\nfreelookKey:{}\nfreelookToggle:{}\nsnaplookKey:{}\nzoomKey:{}\nzoomResetOnRelease:{}\nactiveProfile:{}\nheliumPinned:{}\n",
+            "hurtCamShake:{}\nattackIndicatorBar:{}\nhealthIndicator:{}\ndamageIndicator:{}\nstaticFov:{}\ndropPrevention:{}\ntntTimer:{}\nitemDespawn:{}\nnickHider:{}\norbitalHome:{}\nfreelook:{}\nfreelookKey:{}\nfreelookToggle:{}\nsnaplookKey:{}\nzoomKey:{}\nzoomResetOnRelease:{}\nactiveProfile:{}\nheliumPinned:{}\n",
             t.hurt_cam_shake,
             t.attack_indicator_bar,
             t.health_indicator,
             t.damage_indicator,
+            t.static_fov,
+            t.drop_prevention,
+            t.tnt_timer,
+            t.item_despawn,
+            t.nick_hider,
+            t.orbital_home,
             self.freelook,
             self.freelook_key,
             self.freelook_toggle,

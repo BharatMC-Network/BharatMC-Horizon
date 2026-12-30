@@ -312,6 +312,30 @@ impl Game<'_> {
                 let all = drop_whole_stack(self.modifiers)
                     || (self.agent.drop_press == Some(true))
                     || self.input_takes_stack_drop();
+                if self.settings.extras.pvp.tweaks.drop_prevention
+                    && !self.creative
+                    && self.agent.drop_press.is_none()
+                    && let Some(stack) = &self.inventory[self.selected]
+                {
+                    let protected = stack.damage > 0
+                        || stack.extra.is_some()
+                        || self.max_stack(stack) == 1;
+                    if protected {
+                        let now = self.started.elapsed().as_secs_f64();
+                        let confirmed = self
+                            .pvp
+                            .drop_confirm
+                            .is_some_and(|(slot, ts)| slot == self.selected && now - ts <= 1.5);
+                        if !confirmed {
+                            self.pvp.drop_confirm = Some((self.selected, now));
+                            self.send_overlay_message(horizon_client::text::Text::literal(
+                                "Press Q again to drop item",
+                            ));
+                            return Ok(false);
+                        }
+                        self.pvp.drop_confirm = None;
+                    }
+                }
                 self.drop_held(all);
             }
             KeyCode::Digit1

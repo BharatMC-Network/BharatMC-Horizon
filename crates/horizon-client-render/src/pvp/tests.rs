@@ -453,3 +453,47 @@ fn helium_camera_and_indicator_options_round_trip() {
     assert!(back.tweaks.health_indicator);
     assert!(back.tweaks.damage_indicator);
 }
+
+#[test]
+fn helium_phase3_tweaks_and_hud_round_trip() {
+    let mut pvp = Pvp::default();
+    assert!(pvp.tweaks.orbital_home);
+    assert!(!pvp.tweaks.static_fov);
+    assert!(!pvp.tweaks.drop_prevention);
+    assert!(!pvp.tweaks.tnt_timer);
+    assert!(!pvp.tweaks.item_despawn);
+    assert!(!pvp.tweaks.nick_hider);
+    assert!(!pvp.hud.direction);
+    assert!(!pvp.hud.playtime);
+
+    pvp.tweaks.static_fov = true;
+    pvp.tweaks.drop_prevention = true;
+    pvp.tweaks.tnt_timer = true;
+    pvp.tweaks.item_despawn = true;
+    pvp.tweaks.nick_hider = true;
+    pvp.tweaks.orbital_home = false;
+    pvp.hud.direction = true;
+    pvp.hud.direction_corner = Corner::BottomLeft;
+    pvp.hud.playtime = true;
+    pvp.hud.playtime_corner = Corner::TopLeft;
+    assert!(pvp.hud.any());
+
+    let mut text = String::new();
+    pvp.serialize(&mut text);
+    let mut back = Pvp::default();
+    for line in text.lines() {
+        if let Some((k, v)) = line.split_once(':') {
+            back.parse_line(k, v);
+        }
+    }
+    assert!(back.tweaks.static_fov);
+    assert!(back.tweaks.drop_prevention);
+    assert!(back.tweaks.tnt_timer);
+    assert!(back.tweaks.item_despawn);
+    assert!(back.tweaks.nick_hider);
+    assert!(!back.tweaks.orbital_home);
+    assert!(back.hud.direction);
+    assert_eq!(back.hud.direction_corner, Corner::BottomLeft);
+    assert!(back.hud.playtime);
+    assert_eq!(back.hud.playtime_corner, Corner::TopLeft);
+}

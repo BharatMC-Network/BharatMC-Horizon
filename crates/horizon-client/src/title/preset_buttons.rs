@@ -29,6 +29,115 @@ impl Title {
         };
         match &self.mode {
             Mode::Main => {
+                if self.orbital_home.get() && w >= 480.0 {
+                    let added = self.added_buttons();
+                    let extra = added.len() as f32;
+                    let lx = 26.0;
+                    let bw = 188.0;
+                    let top = ((h - (168.0 + extra * 24.0)) * 0.5).max(52.0).floor();
+                    let shift = extra * 24.0;
+                    let mut buttons = vec![
+                        b(
+                            lx,
+                            top,
+                            bw,
+                            &lang::get_or("menu.singleplayer", "Singleplayer"),
+                            true,
+                            1,
+                        )
+                        .identified("singleplayer")
+                        .key("menu.singleplayer"),
+                        b(
+                            lx,
+                            top + 24.0,
+                            bw,
+                            &lang::get_or("menu.multiplayer", "Multiplayer"),
+                            self.allows_multiplayer,
+                            4,
+                        )
+                        .identified("multiplayer")
+                        .key("menu.multiplayer"),
+                        b(
+                            lx,
+                            top + 48.0,
+                            bw,
+                            &lang::get_or("menu.online", "Minecraft Realms"),
+                            self.allows_multiplayer,
+                            8,
+                        )
+                        .identified("minecraft-realms")
+                        .key("menu.online"),
+                    ];
+                    for (i, (id, button)) in added.into_iter().enumerate() {
+                        let mut added = b(
+                            lx,
+                            top + 72.0 + i as f32 * 24.0,
+                            bw,
+                            &lang::get(button.label()),
+                            true,
+                            id,
+                        )
+                        .key(button.label());
+                        if matches!(button.opens(), horizon_hooks::title::Opens::Mods) && i == 0 {
+                            added = added.identified("mods");
+                        }
+                        buttons.push(added);
+                    }
+                    for (i, (key, plain, agent_id, id, icon)) in [
+                        ("gui.friends.open", "Friends", "friends", 5, "friends/friends"),
+                        ("options.language", "Language...", "language", 6, "icon/language"),
+                        (
+                            "options.accessibility",
+                            "Accessibility Settings...",
+                            "accessibility-settings",
+                            7,
+                            "icon/accessibility",
+                        ),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    {
+                        let mut button = b(
+                            lx + i as f32 * 24.0,
+                            top + 72.0 + shift,
+                            20.0,
+                            &lang::get_or(key, plain),
+                            id != 5 || crate::net::joins_friends(),
+                            id,
+                        )
+                        .identified(agent_id)
+                        .key(key);
+                        button.icon = Some((icon, 15.0));
+                        buttons.push(button);
+                    }
+                    buttons.push(
+                        b(
+                            lx,
+                            top + 96.0 + shift,
+                            92.0,
+                            &lang::get_or("menu.options", "Options..."),
+                            true,
+                            3,
+                        )
+                        .identified("options")
+                        .key("menu.options")
+                        .does(crate::widgets::Action::Options),
+                    );
+                    buttons.push(
+                        b(
+                            lx + 96.0,
+                            top + 96.0 + shift,
+                            92.0,
+                            &lang::get_or("menu.quit", "Quit Game"),
+                            true,
+                            2,
+                        )
+                        .identified("quit-game")
+                        .key("menu.quit")
+                        .does(crate::widgets::Action::Exit),
+                    );
+                    return buttons;
+                }
                 let cx = (w / 2.0).floor();
                 let added = self.added_buttons();
                 let extra = added.len() as f32;

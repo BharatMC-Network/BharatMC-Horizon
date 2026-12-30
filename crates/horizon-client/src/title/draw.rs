@@ -412,7 +412,52 @@ impl Title {
         match &self.mode {
             Mode::Main => {
                 phases(crate::screen_draw::RenderPhase::Background, batch);
-                if self.title_banner_mode.get().active()
+                let orbital = self.orbital_home.get() && w >= 480.0;
+                if orbital {
+                    self.pause_edition_timer();
+                    let dock_top = ((h - 168.0) * 0.5).max(52.0).floor() - 38.0;
+                    batch.fill(atlas, 16.0, dock_top, 208.0, 174.0, rgba(10, 14, 23, 218));
+                    batch.fill(atlas, 16.0, dock_top, 208.0, 2.0, rgba(56, 189, 248, 220));
+                    batch.fill(atlas, 26.0, dock_top + 10.0, 20.0, 20.0, rgba(56, 189, 248, 255));
+                    batch.text(
+                        atlas,
+                        "He",
+                        30.0,
+                        dock_top + 16.0,
+                        rgba(5, 19, 32, 255),
+                        false,
+                    );
+                    batch.text(
+                        atlas,
+                        "HELIUM",
+                        52.0,
+                        dock_top + 16.0,
+                        rgba(241, 245, 249, 255),
+                        true,
+                    );
+                    let card_w = 192.0;
+                    let card_h = 34.0;
+                    let cx = w - card_w - 14.0;
+                    let cy = h - card_h - 32.0;
+                    batch.fill(atlas, cx, cy, card_w, card_h, rgba(10, 14, 23, 205));
+                    batch.fill(atlas, cx, cy, 2.0, card_h, rgba(56, 189, 248, 210));
+                    batch.text(
+                        atlas,
+                        "FreeLook: Z  |  Zoom: C+Wheel",
+                        cx + 8.0,
+                        cy + 7.0,
+                        rgba(241, 245, 249, 255),
+                        true,
+                    );
+                    batch.text(
+                        atlas,
+                        "Control Deck: Right-Shift",
+                        cx + 8.0,
+                        cy + 20.0,
+                        rgba(148, 163, 184, 255),
+                        false,
+                    );
+                } else if self.title_banner_mode.get().active()
                     && crate::options_ui::HORIZON_EXTRAS.load(std::sync::atomic::Ordering::Relaxed)
                 {
                     self.draw_main_logo(atlas, batch, w, h, cursor);
@@ -420,7 +465,9 @@ impl Title {
                     self.pause_edition_timer();
                     draw_logo(atlas, batch, w);
                 }
-                if let Some(splash) = self.splash_text(hide_splash) {
+                if !orbital
+                    && let Some(splash) = self.splash_text(hide_splash)
+                {
                     let tw = HudBatch::text_width(atlas, splash);
                     let start = batch.vertices.len();
                     batch.text(

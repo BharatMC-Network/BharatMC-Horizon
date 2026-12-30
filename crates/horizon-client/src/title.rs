@@ -612,6 +612,8 @@ pub struct Title {
     credits_button: Cell<[f32; 4]>,
     /// Gates idle 3D title banner tilt/oxidation via the off-by-default `titleBannerMode` Extra.
     title_banner_mode: Cell<crate::extras::TitleBannerMode>,
+    /// Uses Helium's left-dock Orbital Home layout when true (false keeps vanilla layout for tests).
+    orbital_home: Cell<bool>,
     edition_3d: RefCell<Edition3d>,
     /// `Minecraft.allowsMultiplayer()` once the account's attributes are known.
     pub allows_multiplayer: bool,
@@ -1366,6 +1368,7 @@ impl Title {
             warning_check: Cell::new([0.0; 4]),
             credits_button: Cell::new([0.0; 4]),
             title_banner_mode: Cell::new(crate::extras::TitleBannerMode::Off),
+            orbital_home: Cell::new(false),
             edition_3d: RefCell::new(Edition3d::default()),
             allows_multiplayer: true,
             active_player,
@@ -1416,6 +1419,11 @@ impl Title {
     /// Gate idle 3D title banner tilt/oxidation on the off-by-default `titleBannerMode` Extra.
     pub fn set_title_banner_mode(&self, mode: crate::extras::TitleBannerMode) {
         self.title_banner_mode.set(mode);
+    }
+
+    /// Controls Helium's left-dock Orbital Home Screen layout on `Mode::Main`.
+    pub fn set_orbital_home(&self, on: bool) {
+        self.orbital_home.set(on);
     }
 
     pub(super) fn pause_edition_timer(&self) {

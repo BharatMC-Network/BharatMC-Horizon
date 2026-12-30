@@ -381,9 +381,11 @@ pub enum WidgetId {
     Reach,
     Speed,
     Shield,
+    Direction,
+    Playtime,
 }
 impl WidgetId {
-    pub const ALL: [WidgetId; 14] = [
+    pub const ALL: [WidgetId; 16] = [
         WidgetId::Armour,
         WidgetId::Effects,
         WidgetId::Held,
@@ -398,6 +400,8 @@ impl WidgetId {
         WidgetId::Reach,
         WidgetId::Speed,
         WidgetId::Shield,
+        WidgetId::Direction,
+        WidgetId::Playtime,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -415,6 +419,8 @@ impl WidgetId {
             WidgetId::Reach => "reach",
             WidgetId::Speed => "speed",
             WidgetId::Shield => "shield",
+            WidgetId::Direction => "direction",
+            WidgetId::Playtime => "playtime",
         }
     }
     pub fn index(self) -> usize {
@@ -442,7 +448,7 @@ impl Default for Place {
 pub const SCALES: (u8, u8) = (50, 200);
 /// Every widget's place.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Layout(pub [Place; 14]);
+pub struct Layout(pub [Place; 16]);
 impl Layout {
     pub fn get(&self, id: WidgetId) -> Place {
         self.0[id.index()]

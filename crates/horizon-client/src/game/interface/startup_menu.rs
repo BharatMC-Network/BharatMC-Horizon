@@ -1652,6 +1652,7 @@ impl Loading {
                 _ => None,
             };
             title.set_title_banner_mode(self.settings.extras.title_banner_mode);
+            title.set_orbital_home(self.settings.extras.pvp.tweaks.orbital_home);
             title.draw_with_items(
                 &gui.atlas,
                 items,

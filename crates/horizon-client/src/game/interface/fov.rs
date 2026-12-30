@@ -92,6 +92,9 @@ impl Game<'_> {
     }
     /// `options.fovEffectScale`.
     pub(super) fn fov_effect_scale(&self) -> f32 {
+        if self.settings.extras.pvp.tweaks.static_fov {
+            return 0.0;
+        }
         self.settings.file.double("fovEffectScale") as f32
     }
     /// `options.screenEffectScale` (Distortion Effects).
