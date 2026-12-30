@@ -428,18 +428,22 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
                 Support::Partial(warnings.join(" "))
             }
         }
-        Kind::Modpack => {
-            Support::Partial(tr("Helium runs the mods it can port, from your own downloads.").into())
-        }
+        Kind::Modpack => Support::Partial(
+            tr("Helium runs the mods it can port, from your own downloads.").into(),
+        ),
         Kind::Shader => Support::Partial(
-            tr("Helium's shader loader can open Iris and OptiFine packs. Some effects may differ.").into(),
+            tr("Helium's shader loader can open Iris and OptiFine packs. Some effects may differ.")
+                .into(),
         ),
         Kind::DataPack => {
             if game_versions.iter().any(|v| v == GAME) {
                 return Support::Partial(datapack_support().into());
             }
             let made_for = match newest_release(game_versions) {
-                Some(newest) => trf("Made for {newest}: the game may refuse it.", &[("newest", newest)]),
+                Some(newest) => trf(
+                    "Made for {newest}: the game may refuse it.",
+                    &[("newest", newest)],
+                ),
                 None => tr("Lists no Minecraft version.").into(),
             };
             Support::Partial(format!("{made_for} {}", datapack_support()))
@@ -448,14 +452,16 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
             if !loaders.iter().any(|l| java::LOADERS.contains(&l.as_str())) {
                 Support::No(tr("Not a Fabric, NeoForge or Forge mod.").into())
             } else if !game_versions.iter().any(|v| portable_version(v)) {
-                let newest = newest_release(game_versions).unwrap_or_else(|| tr("an unknown version"));
+                let newest =
+                    newest_release(game_versions).unwrap_or_else(|| tr("an unknown version"));
                 Support::No(trf(
                     "Made for {newest}: Horizon ports mods made for 1.21 and later.",
                     &[("newest", newest)],
                 ))
             } else {
                 Support::Partial(
-                    tr("Not checked yet: the launcher reads its jar to say what of it ports.").into(),
+                    tr("Not checked yet: the launcher reads its jar to say what of it ports.")
+                        .into(),
                 )
             }
         }

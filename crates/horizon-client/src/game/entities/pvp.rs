@@ -60,7 +60,6 @@ pub(in crate::game) struct PvpState {
     pub(in crate::game) chat_search: bool,
     /// What the chat box held when the search borrowed it.
     pub(in crate::game) chat_search_aside: String,
-    /// Horizontal speed & shield state read cleanly before borrowing `self.pvp`.
 }
 impl PvpState {
     /// Active OptiZoom magnification multiplier (`4.0x` by default, scrollable `1.5x..=12.0x`).
