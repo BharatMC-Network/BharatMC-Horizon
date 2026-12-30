@@ -6,12 +6,12 @@ use horizon_client::{
     clipboard::{Clipboard, EditShortcut},
     hud::HudBatch,
     keybinds,
-    profiles::{self, HeliumProfile},
     pvp::{Opt, Pvp, ViewTime, ViewWeather},
     settings::Settings,
     ui::EditBox,
     ui_theme::{Face, Ui},
 };
+use horizon_client_render::profiles::{self, HeliumProfile};
 use std::path::Path;
 use winit::keyboard::KeyCode;
 
@@ -1108,8 +1108,8 @@ impl HeliumDeckState {
         } else {
             C_SURFACE
         };
-        fill_r(ui, g.profile_pill, 6.0, prof_bg);
-        border_r(ui, g.profile_pill, 6.0, C_BORDER_DIM);
+        fill_r(&mut ui, g.profile_pill, 6.0, prof_bg);
+        border_r(&mut ui, g.profile_pill, 6.0, C_BORDER_DIM);
         let prof_label = format!("Profile: {}", pvp.active_profile);
         let pp = g.profile_pill;
         ui.text(Face::Medium, 10.5, pp.x + 8.0, pp.y + 5.5, C_INK, &prof_label);
@@ -1238,7 +1238,7 @@ impl HeliumDeckState {
                 );
 
                 // Compact toggle pill
-                fill_r(ui, slot.toggle, 9.0, if on { C_ACCENT } else { C_OFF_PILL });
+                fill_r(&mut ui, slot.toggle, 9.0, if on { C_ACCENT } else { C_OFF_PILL });
                 let knob_x = if on {
                     slot.toggle.x + slot.toggle.w - 15.0
                 } else {

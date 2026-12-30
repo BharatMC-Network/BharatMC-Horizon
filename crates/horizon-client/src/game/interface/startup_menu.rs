@@ -1662,15 +1662,16 @@ impl Loading {
                 &mut |_, _| {},
                 None, // A ClientHost is not available until the game takes over.
             );
-            if self.menu.helium_open {
-                self.draw_menu_helium(batch);
-            }
         }
         if let Some(focus) = self.menu.key_focus
             && self.menu.pending.is_none()
             && self.menu.win.is_none()
+            && !self.menu.helium_open
         {
             key_focus::draw_outline(&gui.atlas, batch, focus);
+        }
+        if self.menu.helium_open {
+            self.draw_menu_helium(batch);
         }
         // No ClientHost exists while resources load. Toast candidates are
         // admitted on handoff to Game, before their first animation or sound.
@@ -1691,6 +1692,7 @@ impl Loading {
     fn draw_menu_helium(&mut self, batch: &mut HudBatch) {
         let Some(gui) = &self.gui else { return };
         let dir = Game::game_dir();
+        let fullbright_on = self.settings.gamma >= 9.0;
         let host = super::helium_mods::HeliumDeckHost {
             settings: &mut self.settings,
             atlas: &gui.atlas,
@@ -1699,7 +1701,7 @@ impl Loading {
             in_world: false,
             hitboxes_on: false,
             toggle_hitboxes: None,
-            fullbright_on: self.settings.gamma >= 9.0,
+            fullbright_on,
             toggle_fullbright: None,
             on_pvp_reset: None,
             on_freelook_disabled: None,
@@ -1767,6 +1769,7 @@ impl Loading {
         };
         let shift = self.menu.modifiers.shift_key();
         let dir = Game::game_dir();
+        let fullbright_on = self.settings.gamma >= 9.0;
         let mut deck = std::mem::take(&mut self.menu.helium_deck);
         let ev = {
             let mut host = super::helium_mods::HeliumDeckHost {
@@ -1777,7 +1780,7 @@ impl Loading {
                 in_world: false,
                 hitboxes_on: false,
                 toggle_hitboxes: None,
-                fullbright_on: self.settings.gamma >= 9.0,
+                fullbright_on,
                 toggle_fullbright: None,
                 on_pvp_reset: None,
                 on_freelook_disabled: None,

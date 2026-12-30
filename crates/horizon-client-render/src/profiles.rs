@@ -233,8 +233,8 @@ pub fn save_profile(game_dir: &Path, profile: &HeliumProfile) -> Result<PathBuf,
 pub fn load_profile(game_dir: &Path, name: &str) -> Result<HeliumProfile, String> {
     let dir = profiles_dir(game_dir);
     let direct = dir.join(format!("{}.json", profile_slug(name)));
-    let text = fs::read_to_string(&direct)
-        .map_err(|e| format!("Could not read profile '{name}': {e}"))?;
+    let text =
+        fs::read_to_string(&direct).map_err(|e| format!("Could not read profile '{name}': {e}"))?;
     serde_json::from_str::<HeliumProfile>(&text)
         .map_err(|e| format!("Corrupt profile '{name}': {e}"))?
         .validate()
@@ -247,8 +247,7 @@ pub fn delete_profile(game_dir: &Path, name: &str) -> Result<(), String> {
     }
     let path = profiles_dir(game_dir).join(format!("{slug}.json"));
     if path.exists() {
-        fs::remove_file(&path)
-            .map_err(|e| format!("Failed to delete profile '{name}': {e}"))?;
+        fs::remove_file(&path).map_err(|e| format!("Failed to delete profile '{name}': {e}"))?;
     }
     Ok(())
 }
@@ -311,10 +310,8 @@ mod tests {
 
     #[test]
     fn save_list_and_delete_profiles_respects_default_guard() {
-        let dir = std::env::temp_dir().join(format!(
-            "horizon-profiles-test-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("horizon-profiles-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let prof = HeliumProfile::capture("UHC Duel", &Pvp::default(), true, false, &[]);
         save_profile(&dir, &prof).expect("save profile");
