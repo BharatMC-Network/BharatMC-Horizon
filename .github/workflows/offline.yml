@@ -45,7 +45,14 @@ jobs:
     if: github.ref != 'refs/tags/resources' && github.ref != 'refs/tags/resources-v2'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@v4
       - name: Linux build deps
         run: |
@@ -68,6 +75,14 @@ jobs:
         run: cargo test -p horizon-release-sign
       - name: Test horizon-protocol offline_uuid
         run: cargo test -p horizon-protocol --lib offline_uuid
+      - name: Test horizon-pvp-hud & horizon-client-render pvp
+        run: |
+          cargo test -p horizon-pvp-hud --lib
+          cargo test -p horizon-client-render --lib pvp::tests
+      - name: Test horizon-client-lib offline_name & account_switcher
+        run: |
+          cargo test -p horizon-client-lib --lib --features offline offline_name
+          cargo test -p horizon-client-lib --lib --features offline account_switcher
       - name: Test horizon-client offline_name
         run: cargo test -p horizon-client --lib --features offline offline_name
       - name: Test horizon-client helium_mods
