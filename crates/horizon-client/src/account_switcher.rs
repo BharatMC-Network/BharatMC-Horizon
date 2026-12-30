@@ -111,13 +111,17 @@ pub fn add_and_select(game_dir: &Path, raw: &str) -> Result<String, String> {
     add_and_select_in(game_dir, launcher_home().as_deref(), raw)
 }
 
+fn is_valid_input(name: &str) -> bool {
+    (3..=16).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
 pub(crate) fn add_and_select_in(
     game_dir: &Path,
     launcher: Option<&Path>,
     raw: &str,
 ) -> Result<String, String> {
     let name = raw.trim();
-    if !crate::offline_name::is_valid(name) {
+    if !is_valid_input(name) {
         return Err("Use 3-16 characters (letters, numbers, _).".into());
     }
     save_player_txt(game_dir, name)?;
