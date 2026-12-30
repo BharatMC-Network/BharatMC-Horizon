@@ -54,8 +54,7 @@ pub const HORIZON_GITHUB_REPO: &str = "horizon-rust/horizon";
 pub const LICENSE: &str = "https://github.com/brdshado/Helium-Launcher/blob/main/LICENSE";
 pub const ISSUES: &str = "https://github.com/brdshado/Helium-Launcher/issues";
 /// The launcher's README, linked from its settings.
-pub const LAUNCHER_README: &str =
-    "https://github.com/brdshado/Helium-Launcher/blob/main/README.md";
+pub const LAUNCHER_README: &str = "https://github.com/brdshado/Helium-Launcher/blob/main/README.md";
 
 /// This repository under its pre-GitHub host, with the separator GitLab puts after the
 /// project (`/-/blob/...`): the signed release list still carries `links.docs` in this
@@ -105,8 +104,7 @@ pub const PERF_CAPTURES: &str = "https://playhorizon.dev/api/perf/captures";
 pub const STUN_SERVERS: &[&str] = &["stun.cloudflare.com:3478", "stun.l.google.com:19302"];
 
 /// Play with Friends' troubleshooting page, shown to hosts nobody can reach.
-pub const FRIENDS_HELP: &str =
-    "https://github.com/brdshado/Helium-Launcher/blob/main/docs/play-with-friends.md#troubleshooting";
+pub const FRIENDS_HELP: &str = "https://github.com/brdshado/Helium-Launcher/blob/main/docs/play-with-friends.md#troubleshooting";
 
 /// Community Discord invite used by launcher defaults.
 pub const COMMUNITY_DISCORD: &str = "https://discord.gg/bharatmc";

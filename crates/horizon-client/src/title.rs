@@ -20,6 +20,7 @@ use std::{
     sync::{Arc, mpsc},
 };
 
+mod accounts;
 mod buffet;
 mod confirm_experiments;
 mod create_world;
@@ -181,6 +182,10 @@ struct Edition3d {
 
 impl Default for Edition3d {
     fn default() -> Self {
+        let active_player = saves.parent().map_or_else(
+            || crate::offline_name::generate(0),
+            |dir| crate::account_switcher::resolve_active_name(dir, None),
+        );
         Self {
             main_secs: 0.0,
             yaw_deg: 0.0,
@@ -319,6 +324,10 @@ impl WorldEntry {
     }
     /// `CorruptedLevelSummary`: named after its folder, nothing else known.
     fn corrupted(folder: String, modified: std::time::SystemTime) -> Self {
+        let active_player = saves.parent().map_or_else(
+            || crate::offline_name::generate(0),
+            |dir| crate::account_switcher::resolve_active_name(dir, None),
+        );
         Self {
             name: folder.clone(),
             folder,
@@ -494,6 +503,8 @@ pub enum Mode {
     GraphicsApi(graphics_api::Prompt),
     /// `BanNoticeScreens`: a ConfirmLinkScreen `Gui.addInitialScreens` queued.
     BanNotice(crate::ban_notice::Notice),
+    /// Home-screen offline Account Switcher (`title/accounts.rs`).
+    Accounts,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
@@ -512,6 +523,8 @@ pub enum Action {
     OpenUri(String),
     /// `ConfirmLinkScreen.copyToClipboard`.
     CopyText(String),
+    /// Title-screen account switch (`Mode::Accounts`).
+    SwitchAccount(String),
     Play {
         folder: String,
     },
@@ -608,6 +621,15 @@ pub struct Title {
     edition_3d: RefCell<Edition3d>,
     /// `Minecraft.allowsMultiplayer()` once the account's attributes are known.
     pub allows_multiplayer: bool,
+    /// Active offline username displayed on the Home screen pill.
+    pub active_player: String,
+    /// Home-screen Account button rect (`x, y, w, h`) as last drawn.
+    account_button: Cell<[f32; 4]>,
+    accounts_list: Vec<String>,
+    account_input: String,
+    account_focused: bool,
+    account_status: Option<(bool, String)>,
+    account_scroll: usize,
     /// `TitleScreen.getMultiplayerDisabledReason` (a key), read with
     /// `allows_multiplayer`: the tooltip of the greyed Multiplayer and Realms buttons.
     multiplayer_disabled: &'static str,
@@ -1318,6 +1340,10 @@ impl Title {
             .map_or(0, |size| random.next_int_bound(size).unwrap_or(0) as usize);
         let mode = Mode::Main;
         let now = std::time::Instant::now();
+        let active_player = saves.parent().map_or_else(
+            || crate::offline_name::generate(0),
+            |dir| crate::account_switcher::resolve_active_name(dir, None),
+        );
         Self {
             rule_registry: crate::gamerules::rule_registry(),
             mode,
@@ -1345,6 +1371,13 @@ impl Title {
             title_banner_mode: Cell::new(crate::extras::TitleBannerMode::Off),
             edition_3d: RefCell::new(Edition3d::default()),
             allows_multiplayer: true,
+            active_player,
+            account_button: Cell::new([0.0; 4]),
+            accounts_list: Vec::new(),
+            account_input: String::new(),
+            account_focused: false,
+            account_status: None,
+            account_scroll: 0,
             multiplayer_disabled: "title.multiplayer.disabled",
             ban_queue: Default::default(),
             ban_buttons: Cell::new([(0.0, 0.0); 3]),
@@ -3002,6 +3035,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                     join(&[&notice.title().plain(), &notice.message(now).plain()]),
                 )
             }
+            Mode::Accounts => ScreenInfo::new("account_switcher", "Account Switcher".into()),
             Mode::Delete { world } => ScreenInfo::new(
                 "delete_world",
                 join(&[
@@ -3322,6 +3356,16 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
             if (bx..bx + bw).contains(&x) && (by..by + bh).contains(&y) {
                 return (Action::Credits, true);
             }
+        }
+        if matches!(self.mode, Mode::Main) {
+            let [ax, ay, aw, ah] = self.account_button.get();
+            if aw > 0.0 && (ax..ax + aw).contains(&x) && (ay..ay + ah).contains(&y) {
+                self.open_accounts();
+                return (Action::None, true);
+            }
+        }
+        if matches!(self.mode, Mode::Accounts) {
+            return self.accounts_click(x, y, (w, h));
         }
         let hit = self
             .buttons(w, h)
@@ -3890,6 +3934,9 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
         match &mut self.mode {
             Mode::Multiplayer(screen) => screen.focused_text(),
             Mode::Realms(screen) => screen.focused_text(),
+            Mode::Accounts if self.account_focused => {
+                Some((crate::account_switcher::FIELD_ID, &mut self.account_input, 16))
+            }
             mode => caret_field(mode, self.search_focused, &mut self.search),
         }
     }
@@ -3899,6 +3946,9 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
         if let Some(rules) = self.rules.get_mut() {
             return rules.typing();
         }
+        if matches!(self.mode, Mode::Accounts) {
+            return self.account_focused;
+        }
         caret_field(&mut self.mode, self.search_focused, &mut self.search).is_some()
     }
     /// Edit the focused field through its `EditBox`; false when there is none.
@@ -3906,6 +3956,18 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
         if let Some(rules) = self.rules.get_mut() {
             rules.edit(f);
             return rules.typing();
+        }
+        if matches!(self.mode, Mode::Accounts) {
+            if self.account_focused {
+                self.caret.get_mut().edit(
+                    crate::account_switcher::FIELD_ID,
+                    &mut self.account_input,
+                    16,
+                    f,
+                );
+                return true;
+            }
+            return false;
         }
         let Some((id, value, max)) =
             caret_field(&mut self.mode, self.search_focused, &mut self.search)
@@ -3968,6 +4030,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
             Mode::CreateBuffet { buffet, .. } if buffet.query_focused => {
                 Some(buffet::search_box(w))
             }
+            Mode::Accounts if self.account_focused => Some(accounts::layout(w, h).input_rect),
             _ => None,
         }
     }
@@ -4168,6 +4231,9 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                 return (action, true);
             }
             return (Action::None, false);
+        }
+        if matches!(self.mode, Mode::Accounts) {
+            return self.accounts_submit();
         }
         if matches!(self.mode, Mode::Create { .. }) {
             let upload = self.realms_create.is_some();
@@ -4649,6 +4715,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
             Mode::Select { .. } => self.search_focused = false,
             Mode::Edit { focused, .. } => *focused = false,
             Mode::Create { focus, .. } => *focus = 2,
+            Mode::Accounts => self.account_focused = false,
             _ => {}
         }
     }

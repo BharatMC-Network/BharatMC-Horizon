@@ -32,6 +32,7 @@ impl Game<'_> {
                 .debug_options
                 .as_ref()
                 .is_some_and(|s| s.search_focused()),
+            Screen::AccountSwitcher => self.account_ui.input.focused,
             // The language list's search, the settings search and the pack
             // screen's search (OptionsUi::typing).
             Screen::Options => self.ui.options.typing(),
@@ -185,6 +186,7 @@ impl Game<'_> {
                 Screen::CommandBlock => self.command_block_type(text),
                 Screen::Social => self.social_type(text),
                 Screen::DebugOptions => self.debug_options_type(text),
+                Screen::AccountSwitcher => self.account_switcher_type(text),
                 Screen::Options => self.options_type_text(text),
                 Screen::WorldOptions => self.world_options_text(Some(text)),
                 Screen::BlockEditor => self.block_editor_type(text),

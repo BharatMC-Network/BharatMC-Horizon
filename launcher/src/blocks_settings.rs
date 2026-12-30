@@ -1253,7 +1253,7 @@ impl Launcher {
 fn horizon_row_status(
     available: Option<&str>,
     error: Option<&str>,
-    checked: bool,
+    _checked: bool,
     checking: bool,
 ) -> String {
     match available {

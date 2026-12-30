@@ -467,6 +467,7 @@ impl Game<'_> {
             self.screen,
             Screen::HudEditor
                 | Screen::HeliumMods
+                | Screen::AccountSwitcher
                 | Screen::Inventory
                 | Screen::Creative
                 | Screen::Stats

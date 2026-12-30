@@ -725,6 +725,7 @@ impl Game<'_> {
             Screen::DebugOptions => self.draw_debug_options(batch),
             Screen::HudEditor => self.draw_hud_editor(batch),
             Screen::HeliumMods => self.draw_helium_mods(batch),
+            Screen::AccountSwitcher => self.draw_account_switcher(batch),
             Screen::Inventory => {
                 let from = batch.vertices.len();
                 self.draw_inventory(batch);

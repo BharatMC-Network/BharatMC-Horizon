@@ -988,6 +988,11 @@ impl Loading {
                 use horizon_client::clipboard::Clipboard;
                 self.menu.clipboard.set(&text);
             }
+            Action::SwitchAccount(name) => {
+                if let Some(o) = &mut self.options {
+                    o.player_name = Some(name);
+                }
+            }
             Action::DataPacks { dir, selected } => {
                 let resources = self.vanilla_root.clone();
                 let additional = self.options.as_ref().map_or_else(Vec::new, |options| {

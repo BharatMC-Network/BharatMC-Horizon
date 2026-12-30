@@ -312,6 +312,8 @@ enum Screen {
     HudEditor,
     /// Right-Shift Helium Client mod menu (game/interface/helium_mods.rs).
     HeliumMods,
+    /// Pause-menu Account Switcher (game/interface/account_screen.rs).
+    AccountSwitcher,
 }
 impl Screen {
     /// The id native mods see for this screen (`ScreenView.id`, the
@@ -344,6 +346,7 @@ impl Screen {
             Screen::Mod => "mod",
             Screen::HudEditor => "hud_editor",
             Screen::HeliumMods => "helium_mods",
+            Screen::AccountSwitcher => "account_switcher",
         }
     }
 }
@@ -2480,6 +2483,7 @@ struct Game<'a> {
     /// MultiPlayerGameMode.previousLocalPlayerMode (F3+N goes back to it).
     previous_mode: Option<horizon_client::command::args::GameMode>,
     gamemode_switcher: Option<horizon_client::game_mode_switcher::GameModeSwitcher>,
+    account_ui: account_screen::AccountUi,
     /// The system clipboard (`KeyboardHandler.clipboardManager`).
     clipboard: horizon_client::clipboard::SystemClipboard,
     /// The game is handling a key, mouse or typed-text event, from the window or the
@@ -7243,6 +7247,7 @@ impl Game<'_> {
         let mut title = self
             .new_title(std::env::current_dir()?.join("saves"))
             .with_user(|| self.options.player_name());
+        title.set_active_player(self.options.player_name());
         title.last_server = self.settings.file.string("lastServer");
         title.skip_multiplayer_warning = self.settings.file.bool("skipMultiplayerWarning");
         self.show_title(title);
@@ -11848,6 +11853,9 @@ impl Game<'_> {
                         Screen::HeliumMods if pressed && button == MouseButton::Left => {
                             self.helium_mods_click()
                         }
+                        Screen::AccountSwitcher if pressed && button == MouseButton::Left => {
+                            self.account_switcher_click()
+                        }
                         Screen::ConfirmLink if pressed && button == MouseButton::Left => {
                             self.confirm_link_click()
                         }
@@ -13395,6 +13403,7 @@ impl<'a> Game<'a> {
             focus_screen: 0,
             previous_mode: None,
             gamemode_switcher: None,
+            account_ui: Default::default(),
             clipboard: horizon_client::clipboard::SystemClipboard::for_session(isolated_desktop),
             user_input: Default::default(),
             text_selection: Default::default(),

@@ -23,7 +23,11 @@ impl Screen {
     pub(super) fn takes_presses(self) -> bool {
         matches!(
             self,
-            Self::Social | Self::CommandBlock | Self::DebugOptions | Self::BlockEditor
+            Self::Social
+            | Self::CommandBlock
+            | Self::DebugOptions
+            | Self::BlockEditor
+            | Self::AccountSwitcher
         )
     }
 }
@@ -36,6 +40,7 @@ impl Game<'_> {
             Screen::CommandBlock => self.command_block_key(event),
             Screen::DebugOptions => self.debug_options_key(event),
             Screen::BlockEditor => self.block_editor_key(event),
+            Screen::AccountSwitcher => self.account_switcher_key(event),
             _ => {}
         }
     }
@@ -86,7 +91,8 @@ impl Screen {
             | Self::CommandBlock
             | Self::BlockEditor
             | Self::DebugOptions
-            | Self::HudEditor => true,
+            | Self::HudEditor
+            | Self::AccountSwitcher => true,
         }
     }
     /// `Screen.isAllowedInPortal`: `LocalPlayer.handlePortalTransitionEffect`
@@ -111,7 +117,8 @@ impl Screen {
             | Self::ConfirmLink
             | Self::DialogWarning
             | Self::DemoIntro
-            | Self::DebugOptions => true,
+            | Self::DebugOptions
+            | Self::AccountSwitcher => true,
             Self::Playing
             | Self::GameModeSwitcher
             | Self::Chat
@@ -618,6 +625,19 @@ impl Game<'_> {
             true,
             mods_hover,
         );
+        let acct_r = pause_account_rect(batch.width, batch.height);
+        let acct_hover = ui::hovered(cursor, acct_r[0], acct_r[1], acct_r[2], acct_r[3]);
+        ui::button(
+            batch,
+            atlas,
+            acct_r[0],
+            acct_r[1],
+            acct_r[2],
+            acct_r[3],
+            &Text::literal(format!("Account: {}", self.options.player_name())),
+            true,
+            acct_hover,
+        );
         self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Foreground);
         // SpriteIconButton.withTootip: the label as a tooltip.
         if let Some(tip) = tooltip {
@@ -737,6 +757,12 @@ impl Game<'_> {
             self.open_helium_mods();
             return Ok(());
         }
+        let acct_r = pause_account_rect(w, h);
+        if ui::hovered(cursor, acct_r[0], acct_r[1], acct_r[2], acct_r[3]) {
+            self.audio.play_button_click();
+            self.open_account_switcher();
+            return Ok(());
+        }
         if let Some(id) = hit {
             self.pause_focus = Some(id);
             self.audio.play_button_click();
@@ -744,6 +770,17 @@ impl Game<'_> {
         }
         Ok(())
     }
+}
+
+fn pause_account_rect(w: f32, h: f32) -> [f32; 4] {
+    if w >= 324.0 {
+        [160.0, h - 26.0, 154.0, 18.0]
+    } else {
+        [8.0, h - 48.0, 146.0, 18.0]
+    }
+}
+
+impl Game<'_> {
     pub(super) fn pause_key(&mut self, key: KeyCode) -> Result<()> {
         let (w, h) = {
             let size = self

@@ -82,6 +82,11 @@ impl Game<'_> {
                 .as_mut()
                 .filter(|screen| screen.search.focused)
                 .map(|screen| visit_box(&mut screen.search, edited)),
+            Screen::AccountSwitcher => self
+                .account_ui
+                .input
+                .focused
+                .then(|| visit_box(&mut self.account_ui.input, edited)),
             Screen::Inventory | Screen::Creative if self.mod_browser_typing() => {
                 let state = visit_box(self.panel.search.as_mut()?, edited);
                 if edited.is_some() {

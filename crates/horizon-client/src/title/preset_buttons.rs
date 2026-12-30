@@ -739,6 +739,7 @@ impl Title {
                 ]
             }
             Mode::Onboarding(_) => self.onboarding_buttons(w, h),
+            Mode::Accounts => Vec::new(),
             Mode::BanNotice(_) => {
                 // ConfirmLinkScreen.addButtons: Open in Browser, Copy to Clipboard, then the
                 // notice's Acknowledge, 100 wide each.

@@ -217,6 +217,10 @@ impl Title {
                 wrapped(atlas, &missing_biome_regions::message(missing), w - 50.0).len()
             }
             Mode::Onboarding(_) => onboarding::title_lines(atlas).len(),
+            Mode::Accounts => {
+                self.account_button.set([0.0; 4]);
+                self.draw_accounts(atlas, batch, cursor, phases);
+            }
             Mode::BanNotice(notice) => {
                 self.ban_layout(atlas, w, h, notice);
                 return;
@@ -449,6 +453,22 @@ impl Title {
                 }
                 let version = format!("Helium {} (Rust)", horizon_core::VANILLA_VERSION);
                 batch.text(atlas, &version, 2.0, h - 10.0, u32::MAX, true);
+                let acct_label = format!("Account: {}", self.active_player);
+                let aw = (HudBatch::text_width(atlas, &acct_label) + 14.0).clamp(112.0, 180.0);
+                let arect = [2.0, h - 30.0, aw, 18.0];
+                self.account_button.set(arect);
+                let a_hov = crate::ui::hovered(cursor, arect[0], arect[1], arect[2], arect[3]);
+                crate::ui::button(
+                    batch,
+                    atlas,
+                    arect[0],
+                    arect[1],
+                    arect[2],
+                    arect[3],
+                    &Text::literal(acct_label),
+                    true,
+                    a_hov,
+                );
                 // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
                 // scale, so screenshots and reports say which build they come from.
                 if let Some(nightly) = horizon_core::release::nightly_label() {
@@ -999,6 +1019,10 @@ impl Title {
             }
             Mode::Onboarding(_) => {
                 fade_from = Some(self.draw_onboarding(atlas, batch, w, h, phases))
+            }
+            Mode::Accounts => {
+                self.account_button.set([0.0; 4]);
+                self.draw_accounts(atlas, batch, cursor, phases);
             }
             Mode::BanNotice(notice) => {
                 crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);

@@ -619,6 +619,7 @@ fn debug_options_interrupts(screen: Screen, playing_overlay: bool) -> bool {
         | Screen::DebugOptions
         | Screen::HudEditor
         | Screen::HeliumMods
+        | Screen::AccountSwitcher
         | Screen::Overlay(_) => false,
     }
 }

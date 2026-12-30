@@ -811,9 +811,6 @@ impl Launcher {
                 d.child(self.internet_invites(port_of(self), cx).relative())
             })
     }
-
-    /// Sculk's banner (sponsor, not in the mockup) on a glass card: "Partner" as the cards' small
-    /// headings, Hide once it has been on screen a while, the banner Sculk made.
 }
 
 /// The open server's port.
