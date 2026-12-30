@@ -296,8 +296,8 @@ jobs:
             Write-Error "horizon-launcher.exe --version printed nothing"
             exit 1
           }
-          if ($ver -notmatch "1\.0\.19") {
-            Write-Error "Expected version 1.0.19 in '$ver'"
+          if ($ver -notmatch "1\.0\.20") {
+            Write-Error "Expected version 1.0.20 in '$ver'"
             exit 1
           }
           Write-Output "Smoke OK ($len bytes): $ver"
@@ -325,8 +325,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Output "Home state: $stateRaw"
           $state = $stateRaw | ConvertFrom-Json
-          if ($state.version -ne "1.0.19") {
-            Write-Error "Expected state.version '1.0.19', got '$($state.version)'"
+          if ($state.version -ne "1.0.20") {
+            Write-Error "Expected state.version '1.0.20', got '$($state.version)'"
             exit 1
           }
           if ($state.header_has_sign_in -ne $false) {
@@ -674,7 +674,7 @@ jobs:
           python3 - "$out1" "$out2" <<'PY'
           import json, sys
           d1, d2 = json.loads(sys.argv[1]), json.loads(sys.argv[2])
-          assert d1["version"] == "1.0.19", d1
+          assert d1["version"] == "1.0.20", d1
           assert d1["fetched"] is True and d1["launcher_update"] == "v9.9.9", d1
           assert d2["fetched"] is True and d2["launcher_update"] == "v9.9.9", d2
           PY
@@ -769,7 +769,7 @@ jobs:
           assert r.returncode != 0, f"Corrupt sums swap unexpectedly succeeded: {r.stdout}"
           assert not (swap_dir / "horizon-launcher.new.part").exists()
           old_ver = subprocess.check_output([str(exe), "--version"], text=True).strip()
-          assert "1.0.19" in old_ver, old_ver
+          assert "1.0.20" in old_ver, old_ver
 
           # (c) Valid v9.9.9 stages .new, next start swaps .old -> .new, relaunches, and reports 9.9.9.
           r = subprocess.run(
@@ -801,7 +801,7 @@ jobs:
           )
           rb_out = subprocess.run([str(rb_exe), "--version"], env=env, capture_output=True, text=True, check=True)
           assert "update failed, rolled back" in rb_out.stderr, rb_out.stderr
-          assert "1.0.19" in rb_out.stdout, rb_out.stdout
+          assert "1.0.20" in rb_out.stdout, rb_out.stdout
           assert not (rb_dir / "horizon-launcher.new.tried").exists()
           print("Rollback verified! Post-rollback --version:", rb_out.stdout.strip())
           PY
@@ -821,7 +821,7 @@ jobs:
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
-          tag="v1.0.19"
+          tag="v1.0.20"
           if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Release tag '$tag' does not match ^v[0-9]+\\.[0-9]+\\.[0-9]+$"
             exit 1
@@ -860,7 +860,7 @@ jobs:
               dist/horizon-linux-x86_64.tar.gz \
               dist/SHA256SUMS \
               dist/SHA256SUMS.sig \
-              --latest --title "Helium Launcher $RELEASE_TAG" --notes "Helium Launcher & Helium Client release. Includes Right-Shift Mod Menu, OptiZoom (C), Feather/Dawn HUD suite, Helium branding, and Add Username to Play offline flow."
+              --latest --title "Helium Launcher $RELEASE_TAG" --notes "Helium Launcher & Helium Client release. Synced upstream Horizon updates, removed Horizon/third-party platform redirects & partner ads, and includes Right-Shift Mod Menu, OptiZoom (C), Feather/Dawn HUD suite, Helium branding, and Add Username to Play offline flow."
           fi
           gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'
           gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq 'if (.isDraft != false or .isPrerelease != false) then error("Release must be published as Latest (not draft/prerelease)") else . end'
@@ -869,7 +869,7 @@ jobs:
           test "$code" = "200" || { echo "build release exe zip is not publicly reachable: $code"; exit 1; }
 
   verify:
-    name: verify published v1.0.19
+    name: verify published v1.0.20
     needs: [draft-release]
     if: always() && (github.event_name == 'workflow_dispatch' || needs.draft-release.result == 'success')
     runs-on: ubuntu-24.04
@@ -878,7 +878,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify zip/tar.zst hygiene, SHA256SUMS, and Ed25519 signature against release-keys.txt
         run: |
-          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.0.19"
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.0.20"
           curl -sSLo helium-launcher-windows-x64.zip -H 'Authorization:' "$base/helium-launcher-windows-x64.zip"
           curl -sSLo helium-launcher-setup-x64.exe -H 'Authorization:' "$base/helium-launcher-setup-x64.exe"
           curl -sSLo helium-launcher-linux-x64.tar.zst -H 'Authorization:' "$base/helium-launcher-linux-x64.tar.zst"
@@ -911,7 +911,7 @@ jobs:
           ]
           assert pub_lines, "No public key in release-keys.txt"
           pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(pub_lines[0]))
-          msg = b"horizon release v1.0.19\n" + pathlib.Path("SHA256SUMS").read_bytes()
+          msg = b"horizon release v1.0.20\n" + pathlib.Path("SHA256SUMS").read_bytes()
           sig = base64.b64decode(pathlib.Path("SHA256SUMS.sig").read_text().strip().splitlines()[0])
           pub.verify(sig, msg)
           print("Verified offline-v0.1.0 SHA256SUMS.sig against release-keys.txt!")

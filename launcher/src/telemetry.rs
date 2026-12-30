@@ -79,7 +79,7 @@ pub fn playing_now() -> Option<u64> {
 /// it names none.
 pub fn stats_url(website: &str) -> Option<String> {
     let site = website.trim().trim_end_matches('/');
-    site.starts_with("https://")
+    (site.starts_with("https://") && !site.starts_with("https://github.com/"))
         .then(|| format!("{site}/stats"))
 }
 

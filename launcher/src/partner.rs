@@ -2,6 +2,7 @@
 //! page. The picture is in the binary, never fetched; a click opens Sculk's page in the browser.
 //! A "Partner" label above it says it is an ad. After `SEEN_BEFORE_HIDE` seconds on screen a "Hide"
 //! appears, and hiding it puts it away for good.
+#![cfg_attr(not(test), allow(dead_code))]
 use crate::theme::Theme;
 use gpui::{div, img, prelude::*, px, ClickEvent, Div, Image, ImageFormat, Stateful};
 use std::sync::{Arc, LazyLock};

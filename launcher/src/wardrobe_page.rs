@@ -571,6 +571,12 @@ impl Launcher {
     /// answer, or the selected account's own (a preview for it, a claim), from this visit or kept
     /// on disk.
     pub(super) fn wardrobe_shown(&self) -> bool {
+        if matches!(
+            self.accounts.selected_player,
+            Some(account::Player::Offline(_))
+        ) {
+            return false;
+        }
         let own = self.accounts.selected().and_then(|account| {
             self.wardrobe
                 .as_ref()

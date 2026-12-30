@@ -8,7 +8,7 @@
 /// Horizon's official survival server (SMP), offered once at the top of the server list by the
 /// game and the launcher (`launcher/links.json` may name another). Its SRV record leads to the
 /// port.
-pub const OFFICIAL_SERVER: &str = "play.playhorizon.dev";
+pub const OFFICIAL_SERVER: &str = "play.bharatmc.net";
 
 /// The official server's earlier addresses: the game and the launcher move a server list's
 /// entries for them to [`OFFICIAL_SERVER`], once. A move appends the old address here (and to
@@ -21,15 +21,15 @@ pub const WITHDRAWN_PARTNER_SERVER: &str = "afri-network.co.za";
 
 /// [`OFFICIAL_SERVER`] with the port its SRV record gives, for askers that don't look SRV up
 /// (the telemetry server's status checks).
-pub const OFFICIAL_SERVER_STATUS: &str = "play.playhorizon.dev:24454";
+pub const OFFICIAL_SERVER_STATUS: &str = "play.bharatmc.net:24454";
 
-/// Horizon's website, where the launcher is downloaded: the game started without its prepared
+/// Helium's home page, where the launcher is downloaded: the game started without its prepared
 /// files sends the player there.
-pub const WEBSITE: &str = "https://playhorizon.dev";
+pub const WEBSITE: &str = "https://github.com/brdshado/Helium-Launcher";
 
 /// The launcher's download page, named when the game refuses a folder the launcher never
 /// registered (a launcher too old to register it).
-pub const LAUNCHER_DOWNLOAD: &str = "https://playhorizon.dev/download";
+pub const LAUNCHER_DOWNLOAD: &str = "https://github.com/brdshado/Helium-Launcher/releases/latest";
 
 /// The CurseForge website, where the launcher opens a project's listing.
 pub const CURSEFORGE: &str = "https://www.curseforge.com";
@@ -50,12 +50,12 @@ pub const MICROSOFT_FAMILY: &str = "https://account.microsoft.com/family";
 /// The GitHub repository whose main branch is trusted for prebuilt native-mod base commits.
 pub const HORIZON_GITHUB_REPO: &str = "horizon-rust/horizon";
 
-/// Horizon's license and issue tracker, offered by the official build's Mods screen.
-pub const LICENSE: &str = "https://github.com/horizon-rust/horizon/blob/main/LICENSE";
-pub const ISSUES: &str = "https://github.com/horizon-rust/horizon/issues";
+/// Helium's license and issue tracker, offered by the official build's Mods screen.
+pub const LICENSE: &str = "https://github.com/brdshado/Helium-Launcher/blob/main/LICENSE";
+pub const ISSUES: &str = "https://github.com/brdshado/Helium-Launcher/issues";
 /// The launcher's README, linked from its settings.
 pub const LAUNCHER_README: &str =
-    "https://github.com/horizon-rust/horizon/blob/main/launcher/README.md";
+    "https://github.com/brdshado/Helium-Launcher/blob/main/README.md";
 
 /// This repository under its pre-GitHub host, with the separator GitLab puts after the
 /// project (`/-/blob/...`): the signed release list still carries `links.docs` in this
@@ -106,19 +106,19 @@ pub const STUN_SERVERS: &[&str] = &["stun.cloudflare.com:3478", "stun.l.google.c
 
 /// Play with Friends' troubleshooting page, shown to hosts nobody can reach.
 pub const FRIENDS_HELP: &str =
-    "https://github.com/horizon-rust/horizon/blob/main/docs/play-with-friends.md#troubleshooting";
+    "https://github.com/brdshado/Helium-Launcher/blob/main/docs/play-with-friends.md#troubleshooting";
 
-/// Horizon community invite used by launcher defaults.
-pub const COMMUNITY_DISCORD: &str = "https://discord.gg/playhorizon";
+/// Community Discord invite used by launcher defaults.
+pub const COMMUNITY_DISCORD: &str = "https://discord.gg/bharatmc";
 
-/// The sponsoring hosting provider’s referral page.
-pub const HOSTING_PARTNER: &str = "https://my.sculkhosting.com/ref/horizon";
+/// Removed third-party hosting referral URL.
+pub const HOSTING_PARTNER: &str = "";
 
-/// The official cosmetics shop.
-pub const SHOP: &str = "https://playhorizon.dev/shop";
+/// The official launcher home (used instead of upstream shop redirects).
+pub const SHOP: &str = "https://github.com/brdshado/Helium-Launcher";
 
 /// The official launcher installer's product home.
-pub const LAUNCHER_ABOUT: &str = "https://playhorizon.dev";
+pub const LAUNCHER_ABOUT: &str = "https://github.com/brdshado/Helium-Launcher";
 
 /// Cargo's canonical source identity for the crates.io registry.
 pub const CARGO_CRATES_IO_SOURCE: &str = "registry+https://github.com/rust-lang/crates.io-index";

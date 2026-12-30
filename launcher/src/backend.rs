@@ -6117,7 +6117,12 @@ pub(crate) fn place_staged_at(
 
 /// The website's install page, where a launcher that can't update itself sends the player.
 pub fn download_page(website: &str) -> String {
-    format!("{}/docs/install", website.trim_end_matches('/'))
+    let base = website.trim_end_matches('/');
+    if base.starts_with("https://github.com/") && !base.ends_with("/releases") {
+        format!("{base}/releases/latest")
+    } else {
+        format!("{base}/docs/install")
+    }
 }
 
 /// Whether this copy of the launcher can't put a new one in its place: its folder is read-only (a
