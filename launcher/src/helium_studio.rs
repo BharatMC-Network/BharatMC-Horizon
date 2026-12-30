@@ -1,6 +1,5 @@
-//! Launcher Home Pre-Launch Helium Quick Studio (`horizon-extras.txt` + `helium-profiles/*.json`).
+//! Pre-Launch Helium Quick Studio (`horizon-extras.txt` + `helium-profiles/*.json`).
 //! Caches instance state per `game_dir` so Home redraws perform zero per-frame disk I/O.
-
 use super::*;
 use crate::glass_ui::{self as ui, white};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -395,14 +394,19 @@ fn capture_from_extras(name: &str, raw: &str) -> HeliumProfileDoc {
 }
 
 fn encode_share_code(doc: &HeliumProfileDoc) -> Result<String, String> {
-    let json = serde_json::to_vec(doc)
-        .map_err(|e| format!("Failed to serialize Helium profile: {e}"))?;
+    let json =
+        serde_json::to_vec(doc).map_err(|e| format!("Failed to serialize Helium profile: {e}"))?;
     let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(&json).map_err(|e| format!("Failed to compress Helium profile: {e}"))?;
+    encoder
+        .write_all(&json)
+        .map_err(|e| format!("Failed to compress Helium profile: {e}"))?;
     let compressed = encoder
         .finish()
         .map_err(|e| format!("Failed to finalize Helium profile: {e}"))?;
-    Ok(format!("{SHARE_PREFIX}{}", URL_SAFE_NO_PAD.encode(compressed)))
+    Ok(format!(
+        "{SHARE_PREFIX}{}",
+        URL_SAFE_NO_PAD.encode(compressed)
+    ))
 }
 
 fn decode_share_code(raw: &str) -> Result<HeliumProfileDoc, String> {
@@ -414,8 +418,12 @@ fn decode_share_code(raw: &str) -> Result<HeliumProfileDoc, String> {
         if trimmed.len() > MAX_DECOMPRESSED_BYTES {
             return Err(tr("Profile JSON is too large.").into());
         }
-        let parsed: HeliumProfileDoc = serde_json::from_str(trimmed)
-            .map_err(|e| trf("Invalid Helium profile JSON: {err}", &[("err", &e.to_string())]))?;
+        let parsed: HeliumProfileDoc = serde_json::from_str(trimmed).map_err(|e| {
+            trf(
+                "Invalid Helium profile JSON: {err}",
+                &[("err", &e.to_string())],
+            )
+        })?;
         return validate_doc(parsed);
     }
     let body = trimmed
@@ -424,16 +432,22 @@ fn decode_share_code(raw: &str) -> Result<HeliumProfileDoc, String> {
     if body.len() > MAX_CODE_BYTES {
         return Err(tr("Profile code exceeds maximum allowed length.").into());
     }
-    let compressed = URL_SAFE_NO_PAD
-        .decode(body.as_bytes())
-        .map_err(|e| trf("Invalid base64 in Helium code: {err}", &[("err", &e.to_string())]))?;
+    let compressed = URL_SAFE_NO_PAD.decode(body.as_bytes()).map_err(|e| {
+        trf(
+            "Invalid base64 in Helium code: {err}",
+            &[("err", &e.to_string())],
+        )
+    })?;
     let mut decoder = ZlibDecoder::new(compressed.as_slice());
     let mut out = Vec::new();
     let mut buf = [0u8; 4096];
     loop {
-        let n = decoder
-            .read(&mut buf)
-            .map_err(|e| trf("Failed to decode Helium code: {err}", &[("err", &e.to_string())]))?;
+        let n = decoder.read(&mut buf).map_err(|e| {
+            trf(
+                "Failed to decode Helium code: {err}",
+                &[("err", &e.to_string())],
+            )
+        })?;
         if n == 0 {
             break;
         }
@@ -442,8 +456,12 @@ fn decode_share_code(raw: &str) -> Result<HeliumProfileDoc, String> {
         }
         out.extend_from_slice(&buf[..n]);
     }
-    let parsed: HeliumProfileDoc = serde_json::from_slice(&out)
-        .map_err(|e| trf("Invalid Helium profile payload: {err}", &[("err", &e.to_string())]))?;
+    let parsed: HeliumProfileDoc = serde_json::from_slice(&out).map_err(|e| {
+        trf(
+            "Invalid Helium profile payload: {err}",
+            &[("err", &e.to_string())],
+        )
+    })?;
     validate_doc(parsed)
 }
 
@@ -461,7 +479,7 @@ fn validate_doc(mut doc: HeliumProfileDoc) -> Result<HeliumProfileDoc, String> {
 impl Launcher {
     /// Pre-Launch Helium Quick Studio card shown on Home above the instance tabs.
     /// Zero per-frame file I/O: reads `<game_dir>/horizon-extras.txt` only when dirty or switching instances.
-    pub(crate) fn helium_studio_card(&mut self, cx: &mut Context<Self>) -> Option<Div> {
+    pub(crate) fn helium_studio_card(&mut self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let instance = self.selected_instance()?.clone();
         if instance.java.is_some() {
             return None;
@@ -552,7 +570,10 @@ impl Launcher {
                     .rounded(px(radius::CONTROL))
                     .cursor_pointer()
                     .border_1()
-                    .when(on, |d| d.bg(accent.opacity(0.20)).border_color(accent.opacity(0.75)))
+                    .when(on, |d| {
+                        d.bg(accent.opacity(0.20))
+                            .border_color(accent.opacity(0.75))
+                    })
                     .when(!on, |d| d.bg(white(fill::BUTTON)).border_color(white(0.08)))
                     .hover(|s| s.opacity(0.90))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -566,13 +587,16 @@ impl Launcher {
                             .gap(px(6.))
                             .text_size(px(12.5))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(if on { white(ink::FULL) } else { white(ink::BODY) })
-                            .child(
-                                div()
-                                    .size(px(6.))
-                                    .rounded(px(99.))
-                                    .bg(if on { accent } else { white(0.28) }),
-                            )
+                            .text_color(if on {
+                                white(ink::FULL)
+                            } else {
+                                white(ink::BODY)
+                            })
+                            .child(div().size(px(6.)).rounded(px(99.)).bg(if on {
+                                accent
+                            } else {
+                                white(0.28)
+                            }))
                             .child(tr(label)),
                     ),
                 &t,
@@ -605,50 +629,52 @@ impl Launcher {
                     .text_color(white(ink::FULL))
                     .child(tr("HELIUM STUDIO")),
             )
-            .child(
-                keyboard(
-                    div()
-                        .id("studio-profile-cycle")
-                        .px(px(10.))
-                        .py(px(4.))
-                        .rounded(px(radius::CONTROL))
-                        .bg(white(fill::BUTTON))
-                        .border_1()
-                        .border_color(white(0.10))
-                        .cursor_pointer()
-                        .text_size(px(12.))
-                        .text_color(white(ink::STRONG))
-                        .hover(|s| s.opacity(0.88))
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.helium_studio.cycle_profile(&dir_cycle);
-                            cx.notify();
-                        }))
-                        .child(trf("Profile: {name}", &[("name", &snap.active_profile)])),
-                    &t,
-                ),
-            )
+            .child(keyboard(
+                div()
+                    .id("studio-profile-cycle")
+                    .px(px(10.))
+                    .py(px(4.))
+                    .rounded(px(radius::CONTROL))
+                    .bg(white(fill::BUTTON))
+                    .border_1()
+                    .border_color(white(0.10))
+                    .cursor_pointer()
+                    .text_size(px(12.))
+                    .text_color(white(ink::STRONG))
+                    .hover(|s| s.opacity(0.88))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.helium_studio.cycle_profile(&dir_cycle);
+                        cx.notify();
+                    }))
+                    .child(trf("Profile: {name}", &[("name", &snap.active_profile)])),
+                &t,
+            ))
             .child(div().flex_1())
             .child(
-                button("studio-copy-code", "Copy HELIUM1:", Kind::Ghost, &t).on_click(
-                    cx.listener(move |this, _: &ClickEvent, _, cx| {
+                button("studio-copy-code", "Copy HELIUM1:", Kind::Ghost, &t).on_click(cx.listener(
+                    move |this, _: &ClickEvent, _, cx| {
                         if let Some(code) = this.helium_studio.copy_share_code(&dir_copy) {
                             copy_to_clipboard(cx, gpui::ClipboardItem::new_string(code));
                         }
                         cx.notify();
-                    }),
-                ),
+                    },
+                )),
             )
             .child(
-                button("studio-import-code", "Import Clipboard", Kind::Secondary, &t).on_click(
-                    cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        let text = cx
-                            .read_from_clipboard()
-                            .and_then(|c| c.text())
-                            .unwrap_or_default();
-                        this.helium_studio.import_share_code(&dir_import, &text);
-                        cx.notify();
-                    }),
-                ),
+                button(
+                    "studio-import-code",
+                    "Import Clipboard",
+                    Kind::Secondary,
+                    &t,
+                )
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    let text = cx
+                        .read_from_clipboard()
+                        .and_then(|c| c.text())
+                        .unwrap_or_default();
+                    this.helium_studio.import_share_code(&dir_import, &text);
+                    cx.notify();
+                })),
             );
 
         let mut card = div()
