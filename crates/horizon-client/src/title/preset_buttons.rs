@@ -84,8 +84,20 @@ impl Title {
                         buttons.push(added);
                     }
                     for (i, (key, plain, agent_id, id, icon)) in [
-                        ("gui.friends.open", "Friends", "friends", 5, "friends/friends"),
-                        ("options.language", "Language...", "language", 6, "icon/language"),
+                        (
+                            "gui.friends.open",
+                            "Friends",
+                            "friends",
+                            5,
+                            "friends/friends",
+                        ),
+                        (
+                            "options.language",
+                            "Language...",
+                            "language",
+                            6,
+                            "icon/language",
+                        ),
                         (
                             "options.accessibility",
                             "Accessibility Settings...",

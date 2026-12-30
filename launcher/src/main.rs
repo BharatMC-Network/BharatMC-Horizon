@@ -54,6 +54,7 @@ mod glass_ui;
 mod glass_versions;
 mod glide;
 mod held_update_dialog;
+mod helium_studio;
 mod home;
 mod home_tabs;
 mod import_page;
@@ -659,6 +660,8 @@ struct Launcher {
     prepare_job: Option<backend::prepare_job::Preparation>,
     /// The download under way as first seen (when, files done), for the time left.
     download_seen: Option<(Instant, usize)>,
+    /// Home's quick Pre-Launch Helium Studio cache and status (`helium_studio`).
+    helium_studio: helium_studio::HeliumStudio,
     /// The tab open under Home's hero (`home_tabs.rs`).
     home_tab: home_tabs::HomeTab,
     /// The open Mods project was reached from Home's Installed mods tab.

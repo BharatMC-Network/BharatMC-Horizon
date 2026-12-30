@@ -1653,6 +1653,7 @@ impl Loading {
             };
             title.set_title_banner_mode(self.settings.extras.title_banner_mode);
             title.set_orbital_home(self.settings.extras.pvp.tweaks.orbital_home);
+            title.set_nick_hider(self.settings.extras.pvp.tweaks.nick_hider);
             title.draw_with_items(
                 &gui.atlas,
                 items,

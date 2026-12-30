@@ -591,11 +591,7 @@ impl Game<'_> {
                     Some(t) => t.formatted_name(name),
                     None => name,
                 };
-                let shown = if is_own && self.settings.extras.pvp.tweaks.nick_hider {
-                    Text::literal("HeliumPlayer")
-                } else {
-                    resolve_tag_text(text.map(Text::untrusted).unwrap_or(shown))
-                };
+                let shown = resolve_tag_text(text.map(Text::untrusted).unwrap_or(shown));
                 let mut lines = Vec::new();
                 let mut lift = 0.0;
                 if has_below_name

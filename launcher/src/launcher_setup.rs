@@ -350,6 +350,7 @@ impl Launcher {
             prepare_started: None,
             prepare_job: None,
             download_seen: None,
+            helium_studio: helium_studio::HeliumStudio::default(),
             home_tab: home_tabs::HomeTab::from_env(),
             mods_back_home: false,
             home_menu: Default::default(),

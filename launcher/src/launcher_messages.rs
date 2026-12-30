@@ -759,6 +759,7 @@ impl Launcher {
                             let vars = std::mem::take(&mut self.client_vars);
                             let run_instance = self.client_run.as_ref().map(|(id, _)| id.clone());
                             let run = self.client_run.take();
+                            self.helium_studio.mark_dirty();
                             self.run_ended(run, &vars);
                             // The run's own game folder: an instance's or a pack's keeps its reports.
                             let home = self.client_home.clone().unwrap_or_else(backend::game_home);

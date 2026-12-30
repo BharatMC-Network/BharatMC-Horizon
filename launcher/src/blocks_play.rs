@@ -442,9 +442,12 @@ impl Launcher {
         page = page.children(self.stale_list.clone().map(|text| notice(text, &t)));
         page = if t.glass {
             // What Play still needs (and an open export or launch panel), above the tabs.
-            page.child(rows).child(self.glass_home_tabs(cx))
+            page.child(rows)
+                .children(self.helium_studio_card(cx))
+                .child(self.glass_home_tabs(cx))
         } else {
-            page.child(self.home_tabs(rows, cx))
+            page.children(self.helium_studio_card(cx))
+                .child(self.home_tabs(rows, cx))
         };
         if !t.glass {
             page = page.children(self.held_notice(cx));

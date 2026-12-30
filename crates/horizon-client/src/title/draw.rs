@@ -418,7 +418,14 @@ impl Title {
                     let dock_top = ((h - 168.0) * 0.5).max(52.0).floor() - 38.0;
                     batch.fill(atlas, 16.0, dock_top, 208.0, 174.0, rgba(10, 14, 23, 218));
                     batch.fill(atlas, 16.0, dock_top, 208.0, 2.0, rgba(56, 189, 248, 220));
-                    batch.fill(atlas, 26.0, dock_top + 10.0, 20.0, 20.0, rgba(56, 189, 248, 255));
+                    batch.fill(
+                        atlas,
+                        26.0,
+                        dock_top + 10.0,
+                        20.0,
+                        20.0,
+                        rgba(56, 189, 248, 255),
+                    );
                     batch.text(
                         atlas,
                         "He",
@@ -465,9 +472,7 @@ impl Title {
                     self.pause_edition_timer();
                     draw_logo(atlas, batch, w);
                 }
-                if !orbital
-                    && let Some(splash) = self.splash_text(hide_splash)
-                {
+                if !orbital && let Some(splash) = self.splash_text(hide_splash) {
                     let tw = HudBatch::text_width(atlas, splash);
                     let start = batch.vertices.len();
                     batch.text(
@@ -496,7 +501,12 @@ impl Title {
                 }
                 let version = format!("Helium {} (Rust)", horizon_core::VANILLA_VERSION);
                 batch.text(atlas, &version, 2.0, h - 10.0, u32::MAX, true);
-                let acct_label = format!("Account: {}", self.active_player);
+                let shown_name = if self.nick_hider.get() {
+                    "HeliumPlayer"
+                } else {
+                    &self.active_player
+                };
+                let acct_label = format!("Account: {shown_name}");
                 let aw = (HudBatch::text_width(atlas, &acct_label) + 14.0).clamp(112.0, 180.0);
                 let arect = [2.0, h - 30.0, aw, 18.0];
                 self.account_button.set(arect);
