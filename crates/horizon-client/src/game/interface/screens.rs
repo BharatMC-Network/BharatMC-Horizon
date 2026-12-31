@@ -1509,7 +1509,7 @@ mod tests {
 
     #[test]
     fn merged_pause_buttons_include_helium_and_account_in_grid() {
-        let merged = pause_buttons_with_merge(427.0, 240.0, true, false, false, &[], true);
+        let merged = super::pause_buttons_with_merge(427.0, 240.0, true, false, false, &[], true);
         let helium = merged.iter().find(|b| b.4 == 20).unwrap();
         let account = merged.iter().find(|b| b.4 == 21).unwrap();
         let options = merged.iter().find(|b| b.4 == 1).unwrap();
