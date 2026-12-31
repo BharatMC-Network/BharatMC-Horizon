@@ -145,6 +145,7 @@ pub(super) struct PauseInputs {
     pub(super) links: bool,
     pub(super) additions: bool,
     pub(super) rows: Vec<(&'static str, u8)>,
+    pub(super) merge_menu_buttons: bool,
 }
 
 /// `InBedChatScreen`'s widget beside the chat box: the Leave Bed button

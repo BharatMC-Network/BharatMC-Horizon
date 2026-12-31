@@ -458,6 +458,7 @@ fn helium_camera_and_indicator_options_round_trip() {
 fn helium_phase3_tweaks_and_hud_round_trip() {
     let mut pvp = Pvp::default();
     assert!(pvp.tweaks.orbital_home);
+    assert!(pvp.tweaks.merge_menu_buttons);
     assert!(!pvp.tweaks.static_fov);
     assert!(!pvp.tweaks.drop_prevention);
     assert!(!pvp.tweaks.tnt_timer);
@@ -472,6 +473,7 @@ fn helium_phase3_tweaks_and_hud_round_trip() {
     pvp.tweaks.item_despawn = true;
     pvp.tweaks.nick_hider = true;
     pvp.tweaks.orbital_home = false;
+    pvp.tweaks.merge_menu_buttons = false;
     pvp.hud.direction = true;
     pvp.hud.direction_corner = Corner::BottomLeft;
     pvp.hud.playtime = true;
@@ -492,6 +494,7 @@ fn helium_phase3_tweaks_and_hud_round_trip() {
     assert!(back.tweaks.item_despawn);
     assert!(back.tweaks.nick_hider);
     assert!(!back.tweaks.orbital_home);
+    assert!(!back.tweaks.merge_menu_buttons);
     assert!(back.hud.direction);
     assert_eq!(back.hud.direction_corner, Corner::BottomLeft);
     assert!(back.hud.playtime);

@@ -7925,13 +7925,13 @@ mod tests {
                 false,
             )
         };
-        for page in [Page::Horizon, Page::Extras] {
-            assert_eq!(
-                click(&mut ui, &mut s, Act::Push(page)),
-                vec![Event::ButtonClick]
-            );
-            assert_eq!(ui.page(), page);
-        }
+        ui.push(Page::Horizon);
+        assert_eq!(ui.page(), Page::Horizon);
+        assert_eq!(
+            click(&mut ui, &mut s, Act::Push(Page::Extras)),
+            vec![Event::ButtonClick]
+        );
+        assert_eq!(ui.page(), Page::Extras);
         assert_eq!(
             ui.extras.row_labels(&s).len(),
             // And the note about the Zoom mod over them.
@@ -9329,13 +9329,10 @@ mod tests {
                 })
                 .collect()
         };
-        // Vanilla's Options buttons, Horizon's two in the Telemetry and Credits slots, then
-        // Credits & Attribution (WinScreen's credits).
+        // Vanilla's Options buttons: Mods and Credits & Attribution (no Horizon Settings clutter).
         let main = pushes(&mut ui);
-        assert_eq!(
-            &main[main.len() - 3..],
-            [Page::Horizon, Page::Mods, Page::Credits]
-        );
+        assert!(!main.contains(&Page::Horizon));
+        assert_eq!(&main[main.len() - 2..], [Page::Mods, Page::Credits]);
         // Video Settings... is the graphics screen, as Sodium's.
         assert!(main.contains(&Page::Graphics) && !main.contains(&Page::Video));
         ui.push(Page::Horizon);

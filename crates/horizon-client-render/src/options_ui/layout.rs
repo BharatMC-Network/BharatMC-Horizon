@@ -149,21 +149,19 @@ impl OptionsUi {
                         (!self.split_guest).then_some(Page::Packs),
                     ),
                     ("options.accessibility", Some(Page::Accessibility)),
-                    // Vanilla's Telemetry Data and Credits slots: Horizon's
-                    // settings and its mods, as a mod adds its button here.
-                    // Credits & Attribution (WinScreen's credits) follows them.
-                    ("horizon.pages.open.horizon_settings", Some(Page::Horizon)),
+                    // Vanilla's Telemetry and Credits slots: Mods and Credits & Attribution
+                    // (Horizon Settings was migrated into the Helium Command Deck).
                     ("horizon.pages.open.mods", Some(Page::Mods)),
                     ("options.credits_and_attribution", Some(Page::Credits)),
                 ];
-                // horizon-extras: without it, vanilla's last row instead of Horizon Settings and
-                // Mods: Telemetry Data (greyed: nothing is sent) and Credits & Attribution.
+                // horizon-extras: without it, vanilla's last row instead of Mods:
+                // Telemetry Data (greyed: nothing is sent) and Credits & Attribution.
                 let plain;
                 let entries: &[_] = if horizon_extras() {
                     &entries
                 } else {
                     plain = [
-                        &entries[..entries.len() - 3],
+                        &entries[..entries.len() - 2],
                         &[
                             ("options.telemetry", None),
                             ("options.credits_and_attribution", Some(Page::Credits)),

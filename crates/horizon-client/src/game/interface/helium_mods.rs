@@ -53,26 +53,29 @@ pub(in crate::game) enum Tab {
     Combat,
     Hud,
     Visual,
+    System,
 }
 
 impl Tab {
-    const ALL: [Tab; 6] = [
+    const ALL: [Tab; 7] = [
         Tab::All,
         Tab::Pinned,
         Tab::Core,
         Tab::Combat,
         Tab::Hud,
         Tab::Visual,
+        Tab::System,
     ];
 
     fn label(self) -> &'static str {
         match self {
-            Tab::All => "By Priority",
+            Tab::All => "All",
             Tab::Pinned => "Pinned",
             Tab::Core => "Core & Cam",
             Tab::Combat => "Combat",
             Tab::Hud => "HUD",
             Tab::Visual => "World",
+            Tab::System => "System",
         }
     }
 }
@@ -138,10 +141,22 @@ pub(in crate::game) enum ModId {
     ItemDespawn,
     NickHider,
     OrbitalHome,
+    MergeMenuButtons,
     LegacyRules,
     TimeChanger,
     WeatherChanger,
     CompactChat,
+    DynamicLights,
+    HideBlockParticles,
+    AutoReconnect,
+    ChatAnimation,
+    ChatIndicator,
+    UiSoundReserve,
+    WheelCyclesSettings,
+    PackBrowser,
+    ReloadAnimation,
+    TitleBannerMode,
+    NoAi,
 }
 
 impl ModId {
@@ -191,10 +206,22 @@ impl ModId {
             ModId::ItemDespawn => "itemdespawn",
             ModId::NickHider => "nickhider",
             ModId::OrbitalHome => "orbitalhome",
+            ModId::MergeMenuButtons => "mergemenus",
             ModId::LegacyRules => "legacyrules",
             ModId::TimeChanger => "timechanger",
             ModId::WeatherChanger => "weatherchanger",
             ModId::CompactChat => "compactchat",
+            ModId::DynamicLights => "dynlights",
+            ModId::HideBlockParticles => "noblockpart",
+            ModId::AutoReconnect => "autoreconnect",
+            ModId::ChatAnimation => "chatanim",
+            ModId::ChatIndicator => "chatbar",
+            ModId::UiSoundReserve => "soundreserve",
+            ModId::WheelCyclesSettings => "wheelcycle",
+            ModId::PackBrowser => "packbrowser",
+            ModId::ReloadAnimation => "reloadanim",
+            ModId::TitleBannerMode => "bannermode",
+            ModId::NoAi => "noai",
         }
     }
 
@@ -583,8 +610,92 @@ const MODS: &[ModEntry] = &[
     entry(
         ModId::OrbitalHome,
         "Orbital Home",
-        "Left-dock panorama title screen",
-        Tab::Visual,
+        "Left-dock glass title screen",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::MergeMenuButtons,
+        "Merge Menu Buttons",
+        "Put Account & Helium inside menus",
+        Tab::System,
+        true,
+    ),
+    entry(
+        ModId::DynamicLights,
+        "Dynamic Lights",
+        "Held & dropped light sources",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::HideBlockParticles,
+        "Hide Break Debris",
+        "Suppress block-break particles",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::AutoReconnect,
+        "Auto Reconnect",
+        "Retry dropped server links",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::ChatAnimation,
+        "Smooth Chat",
+        "Slide and fade incoming chat",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::ChatIndicator,
+        "Chat Bar Accent",
+        "Coloured stripe beside messages",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::UiSoundReserve,
+        "Reserve UI Audio",
+        "Keep channels free for menu SFX",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::WheelCyclesSettings,
+        "Wheel Cycles Opts",
+        "Scroll wheel steps options",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::PackBrowser,
+        "Modrinth Packs",
+        "Add button in Resource Packs",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::ReloadAnimation,
+        "Reload Animation",
+        "Smooth pack/shader reload veil",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::TitleBannerMode,
+        "3D Banner Style",
+        "Classic banner idle tilt/rust",
+        Tab::System,
+        false,
+    ),
+    entry(
+        ModId::NoAi,
+        "Disable AI Control",
+        "Block external agent control",
+        Tab::System,
         false,
     ),
     entry(
@@ -690,6 +801,7 @@ pub(in crate::game) enum DeckEvent {
     None,
     Close,
     OpenHudEditor,
+    OpenPage(horizon_client::options_ui::Page),
     PlayClick,
 }
 
@@ -735,7 +847,7 @@ struct DeckGeo {
     edit_hud: Rect,
     close: Rect,
     reset: Rect,
-    tabs: [(Tab, Rect); 6],
+    tabs: [(Tab, Rect); 7],
     list_area: Rect,
     cards: Vec<CardSlot>,
     max_scroll: f32,
@@ -762,6 +874,7 @@ enum InspAction {
     CycleOpt(Opt, bool),
     CycleCorner(Opt),
     CycleCustomCorner(ModId),
+    OpenPage(horizon_client::options_ui::Page, &'static str),
     BackToModule,
 }
 
@@ -885,6 +998,26 @@ fn mod_status(
         ModId::ItemDespawn => on_off(pvp.tweaks.item_despawn),
         ModId::NickHider => on_off(pvp.tweaks.nick_hider),
         ModId::OrbitalHome => on_off(pvp.tweaks.orbital_home),
+        ModId::MergeMenuButtons => on_off(pvp.tweaks.merge_menu_buttons),
+        ModId::DynamicLights => on_off(settings.extras.dynamic_lights),
+        ModId::HideBlockParticles => on_off(settings.extras.hide_block_particles),
+        ModId::AutoReconnect => on_off(settings.extras.auto_reconnect),
+        ModId::ChatAnimation => on_off(settings.extras.chat_animation),
+        ModId::ChatIndicator => on_off(settings.extras.chat_indicator),
+        ModId::UiSoundReserve => on_off(settings.extras.ui_sound_reserve),
+        ModId::WheelCyclesSettings => on_off(settings.extras.wheel_cycles_settings),
+        ModId::PackBrowser => on_off(settings.extras.pack_browser),
+        ModId::ReloadAnimation => on_off(settings.extras.reload_animation),
+        ModId::TitleBannerMode => (
+            settings.extras.title_banner_mode.active(),
+            match settings.extras.title_banner_mode {
+                horizon_client_render::extras::TitleBannerMode::Off => "OFF",
+                horizon_client_render::extras::TitleBannerMode::Tilt => "TILT",
+                horizon_client_render::extras::TitleBannerMode::Rust => "RUST",
+                horizon_client_render::extras::TitleBannerMode::Both => "BOTH",
+            },
+        ),
+        ModId::NoAi => on_off(settings.extras.no_ai),
         ModId::TimeChanger => (pvp.tweaks.time.is_some(), time_label(pvp.tweaks.time)),
         ModId::WeatherChanger => (
             pvp.tweaks.weather.is_some(),
@@ -925,11 +1058,11 @@ fn deck_geometry(
     let left_x = px + PAD;
 
     let mut tx = left_x;
-    let tab_widths = [76.0, 56.0, 84.0, 62.0, 48.0, 54.0];
+    let tab_widths = [38.0, 52.0, 74.0, 54.0, 40.0, 48.0, 56.0];
     let tabs = std::array::from_fn(|i| {
         let tw = tab_widths[i];
         let r = rect(tx, body_top, tw, TABS_H);
-        tx += tw + 5.0;
+        tx += tw + 4.0;
         (Tab::ALL[i], r)
     });
 
@@ -1018,13 +1151,46 @@ fn deck_geometry(
             insp_controls.push((InspAction::ZoomReset, rect(cx, oy, cw, 24.0)));
         }
         ModId::BetterHurtCam => {
-            let bw = ((cw - 12.0) / 4.0).floor();
-            for (i, pct) in [0u8, 25, 50, 100].into_iter().enumerate() {
+            let bw = ((cw - 16.0) / 5.0).floor();
+            for (i, pct) in [0u8, 25, 50, 75, 100].into_iter().enumerate() {
                 insp_controls.push((
                     InspAction::HurtSet(pct),
                     rect(cx + i as f32 * (bw + 4.0), oy, bw, 24.0),
                 ));
             }
+        }
+        ModId::MergeMenuButtons
+        | ModId::OrbitalHome
+        | ModId::DynamicLights
+        | ModId::HideBlockParticles
+        | ModId::AutoReconnect
+        | ModId::ChatAnimation
+        | ModId::ChatIndicator
+        | ModId::UiSoundReserve
+        | ModId::WheelCyclesSettings
+        | ModId::PackBrowser
+        | ModId::ReloadAnimation
+        | ModId::TitleBannerMode
+        | ModId::NoAi => {
+            use horizon_client::options_ui::Page;
+            let row1_y = oy;
+            let row2_y = oy + 30.0;
+            insp_controls.push((
+                InspAction::OpenPage(Page::SplitSetup, "Splitscreen..."),
+                rect(cx, row1_y, half, 24.0),
+            ));
+            insp_controls.push((
+                InspAction::OpenPage(Page::ModBrowser, "Browse Mods..."),
+                rect(cx + half + 6.0, row1_y, half, 24.0),
+            ));
+            insp_controls.push((
+                InspAction::OpenPage(Page::Agent, "AI Agent..."),
+                rect(cx, row2_y, half, 24.0),
+            ));
+            insp_controls.push((
+                InspAction::OpenPage(Page::Graphics, "Video Settings..."),
+                rect(cx + half + 6.0, row2_y, half, 24.0),
+            ));
         }
         ModId::LowFire => push_opt(Opt::FireLower, cx, cw, oy),
         ModId::ShieldSize => push_opt(Opt::ShieldSize, cx, cw, oy),
@@ -1524,6 +1690,7 @@ impl HeliumDeckState {
                     };
                     format!("Corner: {}", c.label())
                 }
+                InspAction::OpenPage(_, title) => title.to_owned(),
                 InspAction::BackToModule => "Module".into(),
             };
             ui.text_centered(Face::Medium, 10.0, r.x + r.w * 0.5, r.y + 5.5, C_INK, &label);
@@ -1554,12 +1721,19 @@ impl HeliumDeckState {
             }
             ModId::BetterHurtCam => {
                 let shake = pvp.tweaks.hurt_cam_shake;
-                let col = if shake == 0 { C_OK } else { C_AMBER };
-                ui.rounded(pv.x + 16.0, cy + 4.0, pv.w - 32.0, 8.0, 4.0, C_OFF_PILL);
+                let col = if shake == 0 {
+                    C_OK
+                } else if shake < 100 {
+                    C_AMBER
+                } else {
+                    C_ERR
+                };
+                let tilt_deg = 14.0 * f32::from(shake) / 100.0;
+                ui.rounded(pv.x + 16.0, cy + 8.0, pv.w - 32.0, 8.0, 4.0, C_OFF_PILL);
                 let fw = ((pv.w - 32.0) * f32::from(shake) / 100.0).max(6.0);
-                ui.rounded(pv.x + 16.0, cy + 4.0, fw, 8.0, 4.0, col);
-                let txt = format!("Damage Tilt Shake: {shake}%");
-                ui.text_centered(Face::SemiBold, 11.5, cx, cy - 16.0, col, &txt);
+                ui.rounded(pv.x + 16.0, cy + 8.0, fw, 8.0, 4.0, col);
+                let txt = format!("Hurt Shake: {shake}%  (±{tilt_deg:.1}° roll)");
+                ui.text_centered(Face::SemiBold, 11.0, cx, cy - 16.0, col, &txt);
             }
             ModId::AttackBar => {
                 ui.rounded(cx - 42.0, cy + 6.0, 84.0, 7.0, 3.0, C_OFF_PILL);
@@ -1855,6 +2029,20 @@ impl HeliumDeckState {
                                             next_corner(pvp.hud.playtime_corner);
                                     }
                                     _ => {}
+                                }
+                                InspAction::OpenPage(page, _) => {
+                                    if matches!(
+                                        page,
+                                        horizon_client::options_ui::Page::Agent
+                                    ) && host.settings.extras.no_ai
+                                    {
+                                        self.status = Some((
+                                            false,
+                                            "Turn off Disable AI Control to open AI Agent".into(),
+                                        ));
+                                        return DeckEvent::PlayClick;
+                                    }
+                                    return DeckEvent::OpenPage(page);
                                 }
                                 InspAction::BackToModule => {}
                             }
@@ -2195,6 +2383,43 @@ fn toggle_mod_in_host(host: &mut HeliumDeckHost<'_>, zoom_off: &mut bool, id: Mo
         ModId::OrbitalHome => {
             settings.extras.pvp.tweaks.orbital_home = !settings.extras.pvp.tweaks.orbital_home;
         }
+        ModId::MergeMenuButtons => {
+            settings.extras.pvp.tweaks.merge_menu_buttons =
+                !settings.extras.pvp.tweaks.merge_menu_buttons;
+        }
+        ModId::DynamicLights => {
+            settings.extras.dynamic_lights = !settings.extras.dynamic_lights;
+        }
+        ModId::HideBlockParticles => {
+            settings.extras.hide_block_particles = !settings.extras.hide_block_particles;
+        }
+        ModId::AutoReconnect => {
+            settings.extras.auto_reconnect = !settings.extras.auto_reconnect;
+        }
+        ModId::ChatAnimation => {
+            settings.extras.chat_animation = !settings.extras.chat_animation;
+        }
+        ModId::ChatIndicator => {
+            settings.extras.chat_indicator = !settings.extras.chat_indicator;
+        }
+        ModId::UiSoundReserve => {
+            settings.extras.ui_sound_reserve = !settings.extras.ui_sound_reserve;
+        }
+        ModId::WheelCyclesSettings => {
+            settings.extras.wheel_cycles_settings = !settings.extras.wheel_cycles_settings;
+        }
+        ModId::PackBrowser => {
+            settings.extras.pack_browser = !settings.extras.pack_browser;
+        }
+        ModId::ReloadAnimation => {
+            settings.extras.reload_animation = !settings.extras.reload_animation;
+        }
+        ModId::TitleBannerMode => {
+            settings.extras.title_banner_mode = settings.extras.title_banner_mode.step(false);
+        }
+        ModId::NoAi => {
+            settings.extras.no_ai = !settings.extras.no_ai;
+        }
         ModId::TimeChanger => {
             settings.extras.pvp.tweaks.time = next_view_time(settings.extras.pvp.tweaks.time);
         }
@@ -2372,6 +2597,11 @@ impl Game<'_> {
                 self.audio.play_button_click();
                 self.open_hud_editor(false);
             }
+            DeckEvent::OpenPage(page) => {
+                self.audio.play_button_click();
+                self.close_helium_mods();
+                self.open_options_at(false, page);
+            }
             DeckEvent::PlayClick => self.audio.play_button_click(),
             DeckEvent::None => {}
         }
@@ -2423,7 +2653,7 @@ impl Game<'_> {
         match ev {
             DeckEvent::Close => self.close_helium_mods(),
             DeckEvent::PlayClick => self.audio.play_button_click(),
-            DeckEvent::OpenHudEditor | DeckEvent::None => {}
+            DeckEvent::OpenHudEditor | DeckEvent::OpenPage(_) | DeckEvent::None => {}
         }
     }
 }
@@ -2477,5 +2707,18 @@ mod tests {
         assert_eq!(MODS[1].id, ModId::OptiZoom);
         assert_eq!(MODS[2].id, ModId::BetterHurtCam);
         assert_eq!(MODS[3].id, ModId::AttackBar);
+    }
+
+    #[test]
+    fn system_tab_holds_merged_menu_and_migrated_extras() {
+        let pvp = Pvp::default();
+        let sys: Vec<ModId> = filtered_indices(&pvp, Tab::System, "")
+            .into_iter()
+            .map(|i| MODS[i].id)
+            .collect();
+        assert!(sys.contains(&ModId::MergeMenuButtons));
+        assert!(sys.contains(&ModId::OrbitalHome));
+        assert!(sys.contains(&ModId::DynamicLights));
+        assert!(sys.contains(&ModId::NoAi));
     }
 }

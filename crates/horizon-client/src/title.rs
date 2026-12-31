@@ -614,6 +614,8 @@ pub struct Title {
     title_banner_mode: Cell<crate::extras::TitleBannerMode>,
     /// Uses Helium's left-dock Orbital Home layout when true (false keeps vanilla layout for tests).
     orbital_home: Cell<bool>,
+    /// Merges Account & Helium Studio buttons inside the Main dock instead of bottom-left.
+    merge_menu_buttons: Cell<bool>,
     /// Masks own player name on the Home screen Account pill as `HeliumPlayer`.
     nick_hider: Cell<bool>,
     edition_3d: RefCell<Edition3d>,
@@ -1371,6 +1373,7 @@ impl Title {
             credits_button: Cell::new([0.0; 4]),
             title_banner_mode: Cell::new(crate::extras::TitleBannerMode::Off),
             orbital_home: Cell::new(false),
+            merge_menu_buttons: Cell::new(true),
             nick_hider: Cell::new(false),
             edition_3d: RefCell::new(Edition3d::default()),
             allows_multiplayer: true,
@@ -1427,6 +1430,11 @@ impl Title {
     /// Controls Helium's left-dock Orbital Home Screen layout on `Mode::Main`.
     pub fn set_orbital_home(&self, on: bool) {
         self.orbital_home.set(on);
+    }
+
+    /// Merges Account & Helium Studio buttons into the Main dock when true.
+    pub fn set_merge_menu_buttons(&self, on: bool) {
+        self.merge_menu_buttons.set(on);
     }
 
     /// Masks the Home screen Account pill username when Nick Hider is enabled.

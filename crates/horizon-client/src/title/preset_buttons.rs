@@ -32,9 +32,12 @@ impl Title {
                 if self.orbital_home.get() && w >= 480.0 {
                     let added = self.added_buttons();
                     let extra = added.len() as f32;
-                    let lx = 26.0;
-                    let bw = 188.0;
-                    let top = ((h - (168.0 + extra * 24.0)) * 0.5).max(52.0).floor();
+                    let merged = self.merge_menu_buttons.get();
+                    let merged_h = if merged { 54.0 } else { 0.0 };
+                    let lx = 28.0;
+                    let bw = 192.0;
+                    let body_h = 116.0 + extra * 24.0 + merged_h;
+                    let top = (((h - (body_h + 44.0)) * 0.5).max(18.0) + 40.0).floor();
                     let shift = extra * 24.0;
                     let mut buttons = vec![
                         b(
@@ -83,6 +86,7 @@ impl Title {
                         }
                         buttons.push(added);
                     }
+                    let icon_w = ((bw - 8.0) / 3.0).floor();
                     for (i, (key, plain, agent_id, id, icon)) in [
                         (
                             "gui.friends.open",
@@ -109,10 +113,11 @@ impl Title {
                     .into_iter()
                     .enumerate()
                     {
+                        let ix = lx + i as f32 * (icon_w + 4.0);
                         let mut button = b(
-                            lx + i as f32 * 24.0,
+                            ix,
                             top + 72.0 + shift,
-                            20.0,
+                            icon_w,
                             &lang::get_or(key, plain),
                             id != 5 || crate::net::joins_friends(),
                             id,
@@ -122,11 +127,12 @@ impl Title {
                         button.icon = Some((icon, 15.0));
                         buttons.push(button);
                     }
+                    let half_w = ((bw - 4.0) * 0.5).floor();
                     buttons.push(
                         b(
                             lx,
                             top + 96.0 + shift,
-                            92.0,
+                            half_w,
                             &lang::get_or("menu.options", "Options..."),
                             true,
                             3,
@@ -137,9 +143,9 @@ impl Title {
                     );
                     buttons.push(
                         b(
-                            lx + 96.0,
+                            lx + half_w + 4.0,
                             top + 96.0 + shift,
-                            92.0,
+                            bw - half_w - 4.0,
                             &lang::get_or("menu.quit", "Quit Game"),
                             true,
                             2,

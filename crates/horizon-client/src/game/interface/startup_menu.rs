@@ -1653,6 +1653,7 @@ impl Loading {
             };
             title.set_title_banner_mode(self.settings.extras.title_banner_mode);
             title.set_orbital_home(self.settings.extras.pvp.tweaks.orbital_home);
+            title.set_merge_menu_buttons(self.settings.extras.pvp.tweaks.merge_menu_buttons);
             title.set_nick_hider(self.settings.extras.pvp.tweaks.nick_hider);
             title.draw_with_items(
                 &gui.atlas,
@@ -1753,8 +1754,15 @@ impl Loading {
             self.settings.gamma = if fullbright_on { 1.0 } else { 10.0 };
         }
         self.save_menu_settings();
-        if matches!(ev, super::helium_mods::DeckEvent::Close) {
-            self.menu.helium_open = false;
+        match ev {
+            super::helium_mods::DeckEvent::Close => {
+                self.menu.helium_open = false;
+            }
+            super::helium_mods::DeckEvent::OpenPage(page) => {
+                self.menu.helium_open = false;
+                self.open_menu_options(page);
+            }
+            _ => {}
         }
     }
 
@@ -1801,8 +1809,15 @@ impl Loading {
         };
         self.menu.helium_deck = deck;
         self.save_menu_settings();
-        if matches!(ev, super::helium_mods::DeckEvent::Close) {
-            self.menu.helium_open = false;
+        match ev {
+            super::helium_mods::DeckEvent::Close => {
+                self.menu.helium_open = false;
+            }
+            super::helium_mods::DeckEvent::OpenPage(page) => {
+                self.menu.helium_open = false;
+                self.open_menu_options(page);
+            }
+            _ => {}
         }
     }
 

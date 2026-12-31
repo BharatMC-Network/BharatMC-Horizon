@@ -158,6 +158,7 @@ fn pause_grid(w: f32, h: f32, extra_rows: u8) -> (f32, f32) {
 /// (vanilla shows one or the other, never both); its label is the dialog's
 /// external title, so the caller draws it (id 14).
 /// https://mcsrc.dev/2/26.3/net/minecraft/client/gui/screens/PauseScreen
+#[cfg(test)]
 fn pause_buttons(
     w: f32,
     h: f32,
@@ -166,10 +167,22 @@ fn pause_buttons(
     additions: bool,
     rows: &[(&'static str, u8)],
 ) -> Vec<(f32, f32, f32, &'static str, u8, bool)> {
+    pause_buttons_with_merge(w, h, remote, links, additions, rows, false)
+}
+
+fn pause_buttons_with_merge(
+    w: f32,
+    h: f32,
+    remote: bool,
+    links: bool,
+    additions: bool,
+    rows: &[(&'static str, u8)],
+    merge_menu_buttons: bool,
+) -> Vec<(f32, f32, f32, &'static str, u8, bool)> {
     let row3 = links || additions;
-    let extra = u8::from(row3) + rows.len() as u8;
+    let extra = u8::from(row3) + rows.len() as u8 + u8::from(merge_menu_buttons);
     let (x0, y0) = pause_grid(w, h, extra);
-    let down = 24.0 * f32::from(extra);
+    let down = 24.0 * f32::from(u8::from(row3) + rows.len() as u8);
     let mut v = vec![
         (x0 + 4.0, y0 + 50.0, 204.0, "menu.returnToGame", 0, true),
         (x0 + 4.0, y0 + 74.0, 98.0, "gui.advancements", 4, true),
@@ -197,19 +210,35 @@ fn pause_buttons(
             9,
             true,
         ),
-        (
-            x0 + 4.0,
-            y0 + 146.0 + down,
-            204.0,
-            if remote {
-                "menu.disconnect"
-            } else {
-                "menu.returnToMenu"
-            },
-            2,
-            true,
-        ),
     ]);
+    let disconnect_y = if merge_menu_buttons {
+        v.extend([
+            (x0 + 4.0, y0 + 146.0 + down, 98.0, "helium.menu.deck", 20, true),
+            (
+                x0 + 110.0,
+                y0 + 146.0 + down,
+                98.0,
+                "helium.menu.account",
+                21,
+                true,
+            ),
+        ]);
+        y0 + 170.0 + down
+    } else {
+        y0 + 146.0 + down
+    };
+    v.push((
+        x0 + 4.0,
+        disconnect_y,
+        204.0,
+        if remote {
+            "menu.disconnect"
+        } else {
+            "menu.returnToMenu"
+        },
+        2,
+        true,
+    ));
     v
 }
 
@@ -287,8 +316,13 @@ fn pause_icons(
     links: bool,
     additions: bool,
     rows: &[(&'static str, u8)],
+    merge_menu_buttons: bool,
 ) -> [(f32, f32, &'static str); 4] {
-    let (x0, y0) = pause_grid(w, h, u8::from(links || additions) + rows.len() as u8);
+    let (x0, y0) = pause_grid(
+        w,
+        h,
+        u8::from(links || additions) + rows.len() as u8 + u8::from(merge_menu_buttons),
+    );
     let (x0, y) = (x0 + 60.0, y0 + 98.0);
     [
         (x0, y, "gui/sprites/friends/friends"),
@@ -403,12 +437,14 @@ impl Game<'_> {
             links: !self.server_links().is_empty(),
             additions: self.pause_screen_additions().is_some(),
             rows: self.pause_rows().collect(),
+            merge_menu_buttons: self.settings.extras.pvp.tweaks.merge_menu_buttons,
         }
     }
     pub(super) fn pause_inputs_match(&self, old: &PauseInputs) -> bool {
         old.remote == self.external_server()
             && old.links == !self.server_links().is_empty()
             && old.additions == self.pause_screen_additions().is_some()
+            && old.merge_menu_buttons == self.settings.extras.pvp.tweaks.merge_menu_buttons
             && self.pause_rows().eq(old.rows.iter().copied())
     }
     /// The pause menu's widgets for a `ScreenBuild` at `(w, h)`: the buttons
@@ -421,15 +457,23 @@ impl Game<'_> {
     pub(super) fn pause_layout_for(&self, inputs: &PauseInputs, w: f32, h: f32) -> PauseLayout {
         PauseLayout {
             inputs: inputs.clone(),
-            buttons: pause_buttons(
+            buttons: pause_buttons_with_merge(
                 w,
                 h,
                 inputs.remote,
                 inputs.links,
                 inputs.additions,
                 &inputs.rows,
+                inputs.merge_menu_buttons,
             ),
-            icons: pause_icons(w, h, inputs.links, inputs.additions, &inputs.rows),
+            icons: pause_icons(
+                w,
+                h,
+                inputs.links,
+                inputs.additions,
+                &inputs.rows,
+                inputs.merge_menu_buttons,
+            ),
         }
     }
 
@@ -523,6 +567,22 @@ impl Game<'_> {
                 &fallback
             }
         };
+        if let (Some(first), Some(last)) = (layout.buttons.first(), layout.buttons.last()) {
+            let mut ui = horizon_client::ui_theme::Ui::new(atlas, batch, cursor);
+            let top = first.1 - 8.0;
+            let bot = last.1 + 28.0;
+            ui.glass_pill(
+                [first.0 - 8.0, top, 220.0, bot - top],
+                10.0,
+                0xD6_0A_0E_17,
+                0x44_38_BD_F8,
+                horizon_client::ui_theme::Face::Regular,
+                "",
+                0,
+                None,
+            );
+            ui.finish();
+        }
         let mut tooltip = None;
         for &(x, y, bw, key, id, active) in &layout.buttons {
             let key = self.pause_button_key(key);
@@ -533,6 +593,8 @@ impl Game<'_> {
             let hover = active && (ui::hovered(cursor, x, y, bw, 20.0) || is_focused);
             let label = match (id, &additions) {
                 (14, Some((label, _))) => label.clone(),
+                (20, _) => Text::literal("Helium Deck"),
+                (21, _) => Text::literal(format!("Account: {}", self.options.player_name())),
                 _ => Text::translate(key, &[]),
             };
             let agent_id = pause_button_agent_id(key, id);
@@ -542,17 +604,49 @@ impl Game<'_> {
                 2 => Some(horizon_client::widgets::Action::Exit),
                 _ => None,
             };
-            ui::focused_button(
-                batch,
-                atlas,
-                [x, y, bw, 20.0],
-                &label,
-                active,
-                hover,
-                is_focused,
-                action,
-                agent_id,
-            );
+            if id == 20 || id == 21 {
+                let mut ui = horizon_client::ui_theme::Ui::new(atlas, batch, cursor);
+                let (fill_c, border_c, text_c, face, dot) = if id == 20 {
+                    (
+                        if hover { 0xFF_18_39_56 } else { 0xFF_11_27_3D },
+                        if hover { 0xCC_38_BD_F8 } else { 0x77_38_BD_F8 },
+                        0xFF_7D_D3_FC,
+                        horizon_client::ui_theme::Face::SemiBold,
+                        None,
+                    )
+                } else {
+                    (
+                        if hover { 0xFF_1B_27_3F } else { 0xFF_13_1B_2C },
+                        if hover { 0x88_38_BD_F8 } else { 0x33_E2_E8_F0 },
+                        0xFF_E2_E8_F0,
+                        horizon_client::ui_theme::Face::Regular,
+                        Some(0xFF_34_D3_99),
+                    )
+                };
+                ui.glass_pill(
+                    [x, y, bw, 20.0],
+                    6.0,
+                    fill_c,
+                    border_c,
+                    face,
+                    &label.plain(),
+                    text_c,
+                    dot,
+                );
+                ui.finish();
+            } else {
+                ui::focused_button(
+                    batch,
+                    atlas,
+                    [x, y, bw, 20.0],
+                    &label,
+                    active,
+                    hover,
+                    is_focused,
+                    action,
+                    agent_id,
+                );
+            }
             // PauseScreen's customAdditions button: CUSTOM_OPTIONS_TOOLTIP.
             if (id == 11 || id == 14) && hover {
                 tooltip = Some(Text::translate("menu.custom_options.tooltip", &[]));
@@ -615,31 +709,34 @@ impl Game<'_> {
                 });
             }
         }
-        let mods_hover = ui::hovered(cursor, 8.0, batch.height - 26.0, 146.0, 18.0);
-        ui::button(
-            batch,
-            atlas,
-            8.0,
-            batch.height - 26.0,
-            146.0,
-            18.0,
-            &Text::literal("Helium [R-Shift]"),
-            true,
-            mods_hover,
-        );
-        let acct_r = pause_account_rect(batch.width, batch.height);
-        let acct_hover = ui::hovered(cursor, acct_r[0], acct_r[1], acct_r[2], acct_r[3]);
-        ui::button(
-            batch,
-            atlas,
-            acct_r[0],
-            acct_r[1],
-            acct_r[2],
-            acct_r[3],
-            &Text::literal(format!("Account: {}", self.options.player_name())),
-            true,
-            acct_hover,
-        );
+        if !self.settings.extras.pvp.tweaks.merge_menu_buttons {
+            let h_hov = ui::hovered(cursor, 8.0, batch.height - 26.0, 146.0, 18.0);
+            let acct_r = pause_account_rect(batch.width, batch.height);
+            let a_hov = ui::hovered(cursor, acct_r[0], acct_r[1], acct_r[2], acct_r[3]);
+            let acct_text = format!("Account: {}", self.options.player_name());
+            let mut ui = horizon_client::ui_theme::Ui::new(atlas, batch, cursor);
+            ui.glass_pill(
+                [8.0, batch.height - 26.0, 146.0, 18.0],
+                6.0,
+                if h_hov { 0xFF_18_39_56 } else { 0xDD_0F_22_36 },
+                if h_hov { 0xCC_38_BD_F8 } else { 0x66_38_BD_F8 },
+                horizon_client::ui_theme::Face::SemiBold,
+                "Helium [R-Shift]",
+                0xFF_7D_D3_FC,
+                None,
+            );
+            ui.glass_pill(
+                acct_r,
+                6.0,
+                if a_hov { 0xFF_1B_27_3F } else { 0xDD_0A_0E_17 },
+                if a_hov { 0x88_38_BD_F8 } else { 0x33_E2_E8_F0 },
+                horizon_client::ui_theme::Face::Regular,
+                &acct_text,
+                0xFF_E2_E8_F0,
+                Some(0xFF_34_D3_99),
+            );
+            ui.finish();
+        }
         self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Foreground);
         // SpriteIconButton.withTootip: the label as a tooltip.
         if let Some(tip) = tooltip {
@@ -680,6 +777,8 @@ impl Game<'_> {
                 }
             }
             30 => self.open_split_settings(),
+            20 => self.open_helium_mods(),
+            21 => self.open_account_switcher(),
             id @ ADDED_PAGES.. => {
                 let page = usize::from(id - ADDED_PAGES);
                 self.open_options_at(false, horizon_client::options_ui::Page::Added(page));
@@ -754,16 +853,18 @@ impl Game<'_> {
                     .find(|&i| ui::hovered(cursor, icons[i].0, icons[i].1, 20.0, 20.0))
                     .map(|i| ICON_IDS[i])
             });
-        if ui::hovered(cursor, 8.0, h - 26.0, 146.0, 18.0) {
-            self.audio.play_button_click();
-            self.open_helium_mods();
-            return Ok(());
-        }
-        let acct_r = pause_account_rect(w, h);
-        if ui::hovered(cursor, acct_r[0], acct_r[1], acct_r[2], acct_r[3]) {
-            self.audio.play_button_click();
-            self.open_account_switcher();
-            return Ok(());
+        if !self.settings.extras.pvp.tweaks.merge_menu_buttons {
+            if ui::hovered(cursor, 8.0, h - 26.0, 146.0, 18.0) {
+                self.audio.play_button_click();
+                self.open_helium_mods();
+                return Ok(());
+            }
+            let acct_r = pause_account_rect(w, h);
+            if ui::hovered(cursor, acct_r[0], acct_r[1], acct_r[2], acct_r[3]) {
+                self.audio.play_button_click();
+                self.open_account_switcher();
+                return Ok(());
+            }
         }
         if let Some(id) = hit {
             self.pause_focus = Some(id);
@@ -1371,7 +1472,7 @@ mod tests {
         assert_eq!(links.3, "menu.server_links");
         assert!(links.5);
         // The icon row sits above it; Options and Disconnect move down 24.
-        let icons = pause_icons(427.0, 240.0, true, false, &[]);
+        let icons = pause_icons(427.0, 240.0, true, false, &[], false);
         let y0_icons = ((240.0f32 - 190.0) * 0.25).floor() + 98.0;
         assert_eq!(icons[0].1, y0_icons);
         assert!(links.1 > icons[0].1);
@@ -1401,9 +1502,21 @@ mod tests {
             assert_eq!(add.1, link.1);
         }
         assert_eq!(
-            pause_icons(427.0, 240.0, true, true, &[])[0].1,
-            pause_icons(427.0, 240.0, true, false, &[])[0].1
+            pause_icons(427.0, 240.0, true, true, &[], false)[0].1,
+            pause_icons(427.0, 240.0, true, false, &[], false)[0].1
         );
+    }
+
+    #[test]
+    fn merged_pause_buttons_include_helium_and_account_in_grid() {
+        let merged = pause_buttons_with_merge(427.0, 240.0, true, false, false, &[], true);
+        let helium = merged.iter().find(|b| b.4 == 20).unwrap();
+        let account = merged.iter().find(|b| b.4 == 21).unwrap();
+        let options = merged.iter().find(|b| b.4 == 1).unwrap();
+        let disconnect = merged.iter().find(|b| b.4 == 2).unwrap();
+        assert_eq!(helium.1, options.1 + 24.0);
+        assert_eq!(account.1, options.1 + 24.0);
+        assert_eq!(disconnect.1, options.1 + 48.0);
     }
     #[test]
     fn registered_pages_stack_above_options_in_the_pause_menu() {

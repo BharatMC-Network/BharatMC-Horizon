@@ -788,6 +788,8 @@ pub struct Tweaks {
     pub nick_hider: bool,
     /// Uses Helium's left-dock Orbital Home Screen instead of centered vanilla layout.
     pub orbital_home: bool,
+    /// Merges Account & Helium quick buttons inside the Main & Pause menus instead of floating bottom-left.
+    pub merge_menu_buttons: bool,
 }
 impl Default for Tweaks {
     fn default() -> Self {
@@ -813,6 +815,7 @@ impl Default for Tweaks {
             item_despawn: false,
             nick_hider: false,
             orbital_home: true,
+            merge_menu_buttons: true,
         }
     }
 }
@@ -1066,6 +1069,7 @@ impl Pvp {
             "itemDespawn" => t.item_despawn = flag(value, t.item_despawn),
             "nickHider" => t.nick_hider = flag(value, t.nick_hider),
             "orbitalHome" => t.orbital_home = flag(value, t.orbital_home),
+            "mergeMenuButtons" => t.merge_menu_buttons = flag(value, t.merge_menu_buttons),
             "freelook" => self.freelook = flag(value, self.freelook),
             "freelookKey" if value.starts_with("key.") => self.freelook_key = value.to_owned(),
             "freelookToggle" => self.freelook_toggle = flag(value, self.freelook_toggle),
@@ -1224,7 +1228,7 @@ impl Pvp {
         );
         let _ = write!(
             out,
-            "hurtCamShake:{}\nattackIndicatorBar:{}\nhealthIndicator:{}\ndamageIndicator:{}\nstaticFov:{}\ndropPrevention:{}\ntntTimer:{}\nitemDespawn:{}\nnickHider:{}\norbitalHome:{}\nfreelook:{}\nfreelookKey:{}\nfreelookToggle:{}\nsnaplookKey:{}\nzoomKey:{}\nzoomResetOnRelease:{}\nactiveProfile:{}\nheliumPinned:{}\n",
+            "hurtCamShake:{}\nattackIndicatorBar:{}\nhealthIndicator:{}\ndamageIndicator:{}\nstaticFov:{}\ndropPrevention:{}\ntntTimer:{}\nitemDespawn:{}\nnickHider:{}\norbitalHome:{}\nmergeMenuButtons:{}\nfreelook:{}\nfreelookKey:{}\nfreelookToggle:{}\nsnaplookKey:{}\nzoomKey:{}\nzoomResetOnRelease:{}\nactiveProfile:{}\nheliumPinned:{}\n",
             t.hurt_cam_shake,
             t.attack_indicator_bar,
             t.health_indicator,
@@ -1235,6 +1239,7 @@ impl Pvp {
             t.item_despawn,
             t.nick_hider,
             t.orbital_home,
+            t.merge_menu_buttons,
             self.freelook,
             self.freelook_key,
             self.freelook_toggle,

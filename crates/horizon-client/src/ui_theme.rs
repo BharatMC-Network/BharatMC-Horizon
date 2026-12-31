@@ -735,6 +735,44 @@ impl<'a> Ui<'a> {
         self.text(face, size, cx - w / 2.0, y, color, text);
     }
 
+    /// Rounded Obsidian Glass pill in GUI-pixel coordinates, with optional status dot.
+    #[allow(clippy::too_many_arguments)]
+    pub fn glass_pill(
+        &mut self,
+        rect_gui: [f32; 4],
+        radius: f32,
+        fill: u32,
+        border: u32,
+        face: Face,
+        label: &str,
+        text_color: u32,
+        dot: Option<u32>,
+    ) {
+        let k = self.scale / self.density;
+        let (x, y, w, h) = (
+            rect_gui[0] * k,
+            rect_gui[1] * k,
+            rect_gui[2] * k,
+            rect_gui[3] * k,
+        );
+        self.rounded(x, y, w, h, radius, fill);
+        self.border(x, y, w, h, radius, border);
+        if label.is_empty() {
+            return;
+        }
+        let font = (9.5 * k).max(8.5);
+        if let Some(dot_col) = dot {
+            let ds = 5.0 * k;
+            self.rounded(x + 8.0 * k, y + (h - ds) * 0.5, ds, ds, 2.5, dot_col);
+            let fit = self.fit(face, font, label, (w - 24.0 * k).max(16.0));
+            self.text_line(face, fit, h, x + 17.0 * k, y, text_color, label);
+        } else {
+            let fit = self.fit(face, font, label, (w - 12.0 * k).max(16.0));
+            let tw = self.measure(face, fit, label);
+            self.text_line(face, fit, h, x + (w - tw) * 0.5, y, text_color, label);
+        }
+    }
+
     // ---- the launcher's components ----
 }
 

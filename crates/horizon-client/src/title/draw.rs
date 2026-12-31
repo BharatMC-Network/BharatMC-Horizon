@@ -413,57 +413,119 @@ impl Title {
             Mode::Main => {
                 phases(crate::screen_draw::RenderPhase::Background, batch);
                 let orbital = self.orbital_home.get() && w >= 480.0;
+                let merged = self.merge_menu_buttons.get();
+                let shown_name = if self.nick_hider.get() {
+                    "HeliumPlayer"
+                } else {
+                    &self.active_player
+                };
+                let acct_label = format!("Account: {shown_name}");
+                let hlabel = "Helium Studio";
                 if orbital {
                     self.pause_edition_timer();
-                    let dock_top = ((h - 168.0) * 0.5).max(52.0).floor() - 38.0;
-                    batch.fill(atlas, 16.0, dock_top, 208.0, 174.0, rgba(10, 14, 23, 218));
-                    batch.fill(atlas, 16.0, dock_top, 208.0, 2.0, rgba(56, 189, 248, 220));
-                    batch.fill(
-                        atlas,
-                        26.0,
-                        dock_top + 10.0,
-                        20.0,
-                        20.0,
-                        rgba(56, 189, 248, 255),
-                    );
-                    batch.text(
-                        atlas,
+                    let extra = self.added_buttons().len() as f32;
+                    let merged_h = if merged { 54.0 } else { 0.0 };
+                    let body_h = 116.0 + extra * 24.0 + merged_h;
+                    let top = (((h - (body_h + 44.0)) * 0.5).max(18.0) + 40.0).floor();
+                    let dock_x = 16.0;
+                    let dock_y = top - 44.0;
+                    let dock_w = 216.0;
+                    let dock_h = body_h + 54.0;
+                    let studio_y = top + 116.0 + extra * 24.0 + 6.0;
+                    let hrect = [28.0, studio_y, 192.0, 20.0];
+                    let arect = [28.0, studio_y + 24.0, 192.0, 20.0];
+
+                    let hint_text = "FreeLook: Z  ·  Zoom: C+Wheel  ·  Helium: Right-Shift";
+                    let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
+                    let k = ui.scale / ui.density;
+                    let font = (9.8 * k).max(9.0);
+                    let small = (8.6 * k).max(8.0);
+                    let dr = (dock_x * k, dock_y * k, dock_w * k, dock_h * k);
+                    ui.rounded(dr.0, dr.1, dr.2, dr.3, 10.0, 0xE6_0A_0E_17);
+                    ui.border(dr.0, dr.1, dr.2, dr.3, 10.0, 0x55_38_BD_F8);
+                    let badge = ((dock_x + 12.0) * k, (dock_y + 11.0) * k, 22.0 * k);
+                    ui.rounded(badge.0, badge.1, badge.2, badge.2, 6.0, 0xFF_38_BD_F8);
+                    ui.text_centered(
+                        crate::ui_theme::Face::SemiBold,
+                        small,
+                        (dock_x + 23.0) * k,
+                        (dock_y + 15.5) * k,
+                        0xFF_05_13_20,
                         "He",
-                        30.0,
-                        dock_top + 16.0,
-                        rgba(5, 19, 32, 255),
-                        false,
                     );
-                    batch.text(
-                        atlas,
+                    ui.text(
+                        crate::ui_theme::Face::SemiBold,
+                        font,
+                        (dock_x + 41.0) * k,
+                        (dock_y + 11.0) * k,
+                        0xFF_F1_F5_F9,
                         "HELIUM",
-                        52.0,
-                        dock_top + 16.0,
-                        rgba(241, 245, 249, 255),
-                        true,
                     );
-                    let card_w = 192.0;
-                    let card_h = 34.0;
-                    let cx = w - card_w - 14.0;
-                    let cy = h - card_h - 32.0;
-                    batch.fill(atlas, cx, cy, card_w, card_h, rgba(10, 14, 23, 205));
-                    batch.fill(atlas, cx, cy, 2.0, card_h, rgba(56, 189, 248, 210));
-                    batch.text(
-                        atlas,
-                        "FreeLook: Z  |  Zoom: C+Wheel",
-                        cx + 8.0,
-                        cy + 7.0,
-                        rgba(241, 245, 249, 255),
-                        true,
+                    let ver_sub = format!(
+                        "{}  ·  Rust Edition",
+                        horizon_core::VANILLA_VERSION
                     );
-                    batch.text(
-                        atlas,
-                        "Control Deck: Right-Shift",
-                        cx + 8.0,
-                        cy + 20.0,
-                        rgba(148, 163, 184, 255),
-                        false,
+                    ui.text(
+                        crate::ui_theme::Face::Regular,
+                        (7.6 * k).max(7.5),
+                        (dock_x + 41.0) * k,
+                        (dock_y + 23.5) * k,
+                        0xFF_94_A3_B8,
+                        &ver_sub,
                     );
+                    if merged {
+                        ui.rounded(
+                            28.0 * k,
+                            (studio_y - 4.0) * k,
+                            192.0 * k,
+                            1.0,
+                            0.5,
+                            0x26_E2_E8_F0,
+                        );
+                        self.helium_button.set(hrect);
+                        self.account_button.set(arect);
+                        let h_hov =
+                            crate::ui::hovered(cursor, hrect[0], hrect[1], hrect[2], hrect[3]);
+                        let a_hov =
+                            crate::ui::hovered(cursor, arect[0], arect[1], arect[2], arect[3]);
+                        ui.glass_pill(
+                            hrect,
+                            6.0,
+                            if h_hov { 0xFF_18_39_56 } else { 0xFF_11_27_3D },
+                            if h_hov { 0xCC_38_BD_F8 } else { 0x77_38_BD_F8 },
+                            crate::ui_theme::Face::SemiBold,
+                            hlabel,
+                            0xFF_7D_D3_FC,
+                            None,
+                        );
+                        ui.glass_pill(
+                            arect,
+                            6.0,
+                            if a_hov { 0xFF_1B_27_3F } else { 0xFF_13_1B_2C },
+                            if a_hov { 0x88_38_BD_F8 } else { 0x2E_E2_E8_F0 },
+                            crate::ui_theme::Face::Regular,
+                            &acct_label,
+                            0xFF_E2_E8_F0,
+                            Some(0xFF_34_D3_99),
+                        );
+                    }
+                    let hw = ui.measure(crate::ui_theme::Face::Regular, small, hint_text)
+                        + 18.0;
+                    let hh = 20.0 * k;
+                    let hx = (w - 12.0) * k - hw;
+                    let hy = (h - 14.0) * k - hh;
+                    ui.rounded(hx, hy, hw, hh, 6.0, 0xCC_0A_0E_17);
+                    ui.border(hx, hy, hw, hh, 6.0, 0x44_38_BD_F8);
+                    ui.text_line(
+                        crate::ui_theme::Face::Regular,
+                        small,
+                        hh,
+                        hx + 9.0,
+                        hy,
+                        0xFF_CB_D5_E1,
+                        hint_text,
+                    );
+                    ui.finish();
                 } else if self.title_banner_mode.get().active()
                     && crate::options_ui::HORIZON_EXTRAS.load(std::sync::atomic::Ordering::Relaxed)
                 {
@@ -500,44 +562,43 @@ impl Title {
                     }
                 }
                 let version = format!("Helium {} (Rust)", horizon_core::VANILLA_VERSION);
-                batch.text(atlas, &version, 2.0, h - 10.0, u32::MAX, true);
-                let shown_name = if self.nick_hider.get() {
-                    "HeliumPlayer"
-                } else {
-                    &self.active_player
-                };
-                let acct_label = format!("Account: {shown_name}");
-                let aw = (HudBatch::text_width(atlas, &acct_label) + 14.0).clamp(112.0, 180.0);
-                let arect = [2.0, h - 30.0, aw, 18.0];
-                self.account_button.set(arect);
-                let a_hov = crate::ui::hovered(cursor, arect[0], arect[1], arect[2], arect[3]);
-                crate::ui::button(
-                    batch,
-                    atlas,
-                    arect[0],
-                    arect[1],
-                    arect[2],
-                    arect[3],
-                    &Text::literal(acct_label),
-                    true,
-                    a_hov,
-                );
-                let hlabel = "Helium Studio";
-                let hw = (HudBatch::text_width(atlas, hlabel) + 16.0).clamp(96.0, 140.0);
-                let hrect = [arect[0] + aw + 6.0, arect[1], hw, 18.0];
-                self.helium_button.set(hrect);
-                let h_hov = crate::ui::hovered(cursor, hrect[0], hrect[1], hrect[2], hrect[3]);
-                crate::ui::button(
-                    batch,
-                    atlas,
-                    hrect[0],
-                    hrect[1],
-                    hrect[2],
-                    hrect[3],
-                    &Text::literal(hlabel),
-                    true,
-                    h_hov,
-                );
+                batch.text(atlas, &version, 4.0, h - 10.0, u32::MAX, true);
+                if !(orbital && merged) {
+                    let aw = (HudBatch::text_width(atlas, &acct_label) + 18.0)
+                        .clamp(112.0, 180.0);
+                    let arect = [4.0, h - 32.0, aw, 18.0];
+                    self.account_button.set(arect);
+                    let a_hov =
+                        crate::ui::hovered(cursor, arect[0], arect[1], arect[2], arect[3]);
+                    let hw =
+                        (HudBatch::text_width(atlas, hlabel) + 18.0).clamp(96.0, 140.0);
+                    let hrect = [arect[0] + aw + 6.0, arect[1], hw, 18.0];
+                    self.helium_button.set(hrect);
+                    let h_hov =
+                        crate::ui::hovered(cursor, hrect[0], hrect[1], hrect[2], hrect[3]);
+                    let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
+                    ui.glass_pill(
+                        arect,
+                        6.0,
+                        if a_hov { 0xFF_1B_27_3F } else { 0xDD_0A_0E_17 },
+                        if a_hov { 0x88_38_BD_F8 } else { 0x33_E2_E8_F0 },
+                        crate::ui_theme::Face::Regular,
+                        &acct_label,
+                        0xFF_E2_E8_F0,
+                        Some(0xFF_34_D3_99),
+                    );
+                    ui.glass_pill(
+                        hrect,
+                        6.0,
+                        if h_hov { 0xFF_18_39_56 } else { 0xDD_0F_22_36 },
+                        if h_hov { 0xCC_38_BD_F8 } else { 0x66_38_BD_F8 },
+                        crate::ui_theme::Face::SemiBold,
+                        hlabel,
+                        0xFF_7D_D3_FC,
+                        None,
+                    );
+                    ui.finish();
+                }
                 // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
                 // scale, so screenshots and reports say which build they come from.
                 if let Some(nightly) = horizon_core::release::nightly_label() {
@@ -1126,6 +1187,8 @@ impl Title {
             ),
         }
         // The hovered button's `Tooltip`, drawn once the widgets are.
+        let orbital_glass =
+            matches!(self.mode, Mode::Main) && self.orbital_home.get() && w >= 480.0;
         let mut button_tooltip = None;
         for b in self.buttons(w, h) {
             crate::widgets::record_with_id(
@@ -1151,6 +1214,55 @@ impl Title {
             }
             let is_focused = self.focused_button == Some(b.id);
             let hover = b.enabled && (inside || is_focused);
+            if orbital_glass {
+                let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
+                let k = ui.scale / ui.density;
+                let (bx, by, bw, bh) = (b.x * k, b.y * k, b.w * k, 20.0 * k);
+                let (fill_col, border_col, text_col) = if !b.enabled {
+                    (0xB8_0D_13_1F, 0x1A_E2_E8_F0, 0xFF_64_74_8B)
+                } else if b.id == 1 {
+                    (
+                        if hover { 0xFF_1D_4E_75 } else { 0xFF_13_36_52 },
+                        if hover { 0xEE_38_BD_F8 } else { 0x99_38_BD_F8 },
+                        0xFF_F8_FA_FC,
+                    )
+                } else if b.id == 2 && hover {
+                    (0xFF_42_18_24, 0xCC_F8_71_71, 0xFF_FE_E2_E2)
+                } else {
+                    (
+                        if hover { 0xFF_1C_28_40 } else { 0xFF_13_1B_2C },
+                        if hover { 0x99_38_BD_F8 } else { 0x2E_E2_E8_F0 },
+                        0xFF_E2_E8_F0,
+                    )
+                };
+                ui.rounded(bx, by, bw, bh, 6.0, fill_col);
+                ui.border(bx, by, bw, bh, 6.0, border_col);
+                if b.icon.is_none() {
+                    let font = (9.8 * k).max(9.0);
+                    let face = if b.id == 1 {
+                        crate::ui_theme::Face::SemiBold
+                    } else {
+                        crate::ui_theme::Face::Regular
+                    };
+                    let room = (bw - 12.0).max(20.0);
+                    let fit = ui.fit(face, font, &b.label, room);
+                    let tw = ui.measure(face, fit, &b.label);
+                    ui.text_line(face, fit, bh, bx + (bw - tw) * 0.5, by, text_col, &b.label);
+                }
+                ui.finish();
+                if let Some((icon, size)) = b.icon {
+                    batch.sprite_scaled(
+                        atlas,
+                        &format!("gui/sprites/{icon}"),
+                        b.x + (b.w / 2.0).floor() - (size / 2.0).floor(),
+                        b.y + 10.0 - (size / 2.0).floor(),
+                        size,
+                        size,
+                        if b.enabled { u32::MAX } else { rgba(140, 150, 165, 255) },
+                    );
+                }
+                continue;
+            }
             let sprite = if !b.enabled {
                 "gui/sprites/widget/button_disabled"
             } else if hover {
