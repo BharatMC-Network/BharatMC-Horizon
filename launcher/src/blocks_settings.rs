@@ -151,6 +151,13 @@ impl Launcher {
                         .into_any_element(),
                 )
             }
+            SelfUpdate::Failed(_) => Some(
+                button("retry-launcher-update", "Retry", Kind::Secondary, &t)
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.retry_launcher_update(cx);
+                    }))
+                    .into_any_element(),
+            ),
             SelfUpdate::Downloading(..) | SelfUpdate::Stuck(_) => None,
             // A newer launcher is known: the button gets it, rather than checking again.
             SelfUpdate::Idle if self.updates.launcher.is_some() => {

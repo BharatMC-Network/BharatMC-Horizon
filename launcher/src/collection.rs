@@ -485,7 +485,7 @@ impl Launcher {
                     .max_w(px(600.))
                     .text_color(t.muted)
                     .child(trf(
-                        "{opening} What each one sends is below it; the privacy page on bharatmc.net says how long it is kept.",
+                        "{opening} What each one sends is below it; the repository README on GitHub says how long it is kept.",
                         &[("opening", tr(telemetry::OPENING))],
                     )),
             )

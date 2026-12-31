@@ -232,10 +232,10 @@ fn shown(home: &Path) -> Vec<(String, String)> {
 
 #[test]
 fn the_official_server_is_put_on_top_once() {
-    let (name, address) = (OFFICIAL_NAME, OFFICIAL_ADDRESS);
+    let (name, address) = (OFFICIAL_NAME, "smp.example.net");
     // A fresh list: just the official server.
     let home = scratch("official-fresh");
-    add_official_default(&home).unwrap();
+    add_official(&home, address, &[]).unwrap();
     assert_eq!(shown(&home), [(name.into(), address.into())]);
     assert_eq!(
         fs::read_to_string(home.join(OFFICIAL_MARKER)).unwrap(),
@@ -244,7 +244,7 @@ fn the_official_server_is_put_on_top_once() {
     // An existing list: on top of the shown ones, every entry and field kept.
     let home = scratch("official-existing");
     let before = entries_of(&vanilla_file(&home));
-    add_official_default(&home).unwrap();
+    add_official(&home, address, &[]).unwrap();
     assert_eq!(ips(&home), [address, "friends.example:25570"]);
     assert_eq!(
         entries(&home)[1..],
@@ -252,30 +252,30 @@ fn the_official_server_is_put_on_top_once() {
         "the player's entries stay as they were"
     );
     // Once only.
-    add_official_default(&home).unwrap();
+    add_official(&home, address, &[]).unwrap();
     assert_eq!(ips(&home), [address, "friends.example:25570"]);
     // Removed by the player: never back.
     let mut list = List::load(&home);
     list.remove(0).unwrap();
     list.save(&home).unwrap();
-    add_official_default(&home).unwrap();
+    add_official(&home, address, &[]).unwrap();
     assert_eq!(ips(&home), ["friends.example:25570"]);
     // Already there under the player's own name and spelling: not duplicated.
     let home = scratch("official-present");
     let mut list = List::load(&home);
-    list.add("SMP", "Play.BharatMC.net:25565").unwrap();
+    list.add("SMP", "Smp.Example.Net:25565").unwrap();
     list.save(&home).unwrap();
-    add_official_default(&home).unwrap();
-    assert_eq!(ips(&home), ["Play.BharatMC.net:25565"]);
+    add_official(&home, address, &[]).unwrap();
+    assert_eq!(ips(&home), ["Smp.Example.Net:25565"]);
     // A list that can't be read is left alone, and offered again once it can be.
     let home = scratch("official-broken");
     fs::write(home.join(FILE), b"not nbt").unwrap();
-    assert!(add_official_default(&home).is_err());
+    assert!(add_official(&home, address, &[]).is_err());
     assert_eq!(fs::read(home.join(FILE)).unwrap(), b"not nbt");
     assert!(!home.join(OFFICIAL_MARKER).exists());
-    // No official server in links.json: nothing offered, nothing written.
+    // Default empty official server: nothing offered, nothing written.
     let home = scratch("official-none");
-    add_official(&home, " ", &["horizon.bunchy7s.dev".into()]).unwrap();
+    add_official_default(&home).unwrap();
     assert!(!home.join(FILE).exists());
     assert!(!home.join(OFFICIAL_MARKER).exists());
 }
@@ -293,7 +293,8 @@ fn offered_at(home: &Path, servers: &[(&str, &str)], marker: &str) {
 
 #[test]
 fn a_moved_official_server_moves_the_players_entry_once() {
-    let new = OFFICIAL_ADDRESS;
+    let new = "smp.example.net";
+    let prev = ["horizon.bunchy7s.dev".to_string()];
     // Under the player's own name, in any spelling of the old address: the address moves, the
     // name, the picture and the place stay.
     let home = scratch("moved");
@@ -308,7 +309,7 @@ fn a_moved_official_server_moves_the_players_entry_once() {
     let mut list = List::load(&home);
     list.entries[1].insert(key("icon"), s("AAAA"));
     list.save(&home).unwrap();
-    add_official_default(&home).unwrap();
+    add_official(&home, new, &prev).unwrap();
     assert_eq!(
         shown(&home),
         [
@@ -323,26 +324,23 @@ fn a_moved_official_server_moves_the_players_entry_once() {
     );
     // Once: nothing changes on the next look, not even the file.
     let file = fs::read(home.join(FILE)).unwrap();
-    add_official_default(&home).unwrap();
+    add_official(&home, new, &prev).unwrap();
     assert_eq!(fs::read(home.join(FILE)).unwrap(), file);
     // An old address the player adds back after the move is theirs.
     let mut list = List::load(&home);
     list.add("Old", "horizon.bunchy7s.dev").unwrap();
     list.save(&home).unwrap();
-    add_official_default(&home).unwrap();
+    add_official(&home, new, &prev).unwrap();
     assert_eq!(ips(&home)[2], "horizon.bunchy7s.dev");
 
     // The new address already in the list: the old entry goes instead of making a second one.
     let home = scratch("moved-present");
     offered_at(
         &home,
-        &[
-            ("Old", "horizon.bunchy7s.dev"),
-            ("New", "play.bharatmc.net"),
-        ],
+        &[("Old", "horizon.bunchy7s.dev"), ("New", new)],
         "horizon.bunchy7s.dev",
     );
-    add_official_default(&home).unwrap();
+    add_official(&home, new, &prev).unwrap();
     assert_eq!(shown(&home), [("New".into(), new.into())]);
     // Two entries for the old address: one is kept, moved.
     let home = scratch("moved-twice");
@@ -354,7 +352,7 @@ fn a_moved_official_server_moves_the_players_entry_once() {
         ],
         "horizon.bunchy7s.dev",
     );
-    add_official_default(&home).unwrap();
+    add_official(&home, new, &prev).unwrap();
     assert_eq!(shown(&home), [("A".into(), new.into())]);
 
     // Removed by the player before the move: not offered again.
@@ -364,7 +362,7 @@ fn a_moved_official_server_moves_the_players_entry_once() {
         &[("Friends", "friends.example")],
         "horizon.bunchy7s.dev",
     );
-    add_official_default(&home).unwrap();
+    add_official(&home, new, &prev).unwrap();
     assert_eq!(ips(&home), ["friends.example"]);
     // Another port is another server: left alone.
     let home = scratch("moved-port");
@@ -373,44 +371,47 @@ fn a_moved_official_server_moves_the_players_entry_once() {
         &[("Test", "horizon.bunchy7s.dev:25570")],
         "horizon.bunchy7s.dev",
     );
-    add_official_default(&home).unwrap();
+    add_official(&home, new, &prev).unwrap();
     assert_eq!(ips(&home), ["horizon.bunchy7s.dev:25570"]);
     // A list that was never offered it but has the old address: moved, nothing added.
     let home = scratch("moved-unoffered");
     let mut list = List::load(&home);
     list.add("SMP", "horizon.bunchy7s.dev").unwrap();
     list.save(&home).unwrap();
-    add_official_default(&home).unwrap();
+    add_official(&home, new, &prev).unwrap();
     assert_eq!(shown(&home), [("SMP".into(), new.into())]);
 }
 
 #[test]
 fn the_official_address_comes_from_links_json() {
-    // The defaults: the new host, and the old one to move from.
+    // The defaults: no default official server, and the previous ones to migrate from.
     let defaults = Links::default();
-    assert_eq!(defaults.official_server, "play.bharatmc.net");
-    assert_eq!(defaults.official_server_previous, ["horizon.bunchy7s.dev"]);
+    assert_eq!(defaults.official_server, "");
+    assert_eq!(
+        defaults.official_server_previous,
+        ["play.bharatmc.net", "horizon.bunchy7s.dev"]
+    );
     // The file on main says the same.
     let file = Links::parse(include_str!("../../links.json"));
     assert_eq!(file, defaults);
     // A later move is a links.json edit: the list follows it, from either earlier address.
     let links = Links::parse(
         r#"{"official_server": " next.example ",
-            "official_server_previous": ["play.bharatmc.net", "horizon.bunchy7s.dev", ""]}"#,
+            "official_server_previous": ["smp.example.net", "horizon.bunchy7s.dev", ""]}"#,
     );
     assert_eq!(links.official_server, "next.example");
     assert_eq!(
         links.official_server_previous,
-        ["play.bharatmc.net", "horizon.bunchy7s.dev"]
+        ["smp.example.net", "horizon.bunchy7s.dev"]
     );
     let home = scratch("links-move");
     offered_at(
         &home,
         &[
-            ("SMP", "play.bharatmc.net"),
+            ("SMP", "smp.example.net"),
             ("Old", "horizon.bunchy7s.dev"),
         ],
-        "play.bharatmc.net",
+        "smp.example.net",
     );
     add_official(
         &home,

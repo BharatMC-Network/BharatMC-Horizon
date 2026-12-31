@@ -716,6 +716,8 @@ impl Launcher {
         let website_url = self.links.website.clone();
         let wiki_url = self.links.docs.clone();
         let store_url = self.links.sponsor.clone();
+        let github_url = horizon_addresses::GITHUB_PROFILE;
+        let instagram_url = horizon_addresses::INSTAGRAM;
         let about = section(9)
             .child(self.version_row(&t))
             .child(index_row(
@@ -771,6 +773,14 @@ impl Launcher {
                                     .on_click(move |_, _, cx| cx.open_url(&store_url)),
                             )
                         })
+                        .child(
+                            button("about-github", "GitHub", Kind::Secondary, &t)
+                                .on_click(move |_, _, cx| cx.open_url(github_url)),
+                        )
+                        .child(
+                            button("about-instagram", "Instagram", Kind::Secondary, &t)
+                                .on_click(move |_, _, cx| cx.open_url(instagram_url)),
+                        )
                         .into_any_element(),
                 ),
                 &t,

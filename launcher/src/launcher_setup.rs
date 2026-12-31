@@ -761,6 +761,7 @@ impl Launcher {
             self.self_update = SelfUpdate::Stuck(None);
             return;
         }
+        self.self_update_hidden = false;
         let version = backend::launcher_version(&release.tag)
             .unwrap_or_default()
             .to_string();
@@ -774,6 +775,18 @@ impl Launcher {
                 &release, progress,
             )));
         });
+    }
+
+    pub(crate) fn retry_launcher_update(&mut self, cx: &mut Context<Self>) {
+        self.self_update_hidden = false;
+        if let Some(release) = self.updates.launcher.clone() {
+            self.self_update = SelfUpdate::Idle;
+            self.update_launcher(release);
+        } else {
+            self.self_update = SelfUpdate::Idle;
+            self.check_updates(ReleaseCheck::Refresh);
+        }
+        cx.notify();
     }
 
     /// Update: the window closes, the installer puts the new launcher in place and starts it.

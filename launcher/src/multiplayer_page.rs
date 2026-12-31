@@ -216,7 +216,7 @@ impl Launcher {
                     .px(px(14.))
                     .py(px(10.))
                     .child(self.field(Field::ServerName, tr("Minecraft Server"), 220., cx))
-                    .child(self.field(Field::ServerAddress, "play.bharatmc.net", 300., cx))
+                    .child(self.field(Field::ServerAddress, "play.example.net", 300., cx))
                     .child(button("server-save", "Add", Kind::Secondary, &t).on_click(
                         cx.listener(|this, _: &ClickEvent, _, cx| {
                             this.add_server();
@@ -228,7 +228,7 @@ impl Launcher {
         let list = self.multiplayer.list.clone();
         if list.is_empty() && !self.multiplayer.adding {
             section = section.child(text(theme::CAPTION).text_color(t.muted).child(tr(
-                "No servers yet: connect to play.bharatmc.net or add one here.",
+                "No servers yet: add one here or in the game's Multiplayer screen.",
             )));
         }
         for (i, (server, icon)) in list.into_iter().enumerate() {

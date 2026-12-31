@@ -5,31 +5,47 @@
 //! This is a Horizon-layer crate: the engine and the platform never depend on it. Platform code
 //! that talks to a service gets the address passed in from a Horizon crate.
 
-/// Horizon's official survival server (SMP), offered once at the top of the server list by the
-/// game and the launcher (`launcher/links.json` may name another). Its SRV record leads to the
-/// port.
-pub const OFFICIAL_SERVER: &str = "play.bharatmc.net";
+/// Official SMP server address (empty unless configured via `launcher/links.json`).
+pub const OFFICIAL_SERVER: &str = "";
 
 /// The official server's earlier addresses: the game and the launcher move a server list's
 /// entries for them to [`OFFICIAL_SERVER`], once. A move appends the old address here (and to
 /// `official_server_previous` in `launcher/links.json`).
-pub const OFFICIAL_SERVER_PREVIOUS: &[&str] = &["horizon.bunchy7s.dev"];
+pub const OFFICIAL_SERVER_PREVIOUS: &[&str] = &["play.bharatmc.net", "horizon.bunchy7s.dev"];
 
 /// Afri-Network, a partner server the game added once below the official server (#9299) until
 /// the partnership ended: kept so the game can take back out the entry it added.
 pub const WITHDRAWN_PARTNER_SERVER: &str = "afri-network.co.za";
 
-/// [`OFFICIAL_SERVER`] with the port its SRV record gives, for askers that don't look SRV up
-/// (the telemetry server's status checks).
-pub const OFFICIAL_SERVER_STATUS: &str = "play.bharatmc.net:24454";
+/// [`OFFICIAL_SERVER`] with its port, for askers that don't look SRV up (empty when none).
+pub const OFFICIAL_SERVER_STATUS: &str = "";
 
 /// Helium's home page, where the launcher is downloaded: the game started without its prepared
 /// files sends the player there.
 pub const WEBSITE: &str = "https://github.com/brdshado/Helium-Launcher";
 
+/// Maintainer's GitHub profile.
+pub const GITHUB_PROFILE: &str = "https://github.com/brdshado";
+
+/// Maintainer's Instagram profile.
+pub const INSTAGRAM: &str = "https://instagram.com/brdshado";
+
 /// The launcher's download page, named when the game refuses a folder the launcher never
 /// registered (a launcher too old to register it).
 pub const LAUNCHER_DOWNLOAD: &str = "https://github.com/brdshado/Helium-Launcher/releases/latest";
+
+/// Rate-limit-free Atom feed of repository releases, used as a fallback if api.github.com fails.
+pub const GITHUB_RELEASES_ATOM: &str = "https://github.com/brdshado/Helium-Launcher/releases.atom";
+
+/// Helium Launcher shop/checkout fallback page.
+pub const SHOP_PAY: &str = "https://github.com/brdshado/Helium-Launcher";
+
+/// Helium mods catalog URL prefix.
+pub const HELIUM_MODS_SITE: &str = "https://github.com/brdshado/Helium-Launcher/wiki/mods";
+pub const HELIUM_MODS_POLICY: &str = "https://github.com/brdshado/Helium-Launcher#readme";
+pub const HELIUM_MODS_RATINGS: &str =
+    "https://github.com/brdshado/Helium-Launcher/wiki/mods/ratings";
+pub const HELIUM_MODS_RATE: &str = "https://github.com/brdshado/Helium-Launcher/wiki/mods/";
 
 /// The CurseForge website, where the launcher opens a project's listing.
 pub const CURSEFORGE: &str = "https://www.curseforge.com";
@@ -107,7 +123,7 @@ pub const STUN_SERVERS: &[&str] = &["stun.cloudflare.com:3478", "stun.l.google.c
 pub const FRIENDS_HELP: &str = "https://github.com/brdshado/Helium-Launcher/blob/main/docs/play-with-friends.md#troubleshooting";
 
 /// Community Discord invite used by launcher defaults.
-pub const COMMUNITY_DISCORD: &str = "https://discord.gg/bharatmc";
+pub const COMMUNITY_DISCORD: &str = "https://discord.gg/XPvfYMz8p3";
 
 /// Removed third-party hosting referral URL.
 pub const HOSTING_PARTNER: &str = "";
@@ -124,7 +140,8 @@ pub const CARGO_CRATES_IO_SOURCE: &str = "registry+https://github.com/rust-lang/
 /// Where Horizon's signed lists and the files they pin are fetched from, tried in order: URL
 /// templates with `{tag}` and `{file}` (`horizon_release_sign::dist::fill`). The lists name their
 /// own bases; these are where a client finds the lists.
-pub const DIST_BASES: &[&str] = &["https://dl.playhorizon.dev/{tag}/{file}"];
+pub const DIST_BASES: &[&str] =
+    &["https://github.com/brdshado/Helium-Launcher/releases/download/{tag}/{file}"];
 
 /// The pinned horizon-mixins archive the launcher downloads for `[[native.mixin]]` builds.
 pub const HORIZON_MIXINS_SOURCE: &str =

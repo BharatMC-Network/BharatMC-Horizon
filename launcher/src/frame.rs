@@ -685,7 +685,7 @@ impl Launcher {
         // The launcher's own update: the card while open; a dot on Settings while narrow.
         let updating = match self.self_update {
             SelfUpdate::Downloading(..) | SelfUpdate::Ready(_) => true,
-            SelfUpdate::Stuck(_) => !self.self_update_hidden,
+            SelfUpdate::Stuck(_) | SelfUpdate::Failed(_) => !self.self_update_hidden,
             _ => false,
         };
         if open {
@@ -922,6 +922,61 @@ impl Launcher {
                                 .flex_col()
                                 .gap(px(6.))
                                 .mt(px(10.))
+                                .when(self.launcher_download_available(), |actions| {
+                                    actions.child(
+                                        ui::solid(
+                                            "download-launcher",
+                                            tr("Download again"),
+                                            32.,
+                                            13.,
+                                            &t,
+                                        )
+                                        .w_full()
+                                        .on_click(move |_, _, cx| cx.open_url(&url)),
+                                    )
+                                })
+                                .child(
+                                    ui::solid(
+                                        "dismiss-launcher-update",
+                                        tr("Dismiss"),
+                                        32.,
+                                        13.,
+                                        &t,
+                                    )
+                                    .w_full()
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, _, cx| {
+                                            this.self_update_hidden = true;
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
+                        ),
+                )
+            }
+            SelfUpdate::Failed(error) if !self.self_update_hidden => {
+                let why = self.launcher_update_help(Some(error));
+                let url = backend::download_page(&self.links.website);
+                Some(
+                    card(tr("A new version is available").to_string(), None)
+                        .child(
+                            ui::text(12.5, FontWeight::NORMAL, ink::NOTE)
+                                .mt(px(6.))
+                                .child(why),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(6.))
+                                .mt(px(10.))
+                                .child(
+                                    ui::solid("retry-launcher-update", tr("Retry"), 32., 13., &t)
+                                        .w_full()
+                                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                            this.retry_launcher_update(cx);
+                                        })),
+                                )
                                 .when(self.launcher_download_available(), |actions| {
                                     actions.child(
                                         ui::solid(

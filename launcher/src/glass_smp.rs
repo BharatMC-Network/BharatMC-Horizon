@@ -580,8 +580,8 @@ mod tests {
         assert_eq!(official_smp_address_str(""), None);
         assert_eq!(official_smp_address_str("   \t\n "), None);
         assert_eq!(
-            official_smp_address_str("  play.bharatmc.net  "),
-            Some("play.bharatmc.net")
+            official_smp_address_str("  play.example.net  "),
+            Some("play.example.net")
         );
     }
 

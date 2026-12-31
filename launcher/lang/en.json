@@ -2281,5 +2281,10 @@
   "Profile: {name}": "Profile: {name}",
   "Save custom profiles in Helium Studio (Right-Shift) or import a HELIUM1 code.": "Save custom profiles in Helium Studio (Right-Shift) or import a HELIUM1 code.",
   "Switched profile to {name}.": "Switched profile to {name}.",
-  "Unsupported Helium profile schema v{v}.": "Unsupported Helium profile schema v{v}."
+  "Unsupported Helium profile schema v{v}.": "Unsupported Helium profile schema v{v}.",
+  "{opening} What each one sends is below it; the repository README on GitHub says how long it is kept.": "{opening} What each one sends is below it; the repository README on GitHub says how long it is kept.",
+  "The results of benchmarks you run, when benchmark uploads are enabled.": "The results of benchmarks you run, when benchmark uploads are enabled.",
+  "Where you are, the founder set is claimed through a free checkout in your browser. Claim it from the Shop: it opens the checkout for you.": "Where you are, the founder set is claimed through a free checkout in your browser. Claim it from the Shop: it opens the checkout for you.",
+  "Try cosmetics on here.": "Try cosmetics on here.",
+  "No servers yet: add one here or in the game's Multiplayer screen.": "No servers yet: add one here or in the game's Multiplayer screen."
 }

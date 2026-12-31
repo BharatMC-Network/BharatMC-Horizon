@@ -10,13 +10,12 @@ use std::fs;
 use std::path::Path;
 
 const FILE: &str = "servers.dat";
-/// Horizon's official survival server, named as the game lists it. Its address comes from
-/// `launcher/links.json` on main (`backend::Links`), so a move to a new host needs no release.
-pub const OFFICIAL_NAME: &str = "BharatMC (Partner)";
+/// Official SMP name when configured in `launcher/links.json`.
+pub const OFFICIAL_NAME: &str = "Helium SMP";
 /// The official server's address until links.json is read, and when it can't be.
-pub const OFFICIAL_ADDRESS: &str = "play.bharatmc.net";
+pub const OFFICIAL_ADDRESS: &str = horizon_addresses::OFFICIAL_SERVER;
 /// Addresses the official server had before: lists that still hold one are moved to the current one.
-pub const OFFICIAL_PREVIOUS: &[&str] = &["horizon.bunchy7s.dev"];
+pub const OFFICIAL_PREVIOUS: &[&str] = horizon_addresses::OFFICIAL_SERVER_PREVIOUS;
 /// Beside servers.dat once the official server was offered, so a player who removes it never
 /// gets it back: the address offered, so a new one moves the list once. The game writes the same file.
 const OFFICIAL_MARKER: &str = "horizon_official_server.txt";

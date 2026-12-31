@@ -16,8 +16,8 @@
 use crate::wardrobe::{Catalogue, Claim, Set};
 use std::collections::{BTreeMap, HashSet};
 
-/// Where the website opens Paddle's checkout for a transaction the service started.
-pub const PAY_URL: &str = "https://bharatmc.net/store/pay";
+/// Where checkout redirects when opened externally.
+pub const PAY_URL: &str = horizon_addresses::SHOP_PAY;
 
 /// The founder set's id in an order: the free claim, through the same checkout.
 pub const FOUNDER_SET: &str = "founder_set";

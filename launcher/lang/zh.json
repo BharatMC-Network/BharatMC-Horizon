@@ -2579,5 +2579,9 @@
   "Profile: {name}": "配置：{name}",
   "Save custom profiles in Helium Studio (Right-Shift) or import a HELIUM1 code.": "可在游戏内 Helium 工作室（Right-Shift）保存自定义配置，或导入 HELIUM1 代码。",
   "Switched profile to {name}.": "已切换配置为 {name}。",
-  "Unsupported Helium profile schema v{v}.": "不支持的 Helium 配置架构版本 v{v}。"
+  "Unsupported Helium profile schema v{v}.": "不支持的 Helium 配置架构版本 v{v}。",
+  "{opening} What each one sends is below it; the repository README on GitHub says how long it is kept.": "{opening} 每项发送的内容见其下方；GitHub 仓库中的 README 说明了保留时长。",
+  "The results of benchmarks you run, when benchmark uploads are enabled.": "启用基准测试上传时，您运行的基准测试结果。",
+  "Where you are, the founder set is claimed through a free checkout in your browser. Claim it from the Shop: it opens the checkout for you.": "在您所在的地区，创始者套装需通过浏览器中的免费结账领取。请在商店中领取：商店会为您打开结账页面。",
+  "Try cosmetics on here.": "在此试穿装饰品。"
 }

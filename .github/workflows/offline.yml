@@ -279,12 +279,12 @@ jobs:
       - name: Assert zero playhorizon.dev or HcTeMZxe5E hits
         shell: pwsh
         run: |
-          $hits = Get-ChildItem -Path launcher/src,launcher/links.json -Recurse -File | Select-String -Pattern 'playhorizon\.dev|HcTeMZxe5E'
+          $hits = Get-ChildItem -Path launcher/src,launcher/links.json -Recurse -File | Select-String -Pattern 'playhorizon\.dev|HcTeMZxe5E|https?://[^\s"]*bharatmc\.net|discord\.gg/bharatmc'
           if ($hits.Count -ne 0) {
             $hits | ForEach-Object { Write-Error "$($_.Path):$($_.LineNumber): $($_.Line)" }
             exit 1
           }
-          Write-Output "Zero playhorizon.dev / HcTeMZxe5E hits confirmed."
+          Write-Output "Zero upstream/legacy brand hits confirmed."
       - uses: actions/download-artifact@v4
         with:
           name: helium-launcher-windows-x64
@@ -368,12 +368,12 @@ jobs:
             Write-Error "Expected links.website 'https://github.com/brdshado/Helium-Launcher', got '$($state.links.website)'"
             exit 1
           }
-          if ($state.links.discord -ne "https://discord.gg/bharatmc") {
-            Write-Error "Expected links.discord 'https://discord.gg/bharatmc', got '$($state.links.discord)'"
+          if ($state.links.discord -ne "https://discord.gg/XPvfYMz8p3") {
+            Write-Error "Expected links.discord 'https://discord.gg/XPvfYMz8p3', got '$($state.links.discord)'"
             exit 1
           }
-          if ($state.official_server -ne "play.bharatmc.net") {
-            Write-Error "Expected official_server 'play.bharatmc.net', got '$($state.official_server)'"
+          if (-not [string]::IsNullOrEmpty($state.official_server)) {
+            Write-Error "Expected empty official_server, got '$($state.official_server)'"
             exit 1
           }
           if ($state.cta -ne "Play") {

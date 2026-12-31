@@ -56,10 +56,10 @@ impl Error {
                     "The shop isn't selling right now. Nothing was charged."
                 }
                 // Paddle sells where the player is: the founder set is claimed through its free
-                // checkout, which the Shop opens on bharatmc.net (`Error::use_checkout`).
+                // checkout, which the Shop opens in the browser (`Error::use_checkout`).
                 "use_checkout" => {
-                    "Where you are, the founder set is claimed through a free checkout on \
-                     bharatmc.net. Claim it from the Shop: it opens the checkout for you."
+                    "Where you are, the founder set is claimed through a free checkout in your browser. \
+                     Claim it from the Shop: it opens the checkout for you."
                 }
                 "not_offered_here" => "The founder set can't be claimed from your country.",
                 _ => "Paddle couldn't start the checkout. Nothing was charged.",

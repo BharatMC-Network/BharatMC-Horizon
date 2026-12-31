@@ -9,7 +9,7 @@ fn official_count_follows_the_srv_record() {
         horizon_platform::protocol::server_redirect(crate::server_list::OFFICIAL_ADDRESS, 25565);
     assert_eq!(
         (host.trim_end_matches('.'), port),
-        ("play.bharatmc.net", 24454)
+        ("play.example.net", 24454)
     );
     assert!(official_players(crate::server_list::OFFICIAL_ADDRESS).is_some());
     assert_eq!(official_players(""), None);
@@ -18,8 +18,8 @@ fn official_count_follows_the_srv_record() {
 #[test]
 fn the_stats_page_is_on_the_website() {
     assert_eq!(
-        stats_url("https://bharatmc.net").as_deref(),
-        Some("https://bharatmc.net/stats")
+        stats_url("https://example.org").as_deref(),
+        Some("https://example.org/stats")
     );
     assert_eq!(
         stats_url("https://example.org/horizon/").as_deref(),

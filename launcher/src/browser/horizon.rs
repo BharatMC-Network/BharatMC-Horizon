@@ -19,8 +19,8 @@ use std::time::{Duration, Instant};
 
 pub mod wasm;
 
-/// The registry's pages on the website, `<SITE>/<id>`.
-pub(super) const SITE: &str = "https://bharatmc.net/wiki/mods";
+/// The registry's pages on GitHub, `<SITE>/<id>`.
+pub(super) const SITE: &str = horizon_addresses::HELIUM_MODS_SITE;
 /// The report form of a project.
 const REPORT: &str = "https://github.com/horizon-rust/horizon-mods/issues/new?template=report.yml";
 /// The loader name the browser gives registry versions, so `support` and `pick` know them.
@@ -32,10 +32,9 @@ const MAX_RATINGS: u64 = 16 << 20;
 /// Where games from before the signed registry list read the index: written for them, never read.
 const CACHE: &str = "mod-browser/horizon-index.json";
 /// Players' ratings of every project (the registry service, crates/horizon-mod-registry).
-const RATINGS_URL: &str = "https://bharatmc.net/api/mods/ratings";
-/// Where a player rates a project: the site's GitHub sign-in, which comes back to its page.
-/// The launcher has no GitHub account of its own.
-const RATE: &str = "https://bharatmc.net/api/mods/auth/login?back=/mods/";
+const RATINGS_URL: &str = horizon_addresses::HELIUM_MODS_RATINGS;
+/// Where a player rates a project: external sign-in URL.
+const RATE: &str = horizon_addresses::HELIUM_MODS_RATE;
 
 /// `HORIZON_MOD_INDEX` (a file or an `https://` address, for a test registry); None for
 /// Horizon's registry.
@@ -391,7 +390,7 @@ fn tags_of(index: &Index, kind: Kind) -> Vec<String> {
 }
 
 /// Where the registry's mod policy is: who owns and answers for a project, takedowns.
-pub const POLICY: &str = "https://bharatmc.net/wiki/mods/policy";
+pub const POLICY: &str = horizon_addresses::HELIUM_MODS_POLICY;
 
 /// Whether the Horizon project made `p` (the mod policy's "Official": author Horizon, source in
 /// the horizon-rust organisation).

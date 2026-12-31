@@ -1151,7 +1151,7 @@ impl Launcher {
                 .map(|s| (s, false)),
             status: match state.as_str() {
                 "offline" => Status::Offline,
-                "failed" => Status::Failed("bharatmc.net · 503 · 2026-11-02 21:40".into()),
+                "failed" => Status::Failed("helium-cosmetics · 503 · 2026-11-02 21:40".into()),
                 _ => Status::Ready,
             },
             busy: false,
@@ -1602,7 +1602,7 @@ impl Launcher {
     }
 
     /// The Wardrobe's one way to the Shop tab, a plain secondary button (the Shop has the
-    /// cosmetics to try on and buy; paying happens on bharatmc.net).
+    /// cosmetics to try on and buy; paying happens externally).
     fn shop_link(&self, id: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
         let label = "Get more cosmetics";
         button(id, label, Kind::Secondary, &self.theme).on_click(cx.listener(

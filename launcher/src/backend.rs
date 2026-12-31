@@ -891,8 +891,8 @@ pub fn installable_updates(releases: &[Release]) -> Vec<Release> {
     releases.iter().filter(|r| !r.prerelease).cloned().collect()
 }
 
-/// How often a launcher checks for updates automatically (once per 24 hours).
-pub const CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+/// How often an open launcher re-checks for updates automatically (once per 5 minutes).
+pub const CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 
 /// `HORIZON_NO_UPDATE=1` disables update checks and self-update replacement entirely.
 pub fn update_check_disabled() -> bool {
@@ -5859,6 +5859,142 @@ fn github_releases_json(fresh: bool) -> Result<Vec<u8>, String> {
     Ok(raw)
 }
 
+fn github_releases_atom(fresh: bool) -> Result<Vec<u8>, String> {
+    static CACHE: Mutex<Option<(std::time::Instant, Vec<u8>)>> = Mutex::new(None);
+    if !fresh {
+        let cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, raw)) = cache.as_ref() {
+            if at.elapsed() < FRESH {
+                return Ok(raw.clone());
+            }
+        }
+    }
+    let raw = get_bytes(horizon_addresses::GITHUB_RELEASES_ATOM)?;
+    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some((std::time::Instant::now(), raw.clone()));
+    Ok(raw)
+}
+
+fn xml_tag_text<'a>(block: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{tag}");
+    let start = block.find(&open)?;
+    let after_open = &block[start + open.len()..];
+    let gt = after_open.find('>')?;
+    let content = &after_open[gt + 1..];
+    let close = format!("</{tag}>");
+    let end = content.find(&close)?;
+    Some(&content[..end])
+}
+
+fn xml_unescape(text: &str) -> String {
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
+fn strip_html_tags(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_tag = false;
+    for ch in text.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Fallback parser for `https://github.com/<owner>/<repo>/releases.atom` when `api.github.com`
+/// fails or hits its unauthenticated rate limit. Download verification still validates
+/// `SHA256SUMS` + `SHA256SUMS.sig` against `OFFLINE_KEYS` before anything is staged.
+fn parse_github_releases_atom(
+    raw: &[u8],
+    asset_name: Option<&str>,
+    fallback_asset: Option<&str>,
+    keep: fn(&str) -> bool,
+    game_build: bool,
+) -> Result<Vec<Release>, String> {
+    let xml = String::from_utf8_lossy(raw);
+    if !xml.contains("<feed") {
+        return Err("Invalid GitHub releases Atom feed".into());
+    }
+    let mut out = Vec::new();
+    let mut rest = xml.as_ref();
+    while let Some(start) = rest.find("<entry>") {
+        rest = &rest[start + "<entry>".len()..];
+        let Some(end) = rest.find("</entry>") else {
+            break;
+        };
+        let entry = &rest[..end];
+        rest = &rest[end + "</entry>".len()..];
+
+        let tag_from_link = entry
+            .find("releases/tag/")
+            .and_then(|i| {
+                let tail = &entry[i + "releases/tag/".len()..];
+                tail.split(['"', '\'', '<', ' ']).next()
+            })
+            .filter(|t| !t.is_empty());
+        let tag_from_id = xml_tag_text(entry, "id")
+            .and_then(|id| id.rsplit('/').next())
+            .filter(|t| !t.is_empty());
+        let Some(tag) = tag_from_link.or(tag_from_id) else {
+            continue;
+        };
+        if !keep(tag) {
+            continue;
+        }
+        let chosen = asset_name.or(fallback_asset);
+        let asset = chosen.map(|name| {
+            let value = if game_build {
+                format!("https://github.com/{REPO}/releases/download/{tag}/{name}")
+            } else {
+                name.to_owned()
+            };
+            (value, 1)
+        });
+        if game_build && asset.is_none() {
+            continue;
+        }
+        let updated = xml_tag_text(entry, "updated").unwrap_or("");
+        let (date, time) = updated
+            .split_once('T')
+            .map(|(d, t)| (d.to_owned(), t.get(..5).unwrap_or("").to_owned()))
+            .unwrap_or_default();
+        let name = if game_build {
+            tag.strip_prefix('v')
+                .map_or_else(|| tag.to_owned(), |v| format!("Helium Client {v}"))
+        } else {
+            xml_tag_text(entry, "title")
+                .map(xml_unescape)
+                .unwrap_or_else(|| tag.to_owned())
+        };
+        let body_html = xml_tag_text(entry, "content")
+            .map(xml_unescape)
+            .unwrap_or_default();
+        let body = sanitize_release_notes(&strip_html_tags(&body_html));
+        out.push(Release {
+            tag: tag.to_owned(),
+            name,
+            body,
+            date,
+            time,
+            asset,
+            withdrawn: false,
+            prerelease: false,
+            nightly: None,
+            minecraft: game_build.then(|| "26.4.1".to_owned()),
+        });
+    }
+    out.sort_by(|a, b| compare_launcher_versions(&b.tag, &a.tag));
+    Ok(out)
+}
+
 pub(crate) fn github_launcher_releases() -> Result<Vec<Release>, String> {
     github_launcher_releases_with(false)
 }
@@ -5867,8 +6003,15 @@ pub(crate) fn github_launcher_releases_with(fresh: bool) -> Result<Vec<Release>,
     if cfg!(test) {
         return Ok(Vec::new());
     }
-    let raw = github_releases_json(fresh)?;
-    parse_github_releases_json(&raw, github_launcher_asset())
+    let asset = github_launcher_asset();
+    match github_releases_json(fresh) {
+        Ok(raw) => parse_github_releases_json(&raw, asset),
+        Err(api_err) => github_releases_atom(fresh)
+            .and_then(|atom| {
+                parse_github_releases_atom(&atom, asset, None, is_launcher_tag, false)
+            })
+            .map_err(|_| api_err),
+    }
 }
 
 pub(crate) fn github_game_releases() -> Result<Vec<Release>, String> {
@@ -5880,8 +6023,14 @@ pub(crate) fn github_game_releases_with(fresh: bool) -> Result<Vec<Release>, Str
         return Ok(Vec::new());
     }
     let (asset, fallback) = current_game_assets();
-    let raw = github_releases_json(fresh)?;
-    parse_github_game_releases_json(&raw, asset, fallback)
+    match github_releases_json(fresh) {
+        Ok(raw) => parse_github_game_releases_json(&raw, asset, fallback),
+        Err(api_err) => github_releases_atom(fresh)
+            .and_then(|atom| {
+                parse_github_releases_atom(&atom, asset, fallback, is_semver_v_tag, true)
+            })
+            .map_err(|_| api_err),
+    }
 }
 
 fn verify_github_sums(
@@ -8353,6 +8502,48 @@ pub fn {f}("
         );
     }
 
+    #[test]
+    fn github_releases_atom_parses_v_tags_and_ignores_other_tags() {
+        let asset = "helium-launcher-windows-x64.zip";
+        let atom = r#"<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/1/resources-v2</id>
+    <updated>2026-12-30T00:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/brdshado/Helium-Launcher/releases/tag/resources-v2"/>
+    <title>Resources v2</title>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v1.0.22</id>
+    <updated>2026-12-31T02:10:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/brdshado/Helium-Launcher/releases/tag/v1.0.22"/>
+    <title>Helium Launcher v1.0.22</title>
+    <content type="html">&lt;p&gt;Fix auto-update &amp;amp; links&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v1.0.21</id>
+    <updated>2026-12-31T01:14:02Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/brdshado/Helium-Launcher/releases/tag/v1.0.21"/>
+    <title>Helium Launcher v1.0.21</title>
+  </entry>
+</feed>"#;
+        let parsed = parse_github_releases_atom(
+            atom.as_bytes(),
+            Some(asset),
+            None,
+            is_launcher_tag,
+            false,
+        )
+        .unwrap();
+        let tags: Vec<&str> = parsed.iter().map(|r| r.tag.as_str()).collect();
+        assert_eq!(tags, vec!["v1.0.22", "v1.0.21"]);
+        assert_eq!(parsed[0].body, "Fix auto-update & links");
+        assert_eq!(
+            launcher_update_from(&parsed, "v1.0.21").map(|r| r.tag),
+            Some("v1.0.22".into())
+        );
+    }
+
     /// Rolling a release back (`gh release edit <tag> --draft`, docs/release-flow.md) makes the
     /// previous one the newest again: it is what `install latest` and the update check offer.
     #[test]
@@ -9555,7 +9746,7 @@ pub fn {f}("
     #[test]
     fn links_fall_back_to_the_built_in_ones() {
         let defaults = Links::default();
-        assert_eq!(defaults.discord, "https://discord.gg/bharatmc");
+        assert_eq!(defaults.discord, "https://discord.gg/XPvfYMz8p3");
         assert_eq!(defaults.sponsor, "");
         assert_eq!(
             defaults.website,

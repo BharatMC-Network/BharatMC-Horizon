@@ -240,7 +240,7 @@ fn searches_by_kind_and_words() {
     );
     let p = hud(&index);
     assert_eq!(p.support(), super::super::Support::Works);
-    assert_eq!(p.page, "https://bharatmc.net/wiki/mods/coords_hud");
+    assert_eq!(p.page, "https://github.com/brdshado/Helium-Launcher/wiki/mods/coords_hud");
 }
 
 #[test]
@@ -1395,7 +1395,7 @@ fn ratings_keep_only_what_is_well_formed() {
     assert!(parse_ratings(r#"{"projects": []}"#).is_empty());
     assert_eq!(
         rate_url("zoom"),
-        "https://bharatmc.net/api/mods/auth/login?back=/mods/zoom"
+        "https://github.com/brdshado/Helium-Launcher/wiki/mods/zoom"
     );
 }
 
@@ -1811,7 +1811,7 @@ fn an_old_native_path_that_is_not_a_file_is_left_alone() {
 
 /// The registry list's bases in these tests.
 const BASES: [&str; 2] = [
-    "https://bharatmc.net/{tag}/{file}",
+    "https://first.example.org/{tag}/{file}",
     "https://second.example.org/r/{tag}/{file}",
 ];
 
@@ -1989,7 +1989,7 @@ fn files_and_images_may_come_from_the_lists_bases_only() {
         primary: true,
     };
     for good in [
-        "https://bharatmc.net/mods/releases/a/a.hmod",
+        "https://first.example.org/releases/a/a.hmod",
         "https://second.example.org/r/objects/a.hmod",
     ] {
         assert_eq!(download::refuse_from(&file(good), &listed), None, "{good}");
@@ -2004,8 +2004,8 @@ fn files_and_images_may_come_from_the_lists_bases_only() {
         "https://second.example.org/r/..%2Fx/a.hmod",
         "https://second.example.org/r/..%5cx/a.hmod",
         "https://second.example.org/r/.\\../x/a.hmod",
-        "https://bharatmc.net.evil.example/a.hmod",
-        "http://bharatmc.net/mods/a.hmod",
+        "https://first.example.org.evil.example/a.hmod",
+        "http://first.example.org/mods/a.hmod",
         "https://other.example/a.hmod",
     ] {
         assert!(
