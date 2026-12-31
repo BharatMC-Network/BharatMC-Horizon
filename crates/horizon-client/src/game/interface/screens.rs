@@ -710,13 +710,13 @@ impl Game<'_> {
             }
         }
         if !self.settings.extras.pvp.tweaks.merge_menu_buttons {
-            let h_hov = ui::hovered(cursor, 8.0, batch.height - 26.0, 146.0, 18.0);
-            let acct_r = pause_account_rect(batch.width, batch.height);
+            let h_hov = ui::hovered(cursor, 8.0, h - 26.0, 146.0, 18.0);
+            let acct_r = pause_account_rect(w, h);
             let a_hov = ui::hovered(cursor, acct_r[0], acct_r[1], acct_r[2], acct_r[3]);
             let acct_text = format!("Account: {}", self.options.player_name());
             let mut ui = horizon_client::ui_theme::Ui::new(atlas, batch, cursor);
             ui.glass_pill(
-                [8.0, batch.height - 26.0, 146.0, 18.0],
+                [8.0, h - 26.0, 146.0, 18.0],
                 6.0,
                 if h_hov { 0xFF_18_39_56 } else { 0xDD_0F_22_36 },
                 if h_hov { 0xCC_38_BD_F8 } else { 0x66_38_BD_F8 },
