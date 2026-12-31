@@ -407,10 +407,7 @@ fn the_official_address_comes_from_links_json() {
     let home = scratch("links-move");
     offered_at(
         &home,
-        &[
-            ("SMP", "smp.example.net"),
-            ("Old", "horizon.bunchy7s.dev"),
-        ],
+        &[("SMP", "smp.example.net"), ("Old", "horizon.bunchy7s.dev")],
         "smp.example.net",
     );
     add_official(

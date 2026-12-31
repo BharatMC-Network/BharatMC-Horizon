@@ -1105,7 +1105,10 @@ mod tests {
         };
         for (source, page) in [
             ("modrinth", "https://modrinth.com/mod/a"),
-            ("horizon", "https://github.com/brdshado/Helium-Launcher/wiki/mods/a"),
+            (
+                "horizon",
+                "https://github.com/brdshado/Helium-Launcher/wiki/mods/a",
+            ),
         ] {
             assert!(matches!(
                 destination(source, page),

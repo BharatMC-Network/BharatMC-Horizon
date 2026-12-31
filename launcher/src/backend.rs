@@ -5977,7 +5977,8 @@ fn parse_github_releases_atom(
         let body_html = xml_tag_text(entry, "content")
             .map(xml_unescape)
             .unwrap_or_default();
-        let body = sanitize_release_notes(&strip_html_tags(&body_html));
+        let body_plain = xml_unescape(&strip_html_tags(&body_html));
+        let body = sanitize_release_notes(&body_plain);
         out.push(Release {
             tag: tag.to_owned(),
             name,
@@ -6007,9 +6008,7 @@ pub(crate) fn github_launcher_releases_with(fresh: bool) -> Result<Vec<Release>,
     match github_releases_json(fresh) {
         Ok(raw) => parse_github_releases_json(&raw, asset),
         Err(api_err) => github_releases_atom(fresh)
-            .and_then(|atom| {
-                parse_github_releases_atom(&atom, asset, None, is_launcher_tag, false)
-            })
+            .and_then(|atom| parse_github_releases_atom(&atom, asset, None, is_launcher_tag, false))
             .map_err(|_| api_err),
     }
 }
@@ -8527,14 +8526,9 @@ pub fn {f}("
     <title>Helium Launcher v1.0.21</title>
   </entry>
 </feed>"#;
-        let parsed = parse_github_releases_atom(
-            atom.as_bytes(),
-            Some(asset),
-            None,
-            is_launcher_tag,
-            false,
-        )
-        .unwrap();
+        let parsed =
+            parse_github_releases_atom(atom.as_bytes(), Some(asset), None, is_launcher_tag, false)
+                .unwrap();
         let tags: Vec<&str> = parsed.iter().map(|r| r.tag.as_str()).collect();
         assert_eq!(tags, vec!["v1.0.22", "v1.0.21"]);
         assert_eq!(parsed[0].body, "Fix auto-update & links");

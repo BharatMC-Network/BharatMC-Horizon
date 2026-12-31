@@ -240,7 +240,10 @@ fn searches_by_kind_and_words() {
     );
     let p = hud(&index);
     assert_eq!(p.support(), super::super::Support::Works);
-    assert_eq!(p.page, "https://github.com/brdshado/Helium-Launcher/wiki/mods/coords_hud");
+    assert_eq!(
+        p.page,
+        "https://github.com/brdshado/Helium-Launcher/wiki/mods/coords_hud"
+    );
 }
 
 #[test]

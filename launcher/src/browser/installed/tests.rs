@@ -1537,7 +1537,10 @@ fn a_listing_is_a_page_of_its_own_source() {
     for (source, page) in [
         ("modrinth", "https://modrinth.com/mod/a"),
         ("modrinth", "https://modrinth.com/resourcepack/a_b-1.2+c!"),
-        ("horizon", "https://github.com/brdshado/Helium-Launcher/wiki/mods/a"),
+        (
+            "horizon",
+            "https://github.com/brdshado/Helium-Launcher/wiki/mods/a",
+        ),
         (
             "curse-forge",
             "https://www.curseforge.com/minecraft/mc-mods/a",
@@ -1567,8 +1570,14 @@ fn a_listing_is_a_page_of_its_own_source() {
         assert_eq!(listing("modrinth", page), None, "{page}");
     }
     for (source, page) in [
-        ("horizon", "https://github.com/brdshado/Helium-Launcher/wiki/mods/auth/login"),
-        ("horizon", "https://github.com/brdshado/Helium-Launcher/wiki/mods/a?rate=5"),
+        (
+            "horizon",
+            "https://github.com/brdshado/Helium-Launcher/wiki/mods/auth/login",
+        ),
+        (
+            "horizon",
+            "https://github.com/brdshado/Helium-Launcher/wiki/mods/a?rate=5",
+        ),
         ("curse-forge", "https://www.curseforge.com/linkout/a"),
         (
             "curse-forge",

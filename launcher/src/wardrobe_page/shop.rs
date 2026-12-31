@@ -208,11 +208,7 @@ impl BodyMotion for Played {
 impl Launcher {
     pub(crate) fn shop_page(&mut self, cx: &mut Context<Self>) -> Div {
         let page = div().flex().flex_col().gap(px(28.));
-        let title = ui::page_head(
-            tr("Shop"),
-            tr("Try cosmetics on here."),
-        )
-        .mb(px(0.));
+        let title = ui::page_head(tr("Shop"), tr("Try cosmetics on here.")).mb(px(0.));
         self.follow_selected_player();
         if self.wardrobe.is_none() && self.wardrobe_account().is_none() {
             return page.child(title).child(self.wardrobe_sign_in(cx));
