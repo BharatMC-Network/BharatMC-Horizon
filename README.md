@@ -1,8 +1,14 @@
-<h1 align="center">Helium Launcher</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/title-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/readme/title-light.png">
+    <img src="docs/media/readme/title-dark.png" alt="Helium Launcher" width="380">
+  </picture>
+</p>
 
 <p align="center">
-  <b>An unofficial fork of <a href="https://github.com/horizon-rust/horizon">Horizon</a> — Minecraft: Java Edition 26.4.1 rewritten from scratch in Rust.</b><br>
-  Hybrid Microsoft + offline accounts, Windows installer, prebuilt resource bundles, and instant signed auto-updates.<br>
+  <b>Minecraft: Java Edition 26.4.1 rewritten in Rust — featuring 60 built-in Helium Mods, Obsidian Glass UI, hybrid Microsoft + offline accounts, Windows installer, and signed auto-updates.</b><br>
+  An unofficial fork of <a href="https://github.com/horizon-rust/horizon">Horizon</a> built for fast startup, high FPS, and zero-JVM PvP &amp; visual modding.<br>
   <sub>Microsoft sign-in is compiled in when <code>HORIZON_MSA_CLIENT_ID</code> is set at build time; offline accounts work out of the box.</sub>
 </p>
 
@@ -29,21 +35,45 @@
 </p>
 
 <p align="center">
-  <sub>*<a href="benchmarks/perf/windows-9800x3d-5080-2026-10-29.md">October 2026 benchmark</a> of Horizon v0.2.97 against Java Edition 26.3 with Sodium, Lithium, FerriteCore and ImmediatelyFast on a Ryzen 7 9800X3D with an RTX 5080.</sub>
+  <sub>*<a href="benchmarks/perf/windows-9800x3d-5080-2026-10-29.md">October 2026 benchmark</a> of upstream Horizon v0.2.97 against Java Edition 26.3 with Sodium, Lithium, FerriteCore and ImmediatelyFast on a Ryzen 7 9800X3D with an RTX 5080.</sub>
 </p>
+
+<h2 align="center">Helium vs Modded Java (At a Glance)</h2>
+
+| Metric (RD 8, 1280×720) | Helium / Horizon (Rust) | Java 26.3 + Sodium + Lithium |
+| --- | --- | --- |
+| **Start to title / in-world** | **3.0 s / 6.1 s** | 11.1 s / 17.6 s |
+| **Average FPS (forest / village)** | **3,495 / 2,942 FPS** | 2,425 / 2,104 FPS |
+| **1% Low FPS (forest / village)** | **1,295 / 1,271 FPS** | 733 / 577 FPS |
+| **Memory (steady / peak)** | **1,082 / 1,172 MB** | 1,904 / 2,053 MB |
+| **At RD 32 (in-world / RAM)** | **10.5 s / 1,730 MB** | 39.2 s / 2,895 MB |
+
+<sub>Figures from the <a href="benchmarks/perf/windows-9800x3d-5080-2026-10-29.md">October 2026 Windows benchmark</a> (Ryzen 7 9800X3D + RTX 5080, mean of 3 runs).</sub>
+
+<h2 align="center">Helium Mods &amp; Command Deck (<code>Right Shift</code>)</h2>
+
+Helium Launcher includes **60 built-in client mods** compiled natively in Rust with live Inspector previews, `Ctrl+K` quick search, custom keybind recording, **HUD Layout Editor**, **Obsidian Glass Homescreen &amp; Pause UI**, integrated Main/Pause menu actions (`Merge Menu Buttons`), and shareable **`HELIUM1:` profile codes** (JSON &amp; clipboard export/import). Press **`Right Shift`** in-game or open **`Helium Studio`** from the main menu.
+
+| Category | Built-in Helium Mods |
+| --- | --- |
+| **Core &amp; Camera (6)** | **FreeLook 360** (`Z` — 3rd-person orbit without rotating aim), **Scroll Zoom** (`C + Wheel` — smooth zoom up to 20x), **Better Hurt Cam** (`0% / 25% / 50% / 75% / 100%` tilt presets + live roll preview), **Toggle Sprint**, **Toggle Sneak**, **Static FOV** |
+| **Combat &amp; PvP (12)** | **Attack Bar**, **Health Indicator**, **Damage Indicator**, **1.8 Swing &amp; Block**, **1.8 Sneak Snap**, **1.8 Combat Rules**, **Custom Crosshair**, **Low Fire**, **Hit Color**, **Hitboxes (F3+B)**, **Drop Guard** (`Q` guard), **TNT Timer** |
+| **HUD Widgets (18)** | **FPS Counter**, **Ping Display**, **Keystrokes**, **CPS Counter**, **Armor Status**, **AppleSkin HUD**, **Coordinates**, **Direction HUD**, **Potion Effects**, **Shield Status**, **Reach Display**, **Combo Counter**, **Held Count**, **Speedometer**, **Clock**, **Playtime HUD**, **Server IP**, **HUD Boxes** |
+| **World &amp; Visuals (11)** | **Fullbright**, **Shield Size**, **Totem Size**, **Clear Water**, **Clear Lava**, **Numeric Enchants**, **Item Despawn**, **Nick Hider**, **Time Changer**, **Weather Changer**, **Compact Chat** |
+| **System &amp; UI (13)** | **Orbital Home**, **Merge Menu Buttons**, **Dynamic Lights**, **Hide Break Debris**, **Auto Reconnect**, **Smooth Chat**, **Chat Bar Accent**, **Reserve UI Audio**, **Wheel Cycles Opts**, **Modrinth Packs**, **Reload Animation**, **3D Banner Style**, **Disable AI Control** — plus 1-click launchers for Splitscreen, Mod Browser, AI Agent, and Video Settings |
 
 <h2 align="center">What you get</h2>
 
 - **Vanilla Minecraft:** survival, creative and hardcore in every dimension, with the same terrain, mobs, villagers and redstone. Your saves open as they are.
-- **Multiplayer:** play on vanilla and Horizon servers or over LAN, or share your world with friends by invite code. You can host a dedicated server too (`horizon-server`).
-- **Mods:** Horizon's own mod system, with mods like zoom and a minimap, and shader packs. Browse Modrinth or [make a mod](docs/modding/src/introduction.md).
+- **Multiplayer:** play on vanilla and compatible servers or over LAN, switch offline accounts in-game, or share your world with friends by invite code. You can host a dedicated server too (`horizon-server`).
+- **Mods &amp; Packs:** **60 built-in Helium Mods** alongside Horizon's Rust mod system, shader packs, Modrinth browsing, or [make a mod](docs/modding/src/introduction.md).
 - **Beyond vanilla:** terrain up to 1,024 chunks away, HDR, controller support, graphics presets and dynamic lights.
 - **Dedicated server:** Server software for high performance, low memory usage, and near instant startup. See [the server benchmark](docs/performance/server-benchmarks.md).
 
 <h2 align="center">What you need</h2>
 
-- **Your own copy of Minecraft: Java Edition.** Horizon ships no Minecraft files. Sign in with a Microsoft account that owns Java Edition. The launcher can reuse a 26.4.1 installation or download the files it needs from Mojang.
-- **Windows, macOS or Linux:** Windows on x64 or ARM64, macOS 12 or later, Linux on x86-64.
+- **Your own copy of Minecraft: Java Edition.** Helium ships no Minecraft files. Sign in with a Microsoft account that owns Java Edition (when built with `HORIZON_MSA_CLIENT_ID`) or play offline-capable worlds with offline accounts. The launcher can reuse a 26.4.1 installation or download the files it needs from Mojang.
+- **Windows or Linux (plus macOS source builds):** Windows x64 installer &amp; zip (`helium-launcher-setup-x64.exe` / `helium-launcher-windows-x64.zip`) and Linux x64 (`helium-launcher-linux-x64.tar.zst`) ship in [Releases](https://github.com/brdshado/Helium-Launcher/releases).
 
 <h2 align="center">Offline-only build (<code>--features offline</code>)</h2>
 
