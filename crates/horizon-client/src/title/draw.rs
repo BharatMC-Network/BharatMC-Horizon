@@ -437,7 +437,7 @@ impl Title {
 
                     let hint_text = "FreeLook: Z  ·  Zoom: C+Wheel  ·  Helium: Right-Shift";
                     let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
-                    let k = ui.scale / ui.density;
+                    let k = ui.gui_to_dp();
                     let font = (9.8 * k).max(9.0);
                     let small = (8.6 * k).max(8.0);
                     let dr = (dock_x * k, dock_y * k, dock_w * k, dock_h * k);
@@ -461,10 +461,7 @@ impl Title {
                         0xFF_F1_F5_F9,
                         "HELIUM",
                     );
-                    let ver_sub = format!(
-                        "{}  ·  Rust Edition",
-                        horizon_core::VANILLA_VERSION
-                    );
+                    let ver_sub = format!("{}  ·  Rust Edition", horizon_core::VANILLA_VERSION);
                     ui.text(
                         crate::ui_theme::Face::Regular,
                         (7.6 * k).max(7.5),
@@ -509,8 +506,7 @@ impl Title {
                             Some(0xFF_34_D3_99),
                         );
                     }
-                    let hw = ui.measure(crate::ui_theme::Face::Regular, small, hint_text)
-                        + 18.0;
+                    let hw = ui.measure(crate::ui_theme::Face::Regular, small, hint_text) + 18.0;
                     let hh = 20.0 * k;
                     let hx = (w - 12.0) * k - hw;
                     let hy = (h - 14.0) * k - hh;
@@ -564,18 +560,14 @@ impl Title {
                 let version = format!("Helium {} (Rust)", horizon_core::VANILLA_VERSION);
                 batch.text(atlas, &version, 4.0, h - 10.0, u32::MAX, true);
                 if !(orbital && merged) {
-                    let aw = (HudBatch::text_width(atlas, &acct_label) + 18.0)
-                        .clamp(112.0, 180.0);
+                    let aw = (HudBatch::text_width(atlas, &acct_label) + 18.0).clamp(112.0, 180.0);
                     let arect = [4.0, h - 32.0, aw, 18.0];
                     self.account_button.set(arect);
-                    let a_hov =
-                        crate::ui::hovered(cursor, arect[0], arect[1], arect[2], arect[3]);
-                    let hw =
-                        (HudBatch::text_width(atlas, hlabel) + 18.0).clamp(96.0, 140.0);
+                    let a_hov = crate::ui::hovered(cursor, arect[0], arect[1], arect[2], arect[3]);
+                    let hw = (HudBatch::text_width(atlas, hlabel) + 18.0).clamp(96.0, 140.0);
                     let hrect = [arect[0] + aw + 6.0, arect[1], hw, 18.0];
                     self.helium_button.set(hrect);
-                    let h_hov =
-                        crate::ui::hovered(cursor, hrect[0], hrect[1], hrect[2], hrect[3]);
+                    let h_hov = crate::ui::hovered(cursor, hrect[0], hrect[1], hrect[2], hrect[3]);
                     let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
                     ui.glass_pill(
                         arect,
@@ -1216,7 +1208,7 @@ impl Title {
             let hover = b.enabled && (inside || is_focused);
             if orbital_glass {
                 let mut ui = crate::ui_theme::Ui::new(atlas, batch, cursor);
-                let k = ui.scale / ui.density;
+                let k = ui.gui_to_dp();
                 let (bx, by, bw, bh) = (b.x * k, b.y * k, b.w * k, 20.0 * k);
                 let (fill_col, border_col, text_col) = if !b.enabled {
                     (0xB8_0D_13_1F, 0x1A_E2_E8_F0, 0xFF_64_74_8B)
@@ -1258,7 +1250,11 @@ impl Title {
                         b.y + 10.0 - (size / 2.0).floor(),
                         size,
                         size,
-                        if b.enabled { u32::MAX } else { rgba(140, 150, 165, 255) },
+                        if b.enabled {
+                            u32::MAX
+                        } else {
+                            rgba(140, 150, 165, 255)
+                        },
                     );
                 }
                 continue;

@@ -735,6 +735,11 @@ impl<'a> Ui<'a> {
         self.text(face, size, cx - w / 2.0, y, color, text);
     }
 
+    /// Scale factor mapping GUI-pixel coordinates to Ui dp coordinates.
+    pub(crate) fn gui_to_dp(&self) -> f32 {
+        self.scale / self.density
+    }
+
     /// Rounded Obsidian Glass pill in GUI-pixel coordinates, with optional status dot.
     #[allow(clippy::too_many_arguments)]
     pub fn glass_pill(
