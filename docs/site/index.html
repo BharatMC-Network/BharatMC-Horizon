@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Helium Launcher &amp; Helium Mods — Minecraft 26.4.1 in Rust (Windows, Android APK, Linux)</title>
+  <meta name="description" content="Download Helium Launcher for Windows, Android ARM64 APK, and Linux. Zero-JVM Minecraft: Java Edition 26.4.1 client rewritten in Rust with 60 built-in Helium Mods, FreeLook 360, Scroll Zoom, HUD widgets, Obsidian Glass UI, and signed auto-updates.">
+  <meta name="keywords" content="Helium Launcher, Helium Mods, Minecraft Rust launcher, Minecraft 26.4.1 launcher, Helium APK Android, FreeLook 360, Right Shift Mod Menu, brdshado">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://brdshado.github.io/Helium-Launcher/">
+  <link rel="icon" type="image/png" sizes="32x32" href="media/favicon-32.png">
+  <link rel="apple-touch-icon" href="media/apple-touch-icon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Helium Launcher">
+  <meta property="og:title" content="Helium Launcher &amp; Helium Mods — Minecraft 26.4.1 in Rust">
+  <meta property="og:description" content="Direct download for Windows, Android ARM64 APK, and Linux. Features 60 native Rust Helium Mods, Obsidian Glass UI, and signed auto-updates.">
+  <meta property="og:url" content="https://brdshado.github.io/Helium-Launcher/">
+  <meta property="og:image" content="https://brdshado.github.io/Helium-Launcher/media/github-social-1280x640.png">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Helium Launcher &amp; Helium Mods — Minecraft 26.4.1 in Rust">
+  <meta name="twitter:description" content="One-click download for Windows, Android APK, and Linux. 60 built-in Helium Mods + Rust engine.">
+  <meta name="twitter:image" content="https://brdshado.github.io/Helium-Launcher/media/github-social-1280x640.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Helium Launcher",
+    "alternateName": "Helium Mods",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "Windows, Android, Linux",
+    "softwareVersion": "1.0.24",
+    "license": "https://github.com/brdshado/Helium-Launcher/blob/main/LICENSE",
+    "url": "https://brdshado.github.io/Helium-Launcher/",
+    "downloadUrl": "https://github.com/brdshado/Helium-Launcher/releases/latest",
+    "author": {
+      "@type": "Person",
+      "name": "brdShado",
+      "url": "https://github.com/brdshado"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "description": "Zero-JVM Minecraft: Java Edition 26.4.1 launcher and client rewritten in Rust featuring 60 built-in Helium Mods, Obsidian Glass UI, Windows Setup installer, and native Android ARM64 APK."
+  }
+  </script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="site-header container">
+    <a class="brand" href="#top" aria-label="Helium Launcher Home">
+      <span class="he-badge">He</span>
+      <span class="brand-text">
+        <strong>HELIUM</strong>
+        <small>LAUNCHER &amp; MODS</small>
+      </span>
+    </a>
+    <nav class="nav-links" aria-label="Primary Navigation">
+      <a href="#download">Download</a>
+      <a href="#helium-mods">Helium Mods</a>
+      <a href="#benchmarks">Speed</a>
+      <a href="#faq">Install Guide</a>
+      <a class="pill-link" href="https://discord.gg/XPvfYMz8p3" target="_blank" rel="noopener">Discord</a>
+      <a class="pill-link" href="https://github.com/brdshado/Helium-Launcher" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top" class="container">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="status-badge">
+          <span class="dot"></span>
+          <span>Minecraft 26.4.1 · Rust Native</span>
+          <span id="live-version" class="ver-chip">Checking latest…</span>
+        </div>
+        <h1>The Minecraft launcher &amp; client rebuilt in <span class="accent">Rust</span>.</h1>
+        <p class="lead">
+          No 40-mod Java lag. Get <strong>60 built-in Helium Mods</strong> (<code>Right Shift</code> Command Deck,
+          <code>FreeLook 360</code>, <code>Scroll Zoom</code>, 18 HUD widgets), Obsidian Glass UI, and
+          signed auto-updates — ready in seconds on <strong>Windows, Android APK, and Linux</strong>.
+        </p>
+
+        <div class="hero-meta">
+          <span>✓ Unofficial fork of <a href="https://github.com/horizon-rust/horizon" target="_blank" rel="noopener">Horizon</a></span>
+          <span>✓ Hybrid Microsoft + Offline</span>
+          <span>✓ Free &amp; Open Source (LGPL-3.0 / MIT)</span>
+        </div>
+      </div>
+
+      <section id="download" class="download-card" aria-label="Direct Download">
+        <div class="detect-bar">
+          <span id="detected-pill" class="detect-pill">Detecting your device…</span>
+          <span id="release-date" class="release-date">Latest release</span>
+        </div>
+
+        <div class="platform-tabs" role="tablist" aria-label="Choose your platform">
+          <button type="button" class="tab-btn" role="tab" data-platform="windows" aria-selected="false">Windows</button>
+          <button type="button" class="tab-btn" role="tab" data-platform="android" aria-selected="false">Android APK</button>
+          <button type="button" class="tab-btn" role="tab" data-platform="linux" aria-selected="false">Linux</button>
+          <button type="button" class="tab-btn" role="tab" data-platform="macos" aria-selected="false">macOS</button>
+        </div>
+
+        <div id="platform-panel" class="platform-panel">
+          <div class="primary-action">
+            <a id="primary-btn" class="cta-btn" href="https://github.com/brdshado/Helium-Launcher/releases/latest">
+              <span id="primary-label">Download Helium Launcher</span>
+              <small id="primary-sub">Selecting best package…</small>
+            </a>
+          </div>
+
+          <div id="secondary-row" class="secondary-row"></div>
+          <div id="install-hint" class="install-hint"></div>
+        </div>
+
+        <div class="card-footer">
+          <a href="https://github.com/brdshado/Helium-Launcher/releases/latest" target="_blank" rel="noopener">Release notes &amp; SHA256SUMS ↗</a>
+          <span>No GitHub login required</span>
+        </div>
+      </section>
+    </section>
+
+    <section id="helium-mods" class="section">
+      <div class="section-head">
+        <h2>60 Built-in <span class="accent">Helium Mods</span> (<code>Right Shift</code>)</h2>
+        <p>Every PvP, camera, HUD, and visual utility compiles straight into native Rust — press <strong>Right Shift</strong> in-game or click <strong>Helium Studio</strong> on the homescreen.</p>
+      </div>
+
+      <div class="grid-5">
+        <article class="glass-card">
+          <div class="card-kicker">CORE &amp; CAMERA (6)</div>
+          <h3>FreeLook 360 &amp; Scroll Zoom</h3>
+          <p>FreeLook 360 (<code>Z</code>), smooth Scroll Zoom up to 20× (<code>C + Wheel</code>), <code>Better Hurt Cam</code> (0–100% tilt presets + roll preview), Toggle Sprint, Toggle Sneak, and Static FOV.</p>
+        </article>
+        <article class="glass-card">
+          <div class="card-kicker">COMBAT &amp; PVP (12)</div>
+          <h3>Full PvP Suite Built In</h3>
+          <p>Attack Bar, Health Indicator, Damage Indicator, 1.8 Swing &amp; Block, 1.8 Sneak Snap, 1.8 Combat Rules, Custom Crosshair, Low Fire, Hit Color, Hitboxes (<code>F3+B</code>), Drop Guard, TNT Timer.</p>
+        </article>
+        <article class="glass-card">
+          <div class="card-kicker">HUD WIDGETS (18)</div>
+          <h3>Drag &amp; Snap HUD Editor</h3>
+          <p>FPS Counter, Ping Display, Keystrokes, CPS Counter, Armor Status, AppleSkin HUD, Coordinates, Direction HUD, Potion Effects, Shield Status, Reach, Combo, Held Count, Speedometer, Clock, Playtime, Server IP, HUD Boxes.</p>
+        </article>
+        <article class="glass-card">
+          <div class="card-kicker">WORLD &amp; VISUALS (11)</div>
+          <h3>Client-Side Clarity</h3>
+          <p>Fullbright, Shield Size, Totem Size, Clear Water, Clear Lava, Numeric Enchants (Sharpness 5), Item Despawn timers, Nick Hider, Time Changer, Weather Changer, Compact Chat.</p>
+        </article>
+        <article class="glass-card">
+          <div class="card-kicker">PROFILES &amp; UI (13)</div>
+          <h3>Shareable <code>HELIUM1:</code> Codes</h3>
+          <p>Obsidian Glass Homescreen &amp; Pause Menu, <code>Merge Menu Buttons</code>, <code>Ctrl+K</code> instant search, live Inspector previews, Dynamic Lights, Modrinth Packs, Auto Reconnect, and 1-click profile export/import.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="benchmarks" class="section">
+      <div class="section-head">
+        <h2>Why Rust Beats Modded Java</h2>
+        <p>Upstream <a href="https://github.com/brdshado/Helium-Launcher/blob/main/benchmarks/perf/windows-9800x3d-5080-2026-10-29.md" target="_blank" rel="noopener">October 2026 Windows benchmark</a> (Horizon v0.2.97 vs Java 26.3 + Sodium + Lithium + FerriteCore + ImmediatelyFast on Ryzen 7 9800X3D + RTX 5080, 1280×720, mean of 3 runs).</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Metric (Render Distance 8)</th>
+              <th>Helium / Horizon (Rust)</th>
+              <th>Java 26.3 + Sodium + Lithium</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Start to Title / In-World</td>
+              <td><strong>3.0 s / 6.1 s</strong></td>
+              <td>11.1 s / 17.6 s</td>
+            </tr>
+            <tr>
+              <td>Average FPS (Forest / Village)</td>
+              <td><strong>3,495 / 2,942 FPS</strong></td>
+              <td>2,425 / 2,104 FPS</td>
+            </tr>
+            <tr>
+              <td>1% Low FPS (Forest / Village)</td>
+              <td><strong>1,295 / 1,271 FPS</strong></td>
+              <td>733 / 577 FPS</td>
+            </tr>
+            <tr>
+              <td>Memory (Steady / Peak)</td>
+              <td><strong>1,082 / 1,172 MB</strong></td>
+              <td>1,904 / 2,053 MB</td>
+            </tr>
+            <tr>
+              <td>At Render Distance 32 (In-World / RAM)</td>
+              <td><strong>10.5 s / 1,730 MB</strong></td>
+              <td>39.2 s / 2,895 MB</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="faq" class="section">
+      <div class="section-head">
+        <h2>Quick Install Guide</h2>
+      </div>
+      <div class="faq-grid">
+        <article class="glass-card">
+          <h3>Windows 10 / 11 (x64)</h3>
+          <p>Download <strong>Setup (.exe)</strong> above and run it once. Built-in Ed25519-verified auto-updates fetch new versions automatically from GitHub Releases — you don't need to reinstall manually.</p>
+        </article>
+        <article class="glass-card">
+          <h3>Android (ARM64 APK)</h3>
+          <p>Download <code>helium-launcher-android-arm64.apk</code>, allow installation from your browser if prompted, open <strong>Helium Launcher</strong>, enter your username, and tap <strong>Download &amp; Play 26.4.1</strong> (fetches the verified resource bundle automatically).</p>
+        </article>
+        <article class="glass-card">
+          <h3>Linux (x86-64)</h3>
+          <p>Download <code>helium-launcher-linux-x64.tar.zst</code>, unpack with <code>tar --zstd -xf helium-launcher-linux-x64.tar.zst</code>, and launch <code>./horizon-launcher</code> (Vulkan/Wayland/X11 supported).</p>
+        </article>
+        <article class="glass-card">
+          <h3>Does Helium work offline or with Microsoft?</h3>
+          <p>Offline accounts work out of the box for local worlds &amp; offline servers. Microsoft account sign-in is compiled in when <code>HORIZON_MSA_CLIENT_ID</code> is configured at build time.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <div class="footer-links">
+      <a href="https://github.com/brdshado/Helium-Launcher" target="_blank" rel="noopener">GitHub Repo</a>
+      <a href="https://github.com/brdshado/Helium-Launcher/releases" target="_blank" rel="noopener">All Releases</a>
+      <a href="https://discord.gg/XPvfYMz8p3" target="_blank" rel="noopener">Discord</a>
+      <a href="https://instagram.com/brdshado" target="_blank" rel="noopener">Instagram (@brdshado)</a>
+      <a href="https://github.com/brdshado" target="_blank" rel="noopener">Developer (@brdshado)</a>
+    </div>
+    <p class="legal">
+      Helium Launcher is an unofficial fork of <a href="https://github.com/horizon-rust/horizon" target="_blank" rel="noopener">Horizon</a> (founded by Ludovic Marie &amp; the Horizon Team) under <a href="https://github.com/brdshado/Helium-Launcher/blob/main/LICENSE" target="_blank" rel="noopener">LGPL-3.0-or-later</a> / <a href="https://github.com/brdshado/Helium-Launcher/blob/main/LICENSES/MIT.txt" target="_blank" rel="noopener">MIT</a>.<br>
+      NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG, MICROSOFT, OR HORIZON.
+    </p>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

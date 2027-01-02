@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://brdshado.github.io/Helium-Launcher/sitemap.xml

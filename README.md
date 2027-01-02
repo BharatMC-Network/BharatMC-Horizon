@@ -13,12 +13,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/brdshado/Helium-Launcher/releases/latest/download/helium-launcher-setup-x64.exe"><b>Download Windows Installer</b></a> ·
+  <a href="https://brdshado.github.io/Helium-Launcher/"><b>Website &amp; Auto-Downloader</b></a> ·
+  <a href="https://github.com/brdshado/Helium-Launcher/releases/latest/download/helium-launcher-setup-x64.exe"><b>Windows (.exe)</b></a> ·
+  <a href="https://github.com/brdshado/Helium-Launcher/releases/latest/download/helium-launcher-android-arm64.apk"><b>Android (.apk)</b></a> ·
   <a href="https://github.com/brdshado/Helium-Launcher/releases/latest"><b>Latest Release</b></a> ·
   <a href="https://discord.gg/XPvfYMz8p3"><b>Join Discord</b></a> ·
   <a href="https://github.com/brdshado"><b>GitHub (@brdshado)</b></a> ·
   <a href="https://instagram.com/brdshado"><b>Instagram</b></a> ·
-  <a href="https://github.com/brdshado/Helium-Launcher/releases"><b>All Releases</b></a> ·
   <a href="LICENSE"><b>License (LGPL-3.0-or-later)</b></a>
 </p>
 
@@ -73,7 +74,7 @@ Helium Launcher includes **60 built-in client mods** compiled natively in Rust w
 <h2 align="center">What you need</h2>
 
 - **Your own copy of Minecraft: Java Edition.** Helium ships no Minecraft files. Sign in with a Microsoft account that owns Java Edition (when built with `HORIZON_MSA_CLIENT_ID`) or play offline-capable worlds with offline accounts. The launcher can reuse a 26.4.1 installation or download the files it needs from Mojang.
-- **Windows or Linux (plus macOS source builds):** Windows x64 installer &amp; zip (`helium-launcher-setup-x64.exe` / `helium-launcher-windows-x64.zip`) and Linux x64 (`helium-launcher-linux-x64.tar.zst`) ship in [Releases](https://github.com/brdshado/Helium-Launcher/releases).
+- **Windows, Android, or Linux (plus macOS source builds):** Windows x64 installer &amp; zip (`helium-launcher-setup-x64.exe` / `helium-launcher-windows-x64.zip`), Android ARM64 APK (`helium-launcher-android-arm64.apk`), and Linux x64 (`helium-launcher-linux-x64.tar.zst`) ship in [Releases](https://github.com/brdshado/Helium-Launcher/releases) and on the [Download Page](https://brdshado.github.io/Helium-Launcher/).
 
 <h2 align="center">Offline-only build (<code>--features offline</code>)</h2>
 
