@@ -4,23 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Helium Launcher &amp; Helium Mods — Minecraft 26.4.1 in Rust (Windows, Android APK, Linux)</title>
-  <meta name="description" content="Download Helium Launcher for Windows, Android ARM64 APK, and Linux. Zero-JVM Minecraft: Java Edition 26.4.1 client rewritten in Rust with 60 built-in Helium Mods, FreeLook 360, Scroll Zoom, HUD widgets, Obsidian Glass UI, and signed auto-updates.">
+  <meta name="description" content="Download Helium Launcher for Windows, Android ARM64 APK, and Linux. Minecraft: Java Edition 26.4.1 rewritten in Rust with 60 built-in Helium Mods, FreeLook 360, Scroll Zoom, Obsidian Glass UI, and signed auto-updates.">
   <meta name="keywords" content="Helium Launcher, Helium Mods, Minecraft Rust launcher, Minecraft 26.4.1 launcher, Helium APK Android, FreeLook 360, Right Shift Mod Menu, brdshado">
   <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#060A12">
   <link rel="canonical" href="https://brdshado.github.io/Helium-Launcher/">
+  <link rel="icon" type="image/svg+xml" href="media/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="media/favicon-32.png">
   <link rel="apple-touch-icon" href="media/apple-touch-icon.png">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Helium Launcher">
   <meta property="og:title" content="Helium Launcher &amp; Helium Mods — Minecraft 26.4.1 in Rust">
-  <meta property="og:description" content="Direct download for Windows, Android ARM64 APK, and Linux. Features 60 native Rust Helium Mods, Obsidian Glass UI, and signed auto-updates.">
+  <meta property="og:description" content="One-click download for Windows, Android ARM64 APK, and Linux. 60 built-in Helium Mods, Obsidian Glass UI, and signed auto-updates.">
   <meta property="og:url" content="https://brdshado.github.io/Helium-Launcher/">
   <meta property="og:image" content="https://brdshado.github.io/Helium-Launcher/media/github-social-1280x640.png">
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Helium Launcher &amp; Helium Mods — Minecraft 26.4.1 in Rust">
-  <meta name="twitter:description" content="One-click download for Windows, Android APK, and Linux. 60 built-in Helium Mods + Rust engine.">
+  <meta name="twitter:description" content="Direct download for Windows, Android APK, and Linux. 60 native Rust Helium Mods built in.">
   <meta name="twitter:image" content="https://brdshado.github.io/Helium-Launcher/media/github-social-1280x640.png">
 
   <script type="application/ld+json">
@@ -35,6 +37,7 @@
     "license": "https://github.com/brdshado/Helium-Launcher/blob/main/LICENSE",
     "url": "https://brdshado.github.io/Helium-Launcher/",
     "downloadUrl": "https://github.com/brdshado/Helium-Launcher/releases/latest",
+    "image": "https://brdshado.github.io/Helium-Launcher/media/github-social-1280x640.png",
     "author": {
       "@type": "Person",
       "name": "brdShado",
@@ -45,62 +48,83 @@
       "price": "0",
       "priceCurrency": "USD"
     },
-    "description": "Zero-JVM Minecraft: Java Edition 26.4.1 launcher and client rewritten in Rust featuring 60 built-in Helium Mods, Obsidian Glass UI, Windows Setup installer, and native Android ARM64 APK."
+    "description": "Minecraft: Java Edition 26.4.1 launcher and client rewritten in Rust featuring 60 built-in Helium Mods, Obsidian Glass UI, Windows Setup installer, and native Android ARM64 APK."
   }
   </script>
 
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="bg-glow" aria-hidden="true"></div>
+  <div class="ambient ambient-cyan" aria-hidden="true"></div>
+  <div class="ambient ambient-amber" aria-hidden="true"></div>
+  <div class="grid-backdrop" aria-hidden="true"></div>
 
-  <header class="site-header container">
-    <a class="brand" href="#top" aria-label="Helium Launcher Home">
-      <span class="he-badge">He</span>
-      <span class="brand-text">
-        <strong>HELIUM</strong>
-        <small>LAUNCHER &amp; MODS</small>
-      </span>
-    </a>
-    <nav class="nav-links" aria-label="Primary Navigation">
-      <a href="#download">Download</a>
-      <a href="#helium-mods">Helium Mods</a>
-      <a href="#benchmarks">Speed</a>
-      <a href="#faq">Install Guide</a>
-      <a class="pill-link" href="https://discord.gg/XPvfYMz8p3" target="_blank" rel="noopener">Discord</a>
-      <a class="pill-link" href="https://github.com/brdshado/Helium-Launcher" target="_blank" rel="noopener">GitHub</a>
-    </nav>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="Helium Launcher Home">
+        <img class="brand-wordmark" src="media/wordmark-dark.png" alt="Helium" height="32">
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#download">Download</a>
+        <a href="#command-deck">Helium Mods</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#install">Guide</a>
+        <a class="nav-pill discord" href="https://discord.gg/XPvfYMz8p3" target="_blank" rel="noopener">Discord</a>
+        <a class="nav-pill" href="https://github.com/brdshado/Helium-Launcher" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
   </header>
 
   <main id="top" class="container">
     <section class="hero">
       <div class="hero-copy">
-        <div class="status-badge">
-          <span class="dot"></span>
-          <span>Minecraft 26.4.1 · Rust Native</span>
-          <span id="live-version" class="ver-chip">Checking latest…</span>
-        </div>
-        <h1>The Minecraft launcher &amp; client rebuilt in <span class="accent">Rust</span>.</h1>
+        <p class="eyebrow">Minecraft 26.4.1 launcher and native Rust client</p>
+        <h1>Start in 3 seconds. Play with 60 native Rust mods built in.</h1>
         <p class="lead">
-          No 40-mod Java lag. Get <strong>60 built-in Helium Mods</strong> (<code>Right Shift</code> Command Deck,
-          <code>FreeLook 360</code>, <code>Scroll Zoom</code>, 18 HUD widgets), Obsidian Glass UI, and
-          signed auto-updates — ready in seconds on <strong>Windows, Android APK, and Linux</strong>.
+          Helium Launcher runs on Horizon's Rust + Vulkan engine for faster startup, higher 1% lows,
+          and lower RAM usage. Open the Obsidian Glass Command Deck with <code>Right Shift</code> for
+          FreeLook 360, Scroll Zoom, HUD widgets, and portable profile codes.
         </p>
 
+        <div class="stat-strip" aria-label="Verified benchmark highlights">
+          <div class="stat-chip">
+            <strong class="tabular">3.0s</strong>
+            <span>to title screen</span>
+          </div>
+          <div class="stat-chip">
+            <strong class="tabular">+38%</strong>
+            <span>FPS over Sodium*</span>
+          </div>
+          <div class="stat-chip">
+            <strong class="tabular">60</strong>
+            <span>built-in Helium Mods</span>
+          </div>
+          <div class="stat-chip">
+            <strong class="tabular">1,024</strong>
+            <span>chunk max horizon</span>
+          </div>
+        </div>
+
         <div class="hero-meta">
-          <span>✓ Unofficial fork of <a href="https://github.com/horizon-rust/horizon" target="_blank" rel="noopener">Horizon</a></span>
-          <span>✓ Hybrid Microsoft + Offline</span>
-          <span>✓ Free &amp; Open Source (LGPL-3.0 / MIT)</span>
+          <span>Unofficial fork of <a href="https://github.com/horizon-rust/horizon" target="_blank" rel="noopener">Horizon</a></span>
+          <span>Offline &amp; Microsoft builds</span>
+          <span>Open source (LGPL-3.0 / MIT)</span>
         </div>
       </div>
 
       <section id="download" class="download-card" aria-label="Direct Download">
-        <div class="detect-bar">
-          <span id="detected-pill" class="detect-pill">Detecting your device…</span>
-          <span id="release-date" class="release-date">Latest release</span>
+        <div class="card-brand-row">
+          <div class="card-brand-left">
+            <img src="media/mark.png" alt="Helium mark" width="32" height="32" class="mark-glow">
+            <div>
+              <strong>Get Helium Launcher</strong>
+              <span id="detected-pill" class="detect-pill">Detecting device…</span>
+            </div>
+          </div>
+          <span id="live-version" class="ver-chip tabular">Latest</span>
         </div>
 
-        <div class="platform-tabs" role="tablist" aria-label="Choose your platform">
+        <div class="platform-tabs" role="tablist" aria-label="Select platform">
           <button type="button" class="tab-btn" role="tab" data-platform="windows" aria-selected="false">Windows</button>
           <button type="button" class="tab-btn" role="tab" data-platform="android" aria-selected="false">Android APK</button>
           <button type="button" class="tab-btn" role="tab" data-platform="linux" aria-selected="false">Linux</button>
@@ -108,136 +132,165 @@
         </div>
 
         <div id="platform-panel" class="platform-panel">
-          <div class="primary-action">
-            <a id="primary-btn" class="cta-btn" href="https://github.com/brdshado/Helium-Launcher/releases/latest">
-              <span id="primary-label">Download Helium Launcher</span>
-              <small id="primary-sub">Selecting best package…</small>
-            </a>
-          </div>
+          <a id="primary-btn" class="cta-btn" href="https://github.com/brdshado/Helium-Launcher/releases/latest">
+            <span id="primary-label">Download Helium Launcher</span>
+            <small id="primary-sub" class="tabular">Preparing direct download…</small>
+          </a>
 
           <div id="secondary-row" class="secondary-row"></div>
           <div id="install-hint" class="install-hint"></div>
         </div>
 
         <div class="card-footer">
-          <a href="https://github.com/brdshado/Helium-Launcher/releases/latest" target="_blank" rel="noopener">Release notes &amp; SHA256SUMS ↗</a>
-          <span>No GitHub login required</span>
+          <span id="release-date" class="release-date">Latest stable build</span>
+          <a href="https://github.com/brdshado/Helium-Launcher/releases/latest" target="_blank" rel="noopener">Notes &amp; SHA256SUMS ↗</a>
         </div>
       </section>
     </section>
 
-    <section id="helium-mods" class="section">
-      <div class="section-head">
-        <h2>60 Built-in <span class="accent">Helium Mods</span> (<code>Right Shift</code>)</h2>
-        <p>Every PvP, camera, HUD, and visual utility compiles straight into native Rust — press <strong>Right Shift</strong> in-game or click <strong>Helium Studio</strong> on the homescreen.</p>
+    <section class="showcase-band" aria-label="In-engine preview">
+      <div class="showcase-frame">
+        <img src="media/hero-lookout.webp" alt="View across a Minecraft village and snowy mountains rendered by the Rust engine at extended view distance" loading="eager">
+        <div class="showcase-overlay">
+          <div class="hud-pill"><span class="hud-dot"></span> Obsidian Glass UI</div>
+          <div class="hud-pill tabular">FreeLook: Z · Zoom: C+Wheel · Deck: Right Shift</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="command-deck" class="section">
+      <div class="section-head split-head">
+        <div>
+          <h2>Explore all 60 <span class="accent">Helium Mods</span></h2>
+          <p>Filter categories or type a mod name just like the in-game <code>Ctrl+K</code> Command Deck. Every module compiles natively in Rust and exports via <code>HELIUM1:</code> share codes.</p>
+        </div>
+        <div class="deck-search-wrap">
+          <input id="deck-search" type="search" placeholder="Search mods (e.g. zoom, hurt, fps, shield)…" aria-label="Search Helium Mods">
+        </div>
       </div>
 
-      <div class="grid-5">
-        <article class="glass-card">
-          <div class="card-kicker">CORE &amp; CAMERA (6)</div>
-          <h3>FreeLook 360 &amp; Scroll Zoom</h3>
-          <p>FreeLook 360 (<code>Z</code>), smooth Scroll Zoom up to 20× (<code>C + Wheel</code>), <code>Better Hurt Cam</code> (0–100% tilt presets + roll preview), Toggle Sprint, Toggle Sneak, and Static FOV.</p>
-        </article>
-        <article class="glass-card">
-          <div class="card-kicker">COMBAT &amp; PVP (12)</div>
-          <h3>Full PvP Suite Built In</h3>
-          <p>Attack Bar, Health Indicator, Damage Indicator, 1.8 Swing &amp; Block, 1.8 Sneak Snap, 1.8 Combat Rules, Custom Crosshair, Low Fire, Hit Color, Hitboxes (<code>F3+B</code>), Drop Guard, TNT Timer.</p>
-        </article>
-        <article class="glass-card">
-          <div class="card-kicker">HUD WIDGETS (18)</div>
-          <h3>Drag &amp; Snap HUD Editor</h3>
-          <p>FPS Counter, Ping Display, Keystrokes, CPS Counter, Armor Status, AppleSkin HUD, Coordinates, Direction HUD, Potion Effects, Shield Status, Reach, Combo, Held Count, Speedometer, Clock, Playtime, Server IP, HUD Boxes.</p>
-        </article>
-        <article class="glass-card">
-          <div class="card-kicker">WORLD &amp; VISUALS (11)</div>
-          <h3>Client-Side Clarity</h3>
-          <p>Fullbright, Shield Size, Totem Size, Clear Water, Clear Lava, Numeric Enchants (Sharpness 5), Item Despawn timers, Nick Hider, Time Changer, Weather Changer, Compact Chat.</p>
-        </article>
-        <article class="glass-card">
-          <div class="card-kicker">PROFILES &amp; UI (13)</div>
-          <h3>Shareable <code>HELIUM1:</code> Codes</h3>
-          <p>Obsidian Glass Homescreen &amp; Pause Menu, <code>Merge Menu Buttons</code>, <code>Ctrl+K</code> instant search, live Inspector previews, Dynamic Lights, Modrinth Packs, Auto Reconnect, and 1-click profile export/import.</p>
-        </article>
+      <div class="deck-shell">
+        <div class="deck-topbar">
+          <div class="deck-tabs" role="tablist" aria-label="Mod categories">
+            <button type="button" class="deck-tab active" data-cat="All">All (60)</button>
+            <button type="button" class="deck-tab" data-cat="Core">Core &amp; Cam (6)</button>
+            <button type="button" class="deck-tab" data-cat="Combat">Combat (12)</button>
+            <button type="button" class="deck-tab" data-cat="Hud">HUD (18)</button>
+            <button type="button" class="deck-tab" data-cat="Visual">World (11)</button>
+            <button type="button" class="deck-tab" data-cat="System">System (13)</button>
+          </div>
+          <span id="deck-count" class="deck-count tabular">Showing 60 mods</span>
+        </div>
+        <div id="deck-grid" class="deck-grid"></div>
       </div>
     </section>
 
     <section id="benchmarks" class="section">
       <div class="section-head">
-        <h2>Why Rust Beats Modded Java</h2>
-        <p>Upstream <a href="https://github.com/brdshado/Helium-Launcher/blob/main/benchmarks/perf/windows-9800x3d-5080-2026-10-29.md" target="_blank" rel="noopener">October 2026 Windows benchmark</a> (Horizon v0.2.97 vs Java 26.3 + Sodium + Lithium + FerriteCore + ImmediatelyFast on Ryzen 7 9800X3D + RTX 5080, 1280×720, mean of 3 runs).</p>
+        <h2>Rust Engine Speed vs Modded Java</h2>
+        <p>*Measured in the <a href="https://github.com/brdshado/Helium-Launcher/blob/main/benchmarks/perf/windows-9800x3d-5080-2026-10-29.md" target="_blank" rel="noopener">October 2026 Windows benchmark</a> (upstream Horizon v0.2.97 vs Java 26.3 + Sodium + Lithium + FerriteCore + ImmediatelyFast on Ryzen 7 9800X3D + RTX 5080, 1280×720, mean of 3 runs).</p>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Metric (Render Distance 8)</th>
-              <th>Helium / Horizon (Rust)</th>
-              <th>Java 26.3 + Sodium + Lithium</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Start to Title / In-World</td>
-              <td><strong>3.0 s / 6.1 s</strong></td>
-              <td>11.1 s / 17.6 s</td>
-            </tr>
-            <tr>
-              <td>Average FPS (Forest / Village)</td>
-              <td><strong>3,495 / 2,942 FPS</strong></td>
-              <td>2,425 / 2,104 FPS</td>
-            </tr>
-            <tr>
-              <td>1% Low FPS (Forest / Village)</td>
-              <td><strong>1,295 / 1,271 FPS</strong></td>
-              <td>733 / 577 FPS</td>
-            </tr>
-            <tr>
-              <td>Memory (Steady / Peak)</td>
-              <td><strong>1,082 / 1,172 MB</strong></td>
-              <td>1,904 / 2,053 MB</td>
-            </tr>
-            <tr>
-              <td>At Render Distance 32 (In-World / RAM)</td>
-              <td><strong>10.5 s / 1,730 MB</strong></td>
-              <td>39.2 s / 2,895 MB</td>
-            </tr>
-          </tbody>
-        </table>
+
+      <div class="bench-layout">
+        <div class="bench-bars">
+          <div class="bar-card">
+            <div class="bar-title"><span>Startup to Title Screen</span><strong class="tabular">3.7× faster</strong></div>
+            <div class="bar-row"><label>Helium / Horizon</label><div class="track"><div class="fill cyan" style="width: 27%"></div></div><span class="val tabular">3.0 s</span></div>
+            <div class="bar-row"><label>Java + Sodium</label><div class="track"><div class="fill dim" style="width: 100%"></div></div><span class="val tabular">11.1 s</span></div>
+          </div>
+          <div class="bar-card">
+            <div class="bar-title"><span>Average FPS (Forest, RD 8)</span><strong class="tabular">3,495 FPS</strong></div>
+            <div class="bar-row"><label>Helium / Horizon</label><div class="track"><div class="fill cyan" style="width: 100%"></div></div><span class="val tabular">3,495</span></div>
+            <div class="bar-row"><label>Java + Sodium</label><div class="track"><div class="fill dim" style="width: 69%"></div></div><span class="val tabular">2,425</span></div>
+          </div>
+          <div class="bar-card">
+            <div class="bar-title"><span>1% Low FPS (Village, RD 8)</span><strong class="tabular">2.2× smoother</strong></div>
+            <div class="bar-row"><label>Helium / Horizon</label><div class="track"><div class="fill green" style="width: 100%"></div></div><span class="val tabular">1,271</span></div>
+            <div class="bar-row"><label>Java + Sodium</label><div class="track"><div class="fill dim" style="width: 45%"></div></div><span class="val tabular">577</span></div>
+          </div>
+          <div class="bar-card">
+            <div class="bar-title"><span>Peak RAM (RD 32)</span><strong class="tabular">40% less RAM</strong></div>
+            <div class="bar-row"><label>Helium / Horizon</label><div class="track"><div class="fill amber" style="width: 60%"></div></div><span class="val tabular">1,730 MB</span></div>
+            <div class="bar-row"><label>Java + Sodium</label><div class="track"><div class="fill dim" style="width: 100%"></div></div><span class="val tabular">2,895 MB</span></div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Metric (1280×720)</th>
+                <th>Helium / Horizon</th>
+                <th>Java 26.3 + Mods</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Start to title / in-world (RD 8)</td>
+                <td><strong class="tabular">3.0 s / 6.1 s</strong></td>
+                <td class="tabular">11.1 s / 17.6 s</td>
+              </tr>
+              <tr>
+                <td>Average FPS (forest / village)</td>
+                <td><strong class="tabular">3,495 / 2,942 FPS</strong></td>
+                <td class="tabular">2,425 / 2,104 FPS</td>
+              </tr>
+              <tr>
+                <td>1% Low FPS (forest / village)</td>
+                <td><strong class="tabular">1,295 / 1,271 FPS</strong></td>
+                <td class="tabular">733 / 577 FPS</td>
+              </tr>
+              <tr>
+                <td>Memory (steady / peak, RD 8)</td>
+                <td><strong class="tabular">1,082 / 1,172 MB</strong></td>
+                <td class="tabular">1,904 / 2,053 MB</td>
+              </tr>
+              <tr>
+                <td>At RD 32 (in-world / RAM)</td>
+                <td><strong class="tabular">10.5 s / 1,730 MB</strong></td>
+                <td class="tabular">39.2 s / 2,895 MB</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <section id="faq" class="section">
+    <section id="install" class="section">
       <div class="section-head">
-        <h2>Quick Install Guide</h2>
+        <h2>Install in Under a Minute</h2>
       </div>
       <div class="faq-grid">
         <article class="glass-card">
           <h3>Windows 10 / 11 (x64)</h3>
-          <p>Download <strong>Setup (.exe)</strong> above and run it once. Built-in Ed25519-verified auto-updates fetch new versions automatically from GitHub Releases — you don't need to reinstall manually.</p>
+          <p>Run <code>helium-launcher-setup-x64.exe</code>. Signed auto-updates fetch new versions and roll back safely if an update ever fails.</p>
         </article>
         <article class="glass-card">
-          <h3>Android (ARM64 APK)</h3>
-          <p>Download <code>helium-launcher-android-arm64.apk</code>, allow installation from your browser if prompted, open <strong>Helium Launcher</strong>, enter your username, and tap <strong>Download &amp; Play 26.4.1</strong> (fetches the verified resource bundle automatically).</p>
+          <h3>Android ARM64 (APK)</h3>
+          <p>Install <code>helium-launcher-android-arm64.apk</code>, enter your username, and tap <strong>Download &amp; Play 26.4.1</strong> to verify and unpack the game bundle automatically.</p>
         </article>
         <article class="glass-card">
           <h3>Linux (x86-64)</h3>
-          <p>Download <code>helium-launcher-linux-x64.tar.zst</code>, unpack with <code>tar --zstd -xf helium-launcher-linux-x64.tar.zst</code>, and launch <code>./horizon-launcher</code> (Vulkan/Wayland/X11 supported).</p>
+          <p>Extract <code>helium-launcher-linux-x64.tar.zst</code> and run <code>./horizon-launcher</code>. Supports Vulkan, Wayland, X11, and controller input.</p>
         </article>
         <article class="glass-card">
-          <h3>Does Helium work offline or with Microsoft?</h3>
-          <p>Offline accounts work out of the box for local worlds &amp; offline servers. Microsoft account sign-in is compiled in when <code>HORIZON_MSA_CLIENT_ID</code> is configured at build time.</p>
+          <h3>Accounts &amp; Compatibility</h3>
+          <p>Offline accounts work immediately in singleplayer and offline-mode servers. Microsoft sign-in activates in builds compiled with <code>HORIZON_MSA_CLIENT_ID</code>.</p>
         </article>
       </div>
     </section>
   </main>
 
   <footer class="site-footer container">
-    <div class="footer-links">
-      <a href="https://github.com/brdshado/Helium-Launcher" target="_blank" rel="noopener">GitHub Repo</a>
-      <a href="https://github.com/brdshado/Helium-Launcher/releases" target="_blank" rel="noopener">All Releases</a>
-      <a href="https://discord.gg/XPvfYMz8p3" target="_blank" rel="noopener">Discord</a>
-      <a href="https://instagram.com/brdshado" target="_blank" rel="noopener">Instagram (@brdshado)</a>
-      <a href="https://github.com/brdshado" target="_blank" rel="noopener">Developer (@brdshado)</a>
+    <div class="footer-top">
+      <img src="media/wordmark-dark.png" alt="Helium" height="24">
+      <div class="footer-links">
+        <a href="https://github.com/brdshado/Helium-Launcher" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/brdshado/Helium-Launcher/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://discord.gg/XPvfYMz8p3" target="_blank" rel="noopener">Discord</a>
+        <a href="https://instagram.com/brdshado" target="_blank" rel="noopener">Instagram (@brdshado)</a>
+        <a href="https://github.com/brdshado" target="_blank" rel="noopener">Developer (@brdshado)</a>
+      </div>
     </div>
     <p class="legal">
       Helium Launcher is an unofficial fork of <a href="https://github.com/horizon-rust/horizon" target="_blank" rel="noopener">Horizon</a> (founded by Ludovic Marie &amp; the Horizon Team) under <a href="https://github.com/brdshado/Helium-Launcher/blob/main/LICENSE" target="_blank" rel="noopener">LGPL-3.0-or-later</a> / <a href="https://github.com/brdshado/Helium-Launcher/blob/main/LICENSES/MIT.txt" target="_blank" rel="noopener">MIT</a>.<br>
