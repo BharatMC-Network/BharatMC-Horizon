@@ -201,6 +201,7 @@ jobs:
     timeout-minutes: 60
     env:
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
     steps:
       - name: Free runner disk space
         run: |
@@ -213,6 +214,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: android-arm64-apk
+          cache-on-failure: "true"
           save-if: "true"
       - uses: actions/setup-java@v4
         with:
@@ -233,7 +235,8 @@ jobs:
           cargo build --release --locked --target aarch64-linux-android -p horizon-android
           so="target/aarch64-linux-android/release/libhorizon_android.so"
           test -s "$so" || { echo "::error::Missing $so"; exit 1; }
-          "$ndk_bin/llvm-nm" -D "$so" | grep -E 'ANativeActivity_onCreate|android_main'
+          "$ndk_bin/llvm-nm" -D "$so" | grep -Fq 'ANativeActivity_onCreate'
+          "$ndk_bin/llvm-nm" -D "$so" | grep -Fq 'android_main'
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           cp "$so" android/app/src/main/jniLibs/arm64-v8a/libhorizon_android.so
           "$ndk_bin/llvm-strip" --strip-unneeded android/app/src/main/jniLibs/arm64-v8a/libhorizon_android.so

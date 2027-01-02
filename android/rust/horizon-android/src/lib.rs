@@ -4,7 +4,7 @@
 //! `filesDir`, writes newline-separated launch arguments to `android-launch-args.txt`, and opens
 //! `HeliumGameActivity` (`android.app.NativeActivity` in `:game`). Winit calls [`android_main`],
 //! which wires paths and arguments and starts the Rust game loop.
-#![forbid(unsafe_code)]
+#![deny(unsafe_op_in_unsafe_fn)]
 
 use std::path::Path;
 
