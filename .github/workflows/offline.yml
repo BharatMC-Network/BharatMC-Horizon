@@ -7,6 +7,7 @@ on:
     tags: [resources, resources-v2]
     paths:
       - "launcher/**"
+      - "android/**"
       - "crates/**"
       - "docs/launcher-commands.md"
       - "Cargo.toml"
@@ -89,6 +90,8 @@ jobs:
           CARGO_BUILD_JOBS: "1"
           RUSTFLAGS: "-C link-arg=-Wl,--no-keep-memory"
         run: cargo test -p horizon-client --lib --features offline helium_mods
+      - name: Test horizon-android
+        run: cargo test -p horizon-android --lib
 
   build:
     name: build ${{ matrix.os }}
@@ -189,6 +192,77 @@ jobs:
         with:
           name: helium-launcher-linux-x64
           path: helium-launcher-linux-x64.tar.zst
+          retention-days: 14
+
+  build-android:
+    name: build android arm64 apk
+    if: github.ref != 'refs/tags/resources' && github.ref != 'refs/tags/resources-v2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android-arm64-apk
+          save-if: "true"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Build libhorizon_android.so (arm64-v8a)
+        run: |
+          ndk_home="${ANDROID_NDK_HOME:-${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk" | sort -V | tail -n 1)}"
+          ndk_bin="$ndk_home/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -d "$ndk_bin" || { echo "::error::Missing Android NDK bin at $ndk_bin"; exit 1; }
+          export CC_aarch64_linux_android="$ndk_bin/aarch64-linux-android26-clang"
+          export CXX_aarch64_linux_android="$ndk_bin/aarch64-linux-android26-clang++"
+          export AR_aarch64_linux_android="$ndk_bin/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ndk_bin/aarch64-linux-android26-clang"
+          cargo build --release --locked --target aarch64-linux-android -p horizon-android
+          so="target/aarch64-linux-android/release/libhorizon_android.so"
+          test -s "$so" || { echo "::error::Missing $so"; exit 1; }
+          "$ndk_bin/llvm-nm" -D "$so" | grep -E 'ANativeActivity_onCreate|android_main'
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp "$so" android/app/src/main/jniLibs/arm64-v8a/libhorizon_android.so
+          "$ndk_bin/llvm-strip" --strip-unneeded android/app/src/main/jniLibs/arm64-v8a/libhorizon_android.so
+          ls -lh android/app/src/main/jniLibs/arm64-v8a/libhorizon_android.so
+      - name: Build & verify Helium Android APK
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          pkg_ver=$(python3 -c 'import tomllib; print(tomllib.load(open("launcher/Cargo.toml","rb"))["package"]["version"])')
+          ver_code=$(python3 -c 'import tomllib; p=tomllib.load(open("launcher/Cargo.toml","rb"))["package"]["version"].split("."); print(int(p[0])*10000 + int(p[1])*100 + int(p[2]))')
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > /tmp/helium-release.jks
+            export ANDROID_KEYSTORE_PATH=/tmp/helium-release.jks
+          fi
+          gradle -p android assembleRelease --no-daemon -PversionName="$pkg_ver" -PversionCode="$ver_code"
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
+          test -s "$apk" || { echo "::error::Missing built APK"; exit 1; }
+          cp "$apk" helium-launcher-android-arm64.apk
+          unzip -l helium-launcher-android-arm64.apk | grep -F 'lib/arm64-v8a/libhorizon_android.so'
+          unzip -l helium-launcher-android-arm64.apk | grep -F 'classes.dex'
+          apksigner_bin=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$apksigner_bin" verify helium-launcher-android-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: helium-launcher-android-arm64
+          path: helium-launcher-android-arm64.apk
           retention-days: 14
 
   build-game:
@@ -830,7 +904,7 @@ jobs:
 
   draft-release:
     name: draft release
-    needs: [fmt, test, build, build-game, smoke, server-gate, client-gate, update-gate]
+    needs: [fmt, test, build, build-game, build-android, smoke, server-gate, client-gate, update-gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
@@ -853,6 +927,7 @@ jobs:
             dist/helium-launcher-windows-x64.zip \
             dist/helium-launcher-setup-x64.exe \
             dist/helium-launcher-linux-x64.tar.zst \
+            dist/helium-launcher-android-arm64.apk \
             dist/horizon-windows-x64.zip \
             dist/horizon-linux-x86_64.tar.gz
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
@@ -860,7 +935,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for f in dist/helium-launcher-windows-x64.zip dist/helium-launcher-setup-x64.exe dist/helium-launcher-linux-x64.tar.zst dist/horizon-windows-x64.zip dist/horizon-linux-x86_64.tar.gz dist/SHA256SUMS dist/SHA256SUMS.sig; do
+          for f in dist/helium-launcher-windows-x64.zip dist/helium-launcher-setup-x64.exe dist/helium-launcher-linux-x64.tar.zst dist/helium-launcher-android-arm64.apk dist/horizon-windows-x64.zip dist/horizon-linux-x86_64.tar.gz dist/SHA256SUMS dist/SHA256SUMS.sig; do
             test -s "$f" || { echo "::error::Missing or empty $f"; exit 1; }
           done
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -868,6 +943,7 @@ jobs:
               dist/helium-launcher-windows-x64.zip \
               dist/helium-launcher-setup-x64.exe \
               dist/helium-launcher-linux-x64.tar.zst \
+              dist/helium-launcher-android-arm64.apk \
               dist/horizon-windows-x64.zip \
               dist/horizon-linux-x86_64.tar.gz \
               dist/SHA256SUMS \
@@ -879,11 +955,12 @@ jobs:
               dist/helium-launcher-windows-x64.zip \
               dist/helium-launcher-setup-x64.exe \
               dist/helium-launcher-linux-x64.tar.zst \
+              dist/helium-launcher-android-arm64.apk \
               dist/horizon-windows-x64.zip \
               dist/horizon-linux-x86_64.tar.gz \
               dist/SHA256SUMS \
               dist/SHA256SUMS.sig \
-              --latest --title "Helium Launcher $RELEASE_TAG" --notes "Helium Launcher & Helium Client release. Synced upstream Horizon updates, removed Horizon/third-party platform redirects & partner ads, and includes Right-Shift Mod Menu, OptiZoom (C), Feather/Dawn HUD suite, Helium branding, and Add Username to Play offline flow."
+              --latest --title "Helium Launcher $RELEASE_TAG" --notes "Helium Launcher & Helium Client release (Windows, Linux, and Android ARM64 APK). Includes NativeActivity Android launcher with automated 26.4.1 resource bundle installer alongside 60 built-in Helium Mods."
           fi
           gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'
           gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq 'if (.isDraft != false or .isPrerelease != false) then error("Release must be published as Latest (not draft/prerelease)") else . end'
@@ -908,6 +985,7 @@ jobs:
           curl -sSLo helium-launcher-windows-x64.zip -H 'Authorization:' "$base/helium-launcher-windows-x64.zip"
           curl -sSLo helium-launcher-setup-x64.exe -H 'Authorization:' "$base/helium-launcher-setup-x64.exe"
           curl -sSLo helium-launcher-linux-x64.tar.zst -H 'Authorization:' "$base/helium-launcher-linux-x64.tar.zst"
+          curl -sSLo helium-launcher-android-arm64.apk -H 'Authorization:' "$base/helium-launcher-android-arm64.apk"
           curl -sSLo horizon-windows-x64.zip -H 'Authorization:' "$base/horizon-windows-x64.zip"
           curl -sSLo horizon-linux-x86_64.tar.gz -H 'Authorization:' "$base/horizon-linux-x86_64.tar.gz"
           curl -sSLo SHA256SUMS -H 'Authorization:' "$base/SHA256SUMS"

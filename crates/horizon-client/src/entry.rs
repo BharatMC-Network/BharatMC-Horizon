@@ -8,6 +8,40 @@ pub(crate) mod runtime_environment;
 /// game from a button rather than as a process). Set once, before [`prepare`].
 static ARGS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
 
+/// android: re-export `AndroidApp` from winit's `android-activity` binding so Android host crates
+/// share the exact same type.
+#[cfg(target_os = "android")]
+pub use winit::platform::android::activity::AndroidApp;
+
+/// android: the `AndroidApp` handle provided to `android_main`. Set once before running the event loop.
+#[cfg(target_os = "android")]
+static ANDROID_APP: std::sync::OnceLock<AndroidApp> = std::sync::OnceLock::new();
+
+/// android: register the `AndroidApp` handle so winit's `NativeActivity` event loop can attach.
+#[cfg(target_os = "android")]
+pub fn set_android_app(app: AndroidApp) {
+    let _ = ANDROID_APP.set(app);
+}
+
+/// Creates the winit event loop for the current target platform.
+pub(crate) fn create_event_loop() -> crate::Result<winit::event_loop::EventLoop<()>> {
+    #[cfg(target_os = "android")]
+    {
+        use winit::platform::android::EventLoopBuilderExtAndroid;
+        let app = ANDROID_APP
+            .get()
+            .expect("entry::set_android_app must be called before starting the event loop")
+            .clone();
+        Ok(winit::event_loop::EventLoop::builder()
+            .with_android_app(app)
+            .build()?)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(winit::event_loop::EventLoop::new()?)
+    }
+}
+
 /// ios: use `args` (without the program name) as the game's command line.
 pub fn set_args(args: Vec<String>) {
     let _ = ARGS.set(args);
